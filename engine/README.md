@@ -16,7 +16,7 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version 0.5.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.6.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics, passed-pawn evaluation, open-file activity, king-zone pressure and deeper sacrifice analysis. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
@@ -24,6 +24,14 @@ import { WGE } from './wge.js';
 const result = WGE.bestMove(WGE.startFEN, { depth: 5 });
 console.log(result.move, result.score, result.nodes);
 ```
+
+## Search 0.6 positional compensation
+- Passed-pawn bonuses are based on the absence of enemy pawns on the same or adjacent files ahead of the pawn, with a rank-scaled bonus.
+- Rooks and queens receive modest activity bonuses on semi-open/open files; rooks on the seventh rank receive a small additional bonus.
+- King-zone pressure counts distinct enemy attackers and applies a capped, type-weighted penalty when at least two pieces coordinate against the king.
+- `analyzeSacrifice(position, uci, options)` now searches the opponent's best reply and then the original side's best continuation. It measures material lost after the opponent's reply and compares the continuation score with the pre-move evaluation. This can identify sacrifices beyond a piece simply being left en prise.
+- The sacrifice analyzer is a bounded two-stage search and may be expensive. It is an analysis helper, not called automatically on every engine move. Results remain heuristic and depth-limited; they are not proof of a forced win or official brilliant-move annotation.
+- Positional bonuses are intentionally modest. They have not yet been validated through a statistically meaningful engine match suite or Elo test.
 
 ## Search 0.5 sacrifice diagnostics
 - `bestMove()` reports a `sacrifice` object for its selected move. The engine checks whether the moved non-pawn piece can be profitably captured, then compares the searched position score with the pre-move static evaluation.
