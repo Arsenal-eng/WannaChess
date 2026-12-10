@@ -230,15 +230,31 @@ function moveOrder(p,m) {
   const victim=p.board[m.to], attacker=p.board[m.from];
   return (victim!=='.'?10000+10*VALUES[victim.toLowerCase()]-VALUES[attacker.toLowerCase()]:0)+(m.promo?8000:0)+(m.flags.startsWith('castle')?20:0);
 }
-// Small, explicit opening book. The two gambits are both high-priority
-// candidates, but only in positions where their defining moves are legal.
-const GAMBIT_BOOK = new Map([
-  ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w', ['e2e4','d2d4']],
-  ['rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b', ['e7e5']],
-  ['rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b', ['d7d5']],
-  ['rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w', ['f2f4']],
-  ['rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w', ['c2c4']]
-]);
+// Gambit-first opening book. Each line contributes its next move at every
+// position it reaches; shared positions accumulate several sound continuations.
+const GAMBIT_LINES = [
+  // King's Gambit: accepted, classical continuation, and a common decline.
+  ['e2e4','e7e5','f2f4','e5f4','g1f3','g8f6','f1c4'],
+  ['e2e4','e7e5','f2f4','e5f4','g1f3','g7g5','h2h4','g5g4','f3e5'],
+  ['e2e4','e7e5','f2f4','f8c5','g1f3','d7d6','f1c4'],
+  // Queen's Gambit: orthodox, Slav, and accepted branches.
+  ['d2d4','d7d5','c2c4','e7e6','b1c3','g8f6','c1g5','f8e7','e2e3','e8g8'],
+  ['d2d4','d7d5','c2c4','c7c6','g1f3','g8f6','b1c3'],
+  ['d2d4','d7d5','c2c4','d5c4','e2e3','g8f6','f1c4']
+];
+const GAMBIT_BOOK = new Map();
+for(const line of GAMBIT_LINES) {
+  let p=position(START_FEN);
+  for(const move of line) {
+    const key=toFEN(p).split(' ').slice(0,2).join(' ');
+    const choices=GAMBIT_BOOK.get(key)||[];
+    if(!choices.includes(move)) choices.push(move);
+    GAMBIT_BOOK.set(key,choices);
+    const m=legal(p).find(candidate=>uci(candidate)===move);
+    if(!m) throw new Error('Invalid WGE gambit-book move: '+move);
+    p=make(p,m);
+  }
+}
 function bookMoves(p) {
   const fen=toFEN(p).split(' ');
   return GAMBIT_BOOK.get(fen.slice(0,2).join(' ')) || [];
