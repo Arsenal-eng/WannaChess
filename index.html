@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шахматы</title>
+<style>
+:root{color-scheme:dark;--bg:#15191f;--panel:#202731;--text:#f2f4f8;--muted:#aab4c0;--accent:#d7a84b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,Segoe UI,sans-serif}
+main{max-width:980px;margin:24px auto;padding:16px;display:grid;grid-template-columns:minmax(280px,620px) minmax(230px,1fr);gap:20px}
+h1{margin:0 0 12px;font-size:26px}.board-wrap{width:100%;max-width:620px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);border:8px solid #353d48;border-radius:8px;overflow:hidden;aspect-ratio:1}
+.square{border:0;border-radius:0;position:relative;display:grid;place-items:center;aspect-ratio:1;padding:0;cursor:pointer;font-size:clamp(28px,7vw,62px);line-height:1}
+.light{background:#eee3cf;color:#17191d}.dark{background:#8c674b;color:#17191d}
+.square.selected{box-shadow:inset 0 0 0 5px #e6bd4c}
+.square.last{background-image:linear-gradient(#e7d35a66,#e7d35a66)}
+.square.target:after{content:"";width:22%;height:22%;border-radius:50%;background:#17251c66;position:absolute}
+.square.capture:after{content:"";width:82%;height:82%;border:5px solid #17251c77;border-radius:50%;position:absolute}
+.square .piece{position:relative;z-index:1;text-shadow:0 1px 2px #0005}
+.square .coord{position:absolute;font-size:10px;font-weight:700;opacity:.7;left:4px;top:2px;z-index:2}
+aside{background:var(--panel);padding:16px;border-radius:10px;min-width:0}
+#status{font-weight:700;margin-bottom:12px;min-height:48px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button.control{background:#394452;color:var(--text);border:1px solid #536171;border-radius:7px;padding:9px 12px;cursor:pointer}
+button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-allowed}
+#moves{white-space:pre-wrap;overflow:auto;max-height:300px;background:#151b22;padding:12px;border-radius:7px;color:#d9e0e8;font:14px ui-monospace,monospace}
+.note{font-size:13px;color:var(--muted);line-height:1.5}
+#promotion{display:none;position:fixed;inset:0;background:#0009;place-items:center;padding:20px}
+#promotion .dialog{background:var(--panel);padding:20px;border-radius:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.promo{font-size:34px;width:58px;height:58px}
+@media(max-width:720px){main{grid-template-columns:1fr;margin:8px auto;padding:10px}.board-wrap{margin:auto}aside{max-width:620px;width:100%;margin:auto}}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>Шахматы</h1>
+<div class="board-wrap"><div id="board" aria-label="Шахматная доска"></div></div>
+<p class="note">Выбери фигуру, затем клетку назначения. Подсветка показывает легальные ходы, а не просто геометрически возможные перемещения.</p>
+</section>
+<aside>
+<div id="status">Загрузка шахматного движка…</div>
+<div class="controls">
+<button class="control" id="undo">↶ Назад</button>
+<button class="control" id="restart">Новая партия</button>
+<button class="control" id="flip">Перевернуть доску</button>
+</div>
+<h3>Ходы</h3><div id="moves">Пока ходов нет.</div>
+<p class="note">Поддерживаются: шах и мат, пат, рокировка, en passant, превращение пешки, ничья по правилам троекратного повторения и 50 ходов, недостаточный материал. Нелегальные ходы и оставление своего короля под шахом запрещены.</p>
+<p class="note">Полностью автономная версия: движок встроен в этот файл, интернет не требуется.</p>
+</aside>
+</main>
+<div id="promotion"><div class="dialog"><strong>Превратить пешку в:</strong>
+<button class="control promo" data-piece="q">♕</button><button class="control promo" data-piece="r">♖</button><button class="control promo" data-piece="b">♗</button><button class="control promo" data-piece="n">♘</button>
+</div></div>
+<script>
+(() => {
+const glyph={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
+const dirs={n:[-33,-31,-18,-14,14,18,31,33],b:[-17,-15,15,17],r:[-16,-1,1,16],k:[-17,-16,-15,-1,1,15,16,17]};
+const on=i=>i>=0&&i<128&&!(i&0x88), side=p=>!p||p==='.'?0:p===p.toUpperCase()?1:-1;
+const sq=i=>'abcdefgh'[i&7]+(8-(i>>4)), idx=s=>(8-Number(s[1]))*16+'abcdefgh'.indexOf(s[0]);
+const startFen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+function fresh(){let b=Array(128).fill('.');startFen.split('/').forEach((row,r)=>{let c=0;for(const x of row){if(/[1-8]/.test(x))c+=+x;else b[r*16+c++]=x;}});return {b,t:1,c:15,ep:-1,half:0,full:1};}
+function attacked(s,target,by){for(let f=0;f<128;f++){if(!on(f)||side(s.b[f])!==by)continue;let p=s.b[f].toLowerCase();if(p==='p'){if(target===f-16*by-1||target===f-16*by+1)return true;continue;}for(const d of(dirs[p]||dirs.k)){for(let t=f+d;on(t);t+=d){if(t===target)return true;if(s.b[t]!=='.'||p==='n'||p==='k')break;}}}return false;}
+function check(s,color=s.t){let k=s.b.indexOf(color===1?'K':'k');return k<0||attacked(s,k,-color);}
+function apply(s,m){let [f,t,prom,flag]=m,b=s.b.slice(),piece=b[f],cap=b[t],c=s.c;b[f]='.';b[t]=prom?(s.t===1?prom.toUpperCase():prom):piece;if(flag==='ep')b[t+16*s.t]='.';if(flag==='castle'){let rf=t>f?f+3:f-4,rt=t>f?f+1:f-1;b[rt]=b[rf];b[rf]='.';}if(piece==='K')c&=~3;if(piece==='k')c&=~12;let bits={119:1,112:2,7:4,0:8};if(piece.toLowerCase()==='r')c&=~(bits[f]||0);if(cap.toLowerCase()==='r')c&=~(bits[t]||0);return {b,t:-s.t,c,ep:piece.toLowerCase()==='p'&&Math.abs(t-f)===32?(t+f)/2:-1,half:piece.toLowerCase()==='p'||cap!=='.'||flag==='ep'?0:s.half+1,full:s.full+(s.t===-1?1:0)};}
+function pseudo(s){let out=[];for(let f=0;f<128;f++){if(!on(f)||side(s.b[f])!==s.t)continue;let p=s.b[f].toLowerCase();const add=(t,flag='')=>{if(s.b[t].toLowerCase()==='k')return;if(p==='p'&&(t>>4===0||t>>4===7))for(const q of['q','r','b','n'])out.push([f,t,q,flag]);else out.push([f,t,'',flag]);};if(p==='p'){let t=f-16*s.t;if(on(t)&&s.b[t]==='.'){add(t);let u=t-16*s.t;if((f>>4)===(s.t===1?6:1)&&s.b[u]==='.')add(u);}for(const d of[-1,1]){let u=t+d;if(!on(u))continue;if(side(s.b[u])===-s.t)add(u);else if(u===s.ep&&s.b[u]==='.'&&s.b[u+16*s.t]===(s.t===1?'p':'P'))add(u,'ep');}}else{for(const d of(dirs[p]||dirs.k))for(let t=f+d;on(t);t+=d){if(side(s.b[t])===s.t)break;add(t);if(s.b[t]!=='.'||p==='n'||p==='k')break;}let home=s.t===1?116:4,rook=s.t===1?'R':'r',bits=s.t===1?[1,2]:[4,8];if(p==='k'&&f===home&&!check(s)){if((s.c&bits[0])&&s.b[f+3]===rook&&s.b[f+1]==='.'&&s.b[f+2]==='.'&&!attacked(s,f+1,-s.t)&&!attacked(s,f+2,-s.t))add(f+2,'castle');if((s.c&bits[1])&&s.b[f-4]===rook&&s.b[f-1]==='.'&&s.b[f-2]==='.'&&s.b[f-3]==='.'&&!attacked(s,f-1,-s.t)&&!attacked(s,f-2,-s.t))add(f-2,'castle');}}}return out;}
+const legal=s=>pseudo(s).filter(m=>!check(apply(s,m),s.t));
+function san(s,m){let[f,t,prom,flag]=m,p=s.b[f].toUpperCase(),capture=s.b[t]!=='.'||flag==='ep',z='';if(flag==='castle')z=t>f?'O-O':'O-O-O';else{if(p!=='P'){z=p;let others=legal(s).filter(x=>x[0]!==f&&x[1]===t&&s.b[x[0]]===s.b[f]);if(others.length)z+=!others.some(x=>(x[0]&7)===(f&7))?sq(f)[0]:!others.some(x=>(x[0]>>4)===(f>>4))?sq(f)[1]:sq(f);}else if(capture)z=sq(f)[0];z+=(capture?'x':'')+sq(t)+(prom?'='+prom.toUpperCase():'');}let n=apply(s,m);return z+(check(n)?legal(n).length?'+':'#':'');}
+function poskey(s){return s.b.join('')+s.t+s.c+(s.ep>=0&&legal(s).some(m=>m[3]==='ep')?s.ep:-1);}
+function insufficient(s){let a=[];for(let i=0;i<128;i++)if(on(i)&&s.b[i]!=='.'&&!['k'].includes(s.b[i].toLowerCase()))a.push([s.b[i].toLowerCase(),((i>>4)+(i&7))%2]);return !a.length||(a.length===1&&['b','n'].includes(a[0][0]))||(a.every(x=>x[0]==='b')&&new Set(a.map(x=>x[1])).size===1);}
+const boardEl=document.getElementById('board'),statusEl=document.getElementById('status'),movesEl=document.getElementById('moves');
+let game,history,selected=null,targets=[],flipped=false,pending=null;
+function init(){game=fresh();history=[game];selected=null;targets=[];pending=null;render();}
+function status(){let moves=legal(game),rep=history.filter(x=>poskey(x)===poskey(game)).length;if(!moves.length)return check(game)?'Мат! Победили '+(game.t===1?'чёрные':'белые')+'.':'Пат. Ничья.';if(insufficient(game))return'Ничья: недостаточно материала.';if(game.half>=150||rep>=5)return'Ничья по правилу '+(game.half>=150?'75 ходов.':'пятикратного повторения.');return(game.t===1?'Ход белых':'Ход чёрных')+(check(game)?' · Шах!':'');}
+function render(){boardEl.innerHTML='';let rows=flipped?'12345678':'87654321',cols=flipped?'hgfedcba':'abcdefgh';let last=history.length>1?history[history.length-1]:null,lastMove=last&&last._move;for(let r=0;r<8;r++)for(let c=0;c<8;c++){let s=cols[c]+rows[r],i=idx(s),p=game.b[i],el=document.createElement('button');el.className='square '+(((filesIndex(s[0])+Number(s[1]))%2===0)?'light':'dark');if(selected===s)el.classList.add('selected');if(lastMove&&(lastMove.from===s||lastMove.to===s))el.classList.add('last');if(targets.includes(s))el.classList.add(p!=='.'?'capture':'target');if(p!=='.'){let sp=document.createElement('span');sp.className='piece';sp.textContent=glyph[(side(p)===1?'w':'b')+p.toLowerCase()];el.appendChild(sp);}if(c===0){let co=document.createElement('span');co.className='coord';co.textContent=rows[r];el.appendChild(co);}if(r===7){let co=document.createElement('span');co.className='coord';co.style.cssText='left:auto;right:4px;top:auto;bottom:2px';co.textContent=cols[c];el.appendChild(co);}el.onclick=()=>click(s);boardEl.appendChild(el);}statusEl.textContent=status();let sans=history.slice(1).map(x=>x._san);if(!sans.length)movesEl.textContent='Пока ходов нет.';else{let z='';for(let i=0;i<sans.length;i+=2)z+=(i/2+1)+'. '+sans[i]+(sans[i+1]?'   '+sans[i+1]:'')+'\n';movesEl.textContent=z;movesEl.scrollTop=movesEl.scrollHeight;}document.getElementById('undo').disabled=history.length===1;}
+function filesIndex(c){return'abcdefgh'.indexOf(c);}
+function click(s){if(pending)return;let p=game.b[idx(s)];if(selected){let opts=legal(game).filter(m=>m[0]===idx(selected)&&m[1]===idx(s));if(opts.length){if(opts.length>1&&opts[0][2]){pending={opts,from:selected,to:s};document.getElementById('promotion').style.display='grid';return;}move(opts[0]);return;}}if(p!=='.'&&side(p)===game.t){selected=s;targets=legal(game).filter(m=>m[0]===idx(s)).map(m=>sq(m[1]));}else{selected=null;targets=[];}render();}
+function move(m){let sanText=san(game,m),next=apply(game,m);next._move={from:sq(m[0]),to:sq(m[1])};next._san=sanText;game=next;history.push(game);selected=null;targets=[];pending=null;document.getElementById('promotion').style.display='none';render();}
+document.querySelectorAll('.promo').forEach(b=>b.onclick=()=>{if(!pending)return;let m=pending.opts.find(x=>x[2]===b.dataset.piece);if(m)move(m);});
+document.getElementById('undo').onclick=()=>{if(history.length>1){history.pop();game=history[history.length-1];selected=null;targets=[];pending=null;render();}};
+document.getElementById('restart').onclick=init;document.getElementById('flip').onclick=()=>{flipped=!flipped;render();};
+init();
+})();
+</script>
+</body>
+</html>
