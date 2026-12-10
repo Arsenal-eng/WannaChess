@@ -117,14 +117,14 @@ function evaluate(p) {
       positional=advance*7-Math.abs(3.5-file)*2;
       // Give real value to occupying the centre with pawns, not merely visiting it with knights.
       if((file===3||file===4)&&(row===3||row===4)) {
-        positional+=22;
+        positional+=48;
         centralPawns[c].push(s);
       } else if((file===2||file===5)&&(row===3||row===4)) positional+=8;
     }
     if(t==='n'||t==='b') {
       positional=24-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*5;
       const home=c==='w'?(t==='n'?[113,118]:[114,117]):(t==='n'?[1,6]:[2,5]);
-      if(!home.includes(s)) { positional+=t==='n'?12:15; developed[c]++; }
+      if(!home.includes(s)) { positional+=t==='n'?7:12; developed[c]++; }
     }
     if(t==='r') positional=advance*2;
     if(t==='q') positional=10-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*2;
