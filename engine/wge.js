@@ -352,6 +352,33 @@ function see(p,m) {
   }
   return gains[0];
 }
+// Evaluate whether a move leaves the moved piece available for a profitable
+// capture. Search then decides whether the resulting position compensates.
+function sacrificeExposure(p,m) {
+  const child=make(p,m);
+  const moved=child.board[m.to];
+  if(moved==='.' || moved.toLowerCase()==='p' || moved.toLowerCase()==='k') return null;
+  let best=null;
+  for(const reply of legal(child)) {
+    if(reply.to!==m.to) continue;
+    const gain=see(child,reply);
+    if(gain>0 && (!best || gain>best.gain))
+      best={gain,piece:moved.toLowerCase(),reply:uci(reply)};
+  }
+  return best;
+}
+function classifySacrifice(exposure,score,baseline) {
+  if(!exposure) return {label:'normal',sacrificeCp:0,compensationCp:null};
+  const compensation=score-baseline+exposure.gain;
+  const preserved=score>=baseline-25;
+  let label='dubious-sacrifice';
+  if(exposure.gain>=300 && preserved) label='brilliant-candidate';
+  else if(exposure.gain>=200 && score<baseline-150) label='blunder';
+  else if(score>=baseline-60) label='sound-sacrifice';
+  return {label,sacrificeCp:exposure.gain,compensationCp:compensation,
+    exposedPiece:exposure.piece,opponentCapture:exposure.reply,
+    searchVsBaselineCp:score-baseline};
+}
 function rememberQuiet(ctx,m,ply,depth,side) {
   if(!ctx || !m || ply>=ctx.killers.length) return;
   const id=moveId(m), killers=ctx.killers[ply];
@@ -570,7 +597,11 @@ function bestMove(fen=START_FEN, options={}) {
       break;
     }
   }
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,fen:toFEN(p)};
+  const exposure=best?sacrificeExposure(p,best):null;
+  const sacrifice=best?classifySacrifice(exposure,score,evaluate(p)):null;
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,
+    ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
+    sacrifice,fen:toFEN(p)};
 }
 function toFEN(p) {
   const rows=[];
@@ -581,7 +612,17 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.4.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.5.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
-  bestMove, evaluate, perft, toFEN };
+  bestMove, evaluate, perft, toFEN,
+  analyzeSacrifice:(p,move)=>{
+    const pos=typeof p==='string'?position(p):clone(p);
+    const m=legal(pos).find(x=>uci(x)===move);
+    if(!m)return null;
+    const exposure=sacrificeExposure(pos,m);
+    if(!exposure)return {label:'normal',sacrificeCp:0,compensationCp:null};
+    const child=make(pos,m);
+    const reply=bestMove(child,{depth:6,timeMs:2500,maxNodes:120000});
+    return classifySacrifice(exposure,reply.score,evaluate(pos));
+  } };
