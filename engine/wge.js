@@ -309,13 +309,13 @@ function bestMove(fen=START_FEN, options={}) {
     }
     rootScores.sort((a,b)=>b.score-a.score);
     let chosen=rootScores[0];
-    const bestRaw=chosen.score;
     const bookCandidates=rootScores
       .map(x=>({...x,entry:book.find(b=>b.move===x.uci)}))
-      .filter(x=>x.entry && x.score>=bestRaw-35)
+      .filter(x=>x.entry)
       .sort((a,b)=>a.entry.priority-b.entry.priority || b.score-a.score);
-    // Opening priority is a tie-break only: never accept a book move the
-    // current search rates more than 0.35 pawns below its best alternative.
+    // The curated master-theory repertoire takes precedence during book
+    // coverage. Outside book positions, normal search decides. The search
+    // score still selects between multiple moves at the same priority.
     if(bookCandidates.length) chosen=bookCandidates[0];
     best=chosen.move; score=chosen.score; completedDepth=d;
     if(Math.abs(score)>MATE-100)break;
