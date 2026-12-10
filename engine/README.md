@@ -33,7 +33,14 @@ console.log(result.move, result.score, result.nodes);
 - This is not a hard-coded preference for blocking. In a test where a bishop could block a rook check but would then be lost, WGE preferred a king move; in a separate test it chose to capture the checking rook.
 - Validation: start-position perft depth 3 remained 8902; test FENs confirmed a bishop interposition and capture of the checking rook are legal; search smoke tests completed at depth 4–5; mate-in-one remained found. These are focused regression checks, not a complete tactical suite or Elo measurement.
 
-## Search 0.7 tactical move ordering
+## Search 0.9 tactical continuation awareness
+
+- Tactical move ordering now gives modest priority to newly created pins against a king, queen or rook, and to newly created attacks on an enemy queen or rook.
+- Quiescence search now considers a narrowly filtered set of quiet forcing counter-threats against queens and rooks, in addition to captures, promotions and checks. This helps examine Zwischenzug-style moves where an intermediate threat may be stronger than an automatic recapture.
+- These motifs are candidate signals only. The normal search evaluates the opponent's legal replies and the continuation; no pin, fork or threat is assumed to win material just because the geometry appears on the board.
+- Validation: start-position perft depth 3 = 8902; focused check-evasion, checking-piece capture, mate-in-one and start-position search smoke tests completed. The existing engine's separate Kiwipete test FEN currently returns 45 legal moves rather than the commonly published 48, and this mismatch was also present in the pre-change 0.8.0 commit; it remains a known move-generation validation issue and is not caused by this tactical-ordering patch.
+
+## Search 0.8 check-evasion awareness
 
 - Added a tactical ordering bonus for direct multi-target attacks created by the moving piece (fork candidates against high-value pieces and checking targets).
 - Added a discovered-line bonus when vacating a square uncovers a rook, bishop, or queen attack on a high-value enemy target.
