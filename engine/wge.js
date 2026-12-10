@@ -477,7 +477,7 @@ function tacticalMoveOrderBonus(p,m,child) {
   let bonus=targets>=3?42000:targets===2?28000:targets===1?9000:0;
   if(discovered)bonus+=Math.min(2,discovered)*18000;
   // Reward a newly-created absolute/relative pin, but leave its value to search.
-  const pins=newlyCreatedPins(child,side);
+  const pins=newlyCreatedPins(p,child,side);
   if(pins)bonus+=Math.min(2,pins)*12000;
   // Quiet Zwischenzug-style counter-threats against a queen or rook.
   if(p.board[m.to]==='.'&&!m.promo&&createsForcingThreat(p,child,side))bonus+=16000;
@@ -545,9 +545,8 @@ function createsForcingThreat(before,after,side) {
   }
   return false;
 }
-function newlyCreatedPins(p,side=p.turn) {
-  const foe=enemy(side);
-  let count=0;
+function pinSignatures(p,side) {
+  const foe=enemy(side), pins=new Set();
   for(let from=0;from<128;from++) {
     if(!inside(from)){from+=7;continue;}
     const slider=p.board[from];
@@ -558,15 +557,21 @@ function newlyCreatedPins(p,side=p.turn) {
       let sq=from+d;
       while(inside(sq)&&p.board[sq]==='.')sq+=d;
       if(!inside(sq)||colorOf(p.board[sq])!==foe)continue;
-      const pinned=p.board[sq];
-      if(pinned.toLowerCase()==='k')continue;
+      if(p.board[sq].toLowerCase()==='k')continue;
+      const pinnedSq=sq;
       sq+=d;
       while(inside(sq)&&p.board[sq]==='.')sq+=d;
       if(!inside(sq)||colorOf(p.board[sq])!==foe)continue;
       const rear=p.board[sq].toLowerCase();
-      if(rear==='k'||rear==='q'||rear==='r')count++;
+      if(rear==='k'||rear==='q'||rear==='r')pins.add(from+':'+pinnedSq+':'+sq);
     }
   }
+  return pins;
+}
+function newlyCreatedPins(before,after,side) {
+  const prior=pinSignatures(before,side), current=pinSignatures(after,side);
+  let count=0;
+  for(const pin of current)if(!prior.has(pin))count++;
   return count;
 }
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
