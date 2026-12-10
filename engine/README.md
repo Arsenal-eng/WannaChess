@@ -29,3 +29,14 @@ console.log(result.move, result.score, result.nodes);
 - Start position perft: depth 1 = 20, depth 2 = 400, depth 3 = 8902.
 - Kiwipete perft and edge-case FENs to be added before integration.
 - Existing WannaChess app files are not modified by this engine prototype.
+
+## Prioritized opening repertoire
+
+WGE's offline opening book currently prioritizes:
+1. Queen's Gambit family and related 1.d4/c4 main lines.
+2. King's Gambit, accepted and declined branches.
+3. Italian Game, including Giuoco Piano, Pianissimo, Two Knights and Evans Gambit.
+
+The repertoire is stored as legal UCI move sequences in `wge.js`. Every line is replayed through the engine's own legal-move generator at module initialization; an illegal entry fails immediately instead of silently corrupting the book. Book positions are keyed by piece placement, side to move, castling rights and en-passant square. The engine follows a matching curated book move while the position remains covered; after leaving the book, normal search takes over.
+
+This is a curated offline repertoire, **not a complete dump of all games or all moves from any commercial database**. Opening names/classification can be cross-referenced against the public-domain/CC0 [Lichess chess-openings dataset](https://github.com/lichess-org/chess-openings). Popularity and game-result context can be checked in the [365Chess Opening Explorer](https://www.365chess.com/opening.php), which also displays separate Stockfish evaluations. Game frequency and score are reference signals, not proof that a move is objectively best.
