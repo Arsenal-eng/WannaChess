@@ -1,0 +1,200 @@
+/*
+ * WannaChess Gambit Engine (WGE) - independent classical chess core
+ * Original implementation; no Stockfish source or NNUE weights used.
+ * API: import { WGE } from './wge.js'
+ */
+const FILES = 'abcdefgh';
+const VALUES = { p:100, n:320, b:335, r:500, q:900, k:0 };
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const KNIGHT = [-33,-31,-18,-14,14,18,31,33];
+const BISHOP = [-17,-15,15,17];
+const ROOK = [-16,-1,1,16];
+const KING = [...KNIGHT, ...BISHOP, ...ROOK];
+const inside = s => (s & 0x88) === 0;
+const colorOf = p => p === '.' ? null : p === p.toUpperCase() ? 'w' : 'b';
+const enemy = c => c === 'w' ? 'b' : 'w';
+const sqName = s => FILES[s & 7] + (8 - (s >> 4));
+const parseSq = s => (8 - Number(s[1])) * 16 + FILES.indexOf(s[0]);
+
+function position(fen = START_FEN) {
+  const [placement, turn, castle, ep, half, full] = fen.split(' ');
+  const board = Array(128).fill('.');
+  placement.split('/').forEach((rank, r) => {
+    let f = 0;
+    for (const ch of rank) {
+      if (/\d/.test(ch)) f += Number(ch);
+      else board[r * 16 + f++] = ch;
+    }
+  });
+  return { board, turn, castle: castle === '-' ? '' : castle,
+    ep: ep === '-' ? -1 : parseSq(ep), half: +half || 0, full: +full || 1 };
+}
+function clone(p) { return { board:p.board.slice(), turn:p.turn, castle:p.castle, ep:p.ep, half:p.half, full:p.full }; }
+function attacked(p, sq, by) {
+  const b = p.board;
+  const pawnDir = by === 'w' ? 16 : -16;
+  for (const d of [-1,1]) { const s=sq-pawnDir+d; if (inside(s) && b[s] === (by==='w'?'P':'p')) return true; }
+  for (const d of KNIGHT) { const s=sq+d; if (inside(s) && b[s] === (by==='w'?'N':'n')) return true; }
+  for (const [dirs, chars] of [[BISHOP,'bq'],[ROOK,'rq']]) for (const d of dirs) {
+    for (let s=sq+d; inside(s); s+=d) {
+      const pc=b[s]; if (pc!=='.') { if (colorOf(pc)===by && chars.includes(pc.toLowerCase())) return true; break; }
+    }
+  }
+  for (const d of KING) { const s=sq+d; if (inside(s) && b[s] === (by==='w'?'K':'k')) return true; }
+  return false;
+}
+function kingSquare(p, c) { return p.board.findIndex(x => x === (c==='w'?'K':'k')); }
+function inCheck(p,c=p.turn) { const k=kingSquare(p,c); return k>=0 && attacked(p,k,enemy(c)); }
+
+function pseudo(p, capturesOnly=false) {
+  const b=p.board, c=p.turn, out=[];
+  const add=(from,to,promo=null,flags='')=>out.push({from,to,promo,flags});
+  for (let s=0;s<128;s++) {
+    if (!inside(s)) { s+=7; continue; }
+    const pc=b[s]; if (pc==='.' || colorOf(pc)!==c) continue;
+    const t=pc.toLowerCase(), dir=c==='w'?-16:16;
+    if (t==='p') {
+      for (const df of [-1,1]) {
+        const to=s+dir+df;
+        if (inside(to) && ((b[to]!=='.' && colorOf(b[to])!==c) || to===p.ep)) {
+          const promo=(to>>4)===(c==='w'?0:7);
+          for (const pr of (promo?['q','r','b','n']:[null])) add(s,to,pr,to===p.ep?'ep':'');
+        }
+      }
+      if (!capturesOnly && b[s+dir]==='.') {
+        const to=s+dir, promo=(to>>4)===(c==='w'?0:7);
+        for (const pr of (promo?['q','r','b','n']:[null])) add(s,to,pr);
+        const two=s+2*dir;
+        if ((s>>4)===(c==='w'?6:1) && b[two]==='.') add(s,two,null,'double');
+      }
+    } else {
+      const dirs=t==='n'?KNIGHT:t==='b'?BISHOP:t==='r'?ROOK:t==='q'?[...BISHOP,...ROOK]:KING;
+      for (const d of dirs) {
+        let to=s+d;
+        while(inside(to)) {
+          if (b[to]==='.') { if(!capturesOnly) add(s,to); }
+          else { if(colorOf(b[to])!==c) add(s,to); break; }
+          if(t==='n'||t==='k') break;
+          to+=d;
+        }
+      }
+      if (t==='k' && !capturesOnly && !inCheck(p,c)) {
+        const home=c==='w'?116:4, rank=c==='w'?112:0;
+        if (s===home && p.castle.includes(c==='w'?'K':'k') && b[rank+5]==='.' && b[rank+6]==='.' && b[rank+7]===(c==='w'?'R':'r') && !attacked(p,rank+5,enemy(c)) && !attacked(p,rank+6,enemy(c))) add(s,rank+6,null,'castleK');
+        if (s===home && p.castle.includes(c==='w'?'Q':'q') && b[rank+1]==='.' && b[rank+2]==='.' && b[rank+3]==='.' && b[rank]===(c==='w'?'R':'r') && !attacked(p,rank+3,enemy(c)) && !attacked(p,rank+2,enemy(c))) add(s,rank+2,null,'castleQ');
+      }
+    }
+  }
+  return out;
+}
+function make(p,m) {
+  const n=clone(p), b=n.board, pc=b[m.from], target=b[m.to], c=p.turn;
+  b[m.from]='.'; b[m.to]=m.promo ? (c==='w'?m.promo.toUpperCase():m.promo) : pc;
+  if(m.flags==='ep') b[m.to+(c==='w'?16:-16)]='.';
+  if(m.flags==='castleK') { const r=c==='w'?112:0; b[r+5]=b[r+7]; b[r+7]='.'; }
+  if(m.flags==='castleQ') { const r=c==='w'?112:0; b[r+3]=b[r]; b[r]='.'; }
+  if(pc.toLowerCase()==='k') n.castle=n.castle.replace(c==='w'?/[KQ]/g:/[kq]/g,'');
+  if(m.from===112||m.to===112) n.castle=n.castle.replace('Q','');
+  if(m.from===119||m.to===119) n.castle=n.castle.replace('K','');
+  if(m.from===0||m.to===0) n.castle=n.castle.replace('q','');
+  if(m.from===7||m.to===7) n.castle=n.castle.replace('k','');
+  n.ep=m.flags==='double'?(m.from+m.to)>>1:-1;
+  n.half=(pc.toLowerCase()==='p'||target!=='.'||m.flags==='ep')?0:p.half+1;
+  n.full=p.full+(c==='b'?1:0); n.turn=enemy(c);
+  return n;
+}
+function legal(p) { return pseudo(p).filter(m=>!inCheck(make(p,m),p.turn)); }
+function uci(m) { return sqName(m.from)+sqName(m.to)+(m.promo||''); }
+function evaluate(p) {
+  let score=0, phase=0;
+  for(let s=0;s<128;s++){ if(!inside(s)){s+=7;continue;} const pc=p.board[s]; if(pc==='.')continue;
+    const c=colorOf(pc), sign=c==='w'?1:-1, t=pc.toLowerCase(), row=s>>4, file=s&7;
+    const advance=c==='w'?6-row:row-1;
+    let positional=0;
+    if(t==='p') positional=advance*7-Math.abs(3.5-file)*2;
+    if(t==='n'||t==='b') positional=24-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*5;
+    if(t==='r') positional=advance*2;
+    if(t==='q') positional=10-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*2;
+    score+=sign*(VALUES[t]+positional);
+    if(t==='n'||t==='b') phase+=1;
+    if(t==='r') phase+=2;
+    if(t==='q') phase+=4;
+  }
+  // Initiative bonus: modest, deliberately unable to outweigh a sound material loss.
+  const side=p.turn, k=kingSquare(p,enemy(side));
+  if(k>=0) {
+    let pressure=0;
+    for(const m of pseudo(p,true)) if(Math.abs((m.to&7)-(k&7))<=2 && Math.abs((m.to>>4)-(k>>4))<=2) pressure+=3;
+    score+=(side==='w'?1:-1)*Math.min(24,pressure);
+  }
+  return p.turn==='w'?score:-score;
+}
+const MATE=30000;
+function hash(p) { return p.board.join('')+' '+p.turn+' '+p.castle+' '+p.ep; }
+function quiescence(p,alpha,beta,ply=0) {
+  const stand=evaluate(p); if(stand>=beta)return beta; if(stand>alpha)alpha=stand;
+  if(ply>=10)return alpha;
+  for(const m of pseudo(p,true)) {
+    const child=make(p,m); if(inCheck(child,p.turn))continue;
+    const score=-quiescence(child,-beta,-alpha,ply+1);
+    if(score>=beta)return beta; if(score>alpha)alpha=score;
+  }
+  return alpha;
+}
+function search(p,depth,alpha,beta,tt,ply=0) {
+  if(p.half>=100)return 0;
+  if(depth<=0)return quiescence(p,alpha,beta);
+  const key=hash(p), cached=tt.get(key), a0=alpha;
+  if(cached && cached.depth>=depth && ply>0) {
+    if(cached.flag==='exact')return cached.score;
+    if(cached.flag==='lower'&&cached.score>=beta)return cached.score;
+    if(cached.flag==='upper'&&cached.score<=alpha)return cached.score;
+  }
+  const moves=legal(p);
+  if(!moves.length)return inCheck(p)?-MATE+ply:0;
+  moves.sort((a,b)=>moveOrder(p,b)-moveOrder(p,a));
+  let best=-Infinity, bestMove=null;
+  for(const m of moves) {
+    const score=-search(make(p,m),depth-1,-beta,-alpha,tt,ply+1);
+    if(score>best){best=score;bestMove=m;}
+    if(score>alpha)alpha=score;
+    if(alpha>=beta)break;
+  }
+  tt.set(key,{depth,score:best,flag:best<=a0?'upper':best>=beta?'lower':'exact',move:bestMove});
+  return best;
+}
+function moveOrder(p,m) {
+  const victim=p.board[m.to], attacker=p.board[m.from];
+  return (victim!=='.'?10000+10*VALUES[victim.toLowerCase()]-VALUES[attacker.toLowerCase()]:0)+(m.promo?8000:0)+(m.flags.startsWith('castle')?20:0);
+}
+function bestMove(fen=START_FEN, options={}) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const maxDepth=Math.max(1,Math.min( options.depth||5, 12));
+  const tt=new Map(); let best=null, score=0, nodes=0;
+  for(let d=1;d<=maxDepth;d++) {
+    const moves=legal(p); if(!moves.length)break;
+    moves.sort((a,b)=>moveOrder(p,b)-moveOrder(p,a));
+    let local=moves[0], localScore=-Infinity, alpha=-Infinity;
+    for(const m of moves) {
+      const s=-search(make(p,m),d-1,-Infinity,-alpha,tt,1); nodes++;
+      if(s>localScore){localScore=s;local=m;}
+      if(s>alpha)alpha=s;
+    }
+    best=local; score=localScore;
+    if(Math.abs(score)>MATE-100)break;
+  }
+  return { move:best?uci(best):null, score, depth:maxDepth, nodes, fen:toFEN(p) };
+}
+function toFEN(p) {
+  const rows=[];
+  for(let r=0;r<8;r++){let row='',empty=0;for(let f=0;f<8;f++){const pc=p.board[r*16+f];if(pc==='.')empty++;else{if(empty)row+=empty;empty=0;row+=pc;}}if(empty)row+=empty;rows.push(row);}
+  return rows.join('/')+' '+p.turn+' '+(p.castle||'-')+' '+(p.ep<0?'-':sqName(p.ep))+' '+p.half+' '+p.full;
+}
+function perft(p,depth) {
+  if(depth===0)return 1;
+  let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
+}
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.1.0', startFEN:START_FEN,
+  position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
+  play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
+  bestMove, evaluate, perft, toFEN };
