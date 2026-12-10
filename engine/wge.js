@@ -395,7 +395,11 @@ function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     const evasions=legal(p);
     if(!evasions.length)return -MATE+absolutePly;
     let best=-Infinity;
-    for(const m of evasions) {\n      const child=make(p,m), replies=legal(child);\n      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child);\n      best=Math.max(best,score);\n    }
+    for(const m of evasions) {
+      const child=make(p,m), replies=legal(child);
+      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child);
+      best=Math.max(best,score);
+    }
     return best;
   }
   let candidates=checked ? legal(p) : pseudo(p,false).filter(m=>{
