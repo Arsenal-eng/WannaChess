@@ -272,9 +272,8 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
     for(const m of evasions) best=Math.max(best,-evaluate(make(p,m)));
     return best;
   }
-  const candidates=pseudo(p,false).filter(m=>{
+  const candidates=checked ? legal(p) : pseudo(p,false).filter(m=>{
     const capture=p.board[m.to]!=='.' || m.flags==='ep';
-    if(checked)return true;
     if(capture || m.promo)return true;
     if(ply>=2)return false;
     const child=make(p,m);
