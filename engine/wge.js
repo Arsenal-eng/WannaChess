@@ -193,7 +193,36 @@ function evaluate(p) {
   return p.turn==='w'?score:-score;
 }
 const MATE=30000;
-function hash(p) { return p.board.join('')+' '+p.turn+' '+p.castle+' '+p.ep; }
+function hash(p) {
+  // Halfmove clock affects the 50-move draw rule, so it belongs in the TT key.
+  return p.board.join('')+' '+p.turn+' '+p.castle+' '+p.ep+' '+p.half;
+}
+const TT_MAX_ENTRIES=50000;
+function storeTT(tt,key,entry) {
+  // Map insertion order gives us a cheap bounded FIFO replacement policy.
+  if(tt.has(key)) tt.delete(key);
+  tt.set(key,entry);
+  if(tt.size>TT_MAX_ENTRIES) tt.delete(tt.keys().next().value);
+}
+function hasNullMoveMaterial(p) {
+  let minors=0;
+  for(let i=0;i<128;i++) {
+    if(!inside(i)){i+=7;continue;}
+    const pc=p.board[i];
+    if(pc==='.'||colorOf(pc)!==p.turn) continue;
+    const type=pc.toLowerCase();
+    if(type==='q'||type==='r') return true;
+    if(type==='b'||type==='n') minors++;
+  }
+  return minors>=2;
+}
+function makeNull(p) {
+  const n=clone(p);
+  n.turn=enemy(p.turn);
+  n.ep=-1;
+  n.half=p.half+1;
+  return n;
+}
 function searchTick(ctx) {
   ctx.nodes++;
   if(ctx.onProgress && (ctx.nodes===1 || (ctx.nodes & 511)===0)) {
@@ -312,39 +341,69 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
   }
   return alpha;
 }
-function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true) {
+function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   searchTick(ctx);
   if(p.half>=100)return 0;
   if(depth<=0)return quiescence(p,alpha,beta,0,ctx);
   const key=hash(p), cached=tt.get(key), alphaOriginal=alpha, betaOriginal=beta;
   if(cached && cached.depth>=depth && ply>0) {
+    ctx.ttHits++;
     if(cached.flag==='exact')return cached.score;
     if(cached.flag==='lower'&&cached.score>=beta)return cached.score;
     if(cached.flag==='upper'&&cached.score<=alpha)return cached.score;
   }
-  const moves=legal(p);
-  if(!moves.length)return inCheck(p)?-MATE+ply:0;
+
+  const checked=inCheck(p);
+  // Null-move pruning: only at non-PV nodes, outside check, with real
+  // non-pawn material. Never allow consecutive null moves.
+  if(allowNull && !pvNode && !checked && depth>=3 &&
+     beta<MATE-100 && beta>-MATE+100 && hasNullMoveMaterial(p)) {
+    const reduction=2+Math.floor(depth/5);
+    const nullScore=-search(makeNull(p),depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false);
+    if(nullScore>=beta) {
+      storeTT(tt,key,{depth,score:nullScore,flag:'lower',move:cached&&cached.move});
+      ctx.nullCutoffs++;
+      return nullScore;
+    }
+  }
+
+  const legalMoves=legal(p);
+  if(!legalMoves.length)return checked?-MATE+ply:0;
   const ttMove=cached&&cached.move;
-  moves.sort((a,b)=>moveOrder(p,b,ctx,ply,ttMove)-moveOrder(p,a,ctx,ply,ttMove));
-  let best=-Infinity, bestMove=null, moveIndex=0;
-  for(const m of moves) {
+  legalMoves.sort((a,b)=>moveOrder(p,b,ctx,ply,ttMove)-moveOrder(p,a,ctx,ply,ttMove));
+  let best=-Infinity,bestMove=null,moveIndex=0;
+  for(const m of legalMoves) {
+    const quiet=p.board[m.to]==='.' && m.flags!=='ep' && !m.promo;
     const child=make(p,m);
     let score;
     if(moveIndex===0) {
-      score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true);
+      score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true);
     } else {
-      score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false);
-      if(score>alpha && score<beta) score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true);
+      const reducible=depth>=3 && moveIndex>=3 && quiet && !checked &&
+        !inCheck(child) && !m.flags.startsWith('castle');
+      if(reducible) {
+        const reduction=depth>=6 && moveIndex>=8 ? 2 : 1;
+        score=-search(child,depth-1-reduction,-alpha-1,-alpha,tt,ctx,ply+1,false,true);
+        if(score>alpha) {
+          score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false,true);
+          if(score>alpha && score<beta)
+            score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true);
+        }
+      } else {
+        score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false,true);
+        if(score>alpha && score<beta)
+          score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true);
+      }
     }
     moveIndex++;
     if(score>best){best=score;bestMove=m;}
     if(score>alpha)alpha=score;
     if(alpha>=beta) {
-      if(p.board[m.from].toLowerCase()!=='p' && p.board[m.to]==='.') rememberQuiet(ctx,m,ply,depth,p.turn);
+      if(quiet)rememberQuiet(ctx,m,ply,depth,p.turn);
       break;
     }
   }
-  tt.set(key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
+  storeTT(tt,key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
   return best;
 }
 function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
@@ -367,7 +426,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     if(score>alpha)alpha=score;
     if(alpha>=beta)break;
   }
-  tt.set(key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
+  storeTT(tt,key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
   return {move:bestMove,score:best};
 }
 // WGE's prioritized repertoire. Priority 1 is the Queen's Gambit family,
@@ -441,7 +500,7 @@ function bookMoves(p) {
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   const maxDepth=Math.max(1,Math.min(options.depth||5,options.maxDepth||12));
-  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,depth:0,
+  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map(); let best=null, score=0, completedDepth=0, previousScore=0;
   const legalRoot=legal(p), book=bookMoves(p);
@@ -474,7 +533,7 @@ function bestMove(fen=START_FEN, options={}) {
       break;
     }
   }
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,fen:toFEN(p)};
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,fen:toFEN(p)};
 }
 function toFEN(p) {
   const rows=[];
@@ -485,7 +544,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.2.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.3.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN };
