@@ -230,34 +230,60 @@ function moveOrder(p,m) {
   const victim=p.board[m.to], attacker=p.board[m.from];
   return (victim!=='.'?10000+10*VALUES[victim.toLowerCase()]-VALUES[attacker.toLowerCase()]:0)+(m.promo?8000:0)+(m.flags.startsWith('castle')?20:0);
 }
-// Gambit-first opening book. Each line contributes its next move at every
-// position it reaches; shared positions accumulate several sound continuations.
-const GAMBIT_LINES = [
-  // King's Gambit: accepted, classical continuation, and a common decline.
-  ['e2e4','e7e5','f2f4','e5f4','g1f3','g8f6','f1c4'],
-  ['e2e4','e7e5','f2f4','e5f4','g1f3','g7g5','h2h4','g5g4','f3e5'],
-  ['e2e4','e7e5','f2f4','f8c5','g1f3','d7d6','f1c4'],
-  // Queen's Gambit: orthodox, Slav, and accepted branches.
-  ['d2d4','d7d5','c2c4','e7e6','b1c3','g8f6','c1g5','f8e7','e2e3','e8g8'],
-  ['d2d4','d7d5','c2c4','c7c6','g1f3','g8f6','b1c3'],
-  ['d2d4','d7d5','c2c4','d5c4','e2e3','g8f6','f1c4']
+// WGE's prioritized repertoire. Priority 1 is the Queen's Gambit family,
+// priority 2 the King's Gambit, and priority 3 the Italian Game.
+// These are curated master-theory branches, not a raw dump of every game.
+const OPENING_LINES = [
+  // PRIORITY 1: Queen's Gambit and closely related 1.d4/c4 main lines.
+  {priority:1,name:"Queen's Gambit",moves:['d2d4','d7d5','c2c4','e7e6','b1c3','g8f6','c1g5','f8e7','e2e3','e8g8','g1f3','h7h6','g5h4','b7b6','f1d3','c8b7','e1g1','b8d7']},
+  {priority:1,name:"Queen's Gambit",moves:['d2d4','d7d5','c2c4','c7c6','g1f3','g8f6','b1c3','e7e6','c1g5','f8e7','e2e3','e8g8']},
+  {priority:1,name:"Queen's Gambit Accepted",moves:['d2d4','d7d5','c2c4','d5c4','e2e3','g8f6','f1c4','e7e6','g1f3','c7c5','e1g1']},
+  {priority:1,name:"Queen's Gambit Accepted",moves:['d2d4','d7d5','c2c4','d5c4','g1f3','g8f6','e2e3','e7e6','f1c4','c7c5']},
+  {priority:1,name:"Nimzo-Indian",moves:['d2d4','g8f6','c2c4','e7e6','b1c3','f8b4','e2e3','e8g8','f1d3','d7d5','g1f3','c7c5','e1g1']},
+  {priority:1,name:"Queen's Indian / Catalan setup",moves:['d2d4','g8f6','c2c4','e7e6','g1f3','b7b6','g2g3','c8b7','f1g2','f8e7','e1g1','e8g8']},
+  {priority:1,name:"King's Indian",moves:['d2d4','g8f6','c2c4','g7g6','b1c3','f8g7','e2e4','d7d6','g1f3','e8g8','f1e2','e7e5']},
+  {priority:1,name:"Grünfeld Defense",moves:['d2d4','g8f6','c2c4','g7g6','b1c3','d7d5','c4d5','f6d5','e2e4','d5c3','b2c3','f8g7']},
+  {priority:1,name:"Dutch Defense",moves:['d2d4','f7f5','c2c4','g8f6','b1c3','e7e6','g1f3','f8b4','c1g5','e8g8','e2e3']},
+  {priority:1,name:"Queen's Gambit via ...e6",moves:['d2d4','e7e6','c2c4','d7d5','b1c3','g8f6','g1f3','f8e7','c1g5','e8g8']},
+  {priority:1,name:"Slav Defense",moves:['d2d4','d7d5','c2c4','c7c6','b1c3','g8f6','g1f3','e7e6','c1g5','f8e7']},
+  {priority:1,name:"Semi-Slav",moves:['d2d4','d7d5','c2c4','c7c6','b1c3','g8f6','g1f3','e7e6','e2e3','b8d7','f1d3','d5c4']},
+
+  // PRIORITY 2: King's Gambit, accepted and declined branches.
+  {priority:2,name:"King's Gambit Accepted",moves:['e2e4','e7e5','f2f4','e5f4','g1f3','g7g5','h2h4','g5g4','f3e5','g8f6','f1c4','d7d5','e4d5','f8d6']},
+  {priority:2,name:"King's Gambit Accepted",moves:['e2e4','e7e5','f2f4','e5f4','g1f3','g8f6','f1c4','d7d5','e4d5','f8d6','e1g1','e8g8']},
+  {priority:2,name:"King's Gambit Accepted",moves:['e2e4','e7e5','f2f4','e5f4','g1f3','d7d6','d2d4','g7g5','h2h4','g5g4','f3g5']},
+  {priority:2,name:"King's Gambit Declined",moves:['e2e4','e7e5','f2f4','f8c5','g1f3','d7d6','f1c4','g8f6','d2d3','b8c6','b1c3','e8g8']},
+  {priority:2,name:"Falkbeer Countergambit",moves:['e2e4','e7e5','f2f4','d7d5','e4d5','e5e4','d2d3','g8f6','d3e4','f6e4','g1f3']},
+  {priority:2,name:"King's Gambit Declined",moves:['e2e4','e7e5','f2f4','d8h4','g2g3','h4e7','b1c3','c7c6','g1f3','d7d6']},
+
+  // PRIORITY 3: Italian Game, Giuoco Piano, Two Knights and Evans Gambit.
+  {priority:3,name:"Italian Game / Giuoco Piano",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','c2c3','g8f6','d2d4','e5d4','c3d4','c5b4','b1c3','f6e4','e1g1']},
+  {priority:3,name:"Italian Game / Giuoco Pianissimo",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','d2d3','g8f6','c2c3','d7d6','e1g1','e8g8','f1e1','a7a6']},
+  {priority:3,name:"Two Knights Defense",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','d2d4','e5d4','e1g1','f6e4','f1e1','d7d5','c4d5','d8d5','b1c3']},
+  {priority:3,name:"Italian Game / Evans Gambit",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','b2b4','c5b4','c2c3','b4a5','d2d4','e5d4','e1g1']},
+  {priority:3,name:"Italian Game / Classical",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','c2c3','d7d6','d2d4','e5d4','c3d4','c5b6','b1c3']},
+  {priority:3,name:"Italian Game / quiet line",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8e7','d2d4','e5d4','f3d4','g8f6','b1c3','e8g8']}
 ];
-const GAMBIT_BOOK = new Map();
-for(const line of GAMBIT_LINES) {
+function bookKey(p) {
+  // Include castling rights and en-passant state: board+turn alone can
+  // accidentally merge positions with different legal moves.
+  return toFEN(p).split(' ').slice(0,4).join(' ');
+}
+const OPENING_BOOK = new Map();
+for(const line of OPENING_LINES) {
   let p=position(START_FEN);
-  for(const move of line) {
-    const key=toFEN(p).split(' ').slice(0,2).join(' ');
-    const choices=GAMBIT_BOOK.get(key)||[];
-    if(!choices.includes(move)) choices.push(move);
-    GAMBIT_BOOK.set(key,choices);
+  for(const move of line.moves) {
+    const key=bookKey(p);
+    const choices=OPENING_BOOK.get(key)||[];
+    if(!choices.some(x=>x.move===move)) choices.push({move,priority:line.priority,name:line.name});
+    OPENING_BOOK.set(key,choices);
     const m=legal(p).find(candidate=>uci(candidate)===move);
-    if(!m) throw new Error('Invalid WGE gambit-book move: '+move);
+    if(!m) throw new Error('Invalid WGE opening-book move ('+line.name+'): '+move+' from '+toFEN(p));
     p=make(p,m);
   }
 }
 function bookMoves(p) {
-  const fen=toFEN(p).split(' ');
-  return GAMBIT_BOOK.get(fen.slice(0,2).join(' ')) || [];
+  return OPENING_BOOK.get(bookKey(p)) || [];
 }
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
@@ -269,22 +295,29 @@ function bestMove(fen=START_FEN, options={}) {
     ctx.depth=d;
     const moves=legal(p); if(!moves.length)break;
     moves.sort((a,b)=>moveOrder(p,b)-moveOrder(p,a));
-    let local=moves[0], localScore=-Infinity, localRank=-Infinity, alpha=-Infinity;
+    const rootScores=[];
     try {
+      // Full root windows make book-vs-engine comparisons meaningful.
       for(const m of moves) {
         searchTick(ctx);
-        const s=-search(make(p,m),d-1,-Infinity,-alpha,tt,ctx,1);
-        // Prefer a book gambit when the engine's own search considers it
-        // reasonably sound (55 cp preference), without corrupting alpha-beta.
-        const ranked=s+(book.includes(uci(m))?55:0);
-        if(ranked>localRank){localRank=ranked;localScore=s;local=m;}
-        if(s>alpha)alpha=s;
+        const s=-search(make(p,m),d-1,-Infinity,Infinity,tt,ctx,1);
+        rootScores.push({move:m,score:s,uci:uci(m)});
       }
     } catch(error) {
       if(error.message!=='WGE_SEARCH_LIMIT')throw error;
       break;
     }
-    best=local; score=localScore; completedDepth=d;
+    rootScores.sort((a,b)=>b.score-a.score);
+    let chosen=rootScores[0];
+    const bestRaw=chosen.score;
+    const bookCandidates=rootScores
+      .map(x=>({...x,entry:book.find(b=>b.move===x.uci)}))
+      .filter(x=>x.entry && x.score>=bestRaw-35)
+      .sort((a,b)=>a.entry.priority-b.entry.priority || b.score-a.score);
+    // Opening priority is a tie-break only: never accept a book move the
+    // current search rates more than 0.35 pawns below its best alternative.
+    if(bookCandidates.length) chosen=bookCandidates[0];
+    best=chosen.move; score=chosen.score; completedDepth=d;
     if(Math.abs(score)>MATE-100)break;
   }
   return { move:best?uci(best):null, score, depth:completedDepth, nodes:ctx.nodes, fen:toFEN(p) };
