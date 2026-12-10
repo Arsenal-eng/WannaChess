@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15191f">
+<link rel="manifest" href="./manifest.webmanifest">
 <title>Шахматы</title>
 <style>
 :root{color-scheme:dark;--bg:#15191f;--panel:#202731;--text:#f2f4f8;--muted:#aab4c0;--accent:#d7a84b}
@@ -90,6 +92,7 @@ document.getElementById('variant').onchange=init;
 autoFlipEl.onchange=()=>{game._flipped=flipped;};
 init();
 })();
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 </script>
 </body>
 </html>
