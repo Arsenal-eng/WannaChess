@@ -722,6 +722,11 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   searchTick(ctx);
   if(p.half>=100||insufficientMaterial(p))return 0;
   if(depth<=0)return quiescence(p,alpha,beta,0,ctx);
+  // Mate-distance pruning: do not search scores that imply a longer mate
+  // than the shortest mate already allowed by the current ply/window.
+  alpha=Math.max(alpha,-MATE+ply);
+  beta=Math.min(beta,MATE-ply-1);
+  if(alpha>=beta)return alpha;
   const key=hash(p), cached=tt.get(key), alphaOriginal=alpha, betaOriginal=beta;
   if(cached && cached.depth>=depth && ply>0) {
     ctx.ttHits++;
@@ -875,6 +880,23 @@ for(const line of OPENING_LINES) {
 function bookMoves(p) {
   return OPENING_BOOK.get(bookKey(p)) || [];
 }
+function principalVariation(positionState,tt,maxPlies=64) {
+  const p=clone(positionState), line=[], seen=new Set();
+  for(let ply=0;ply<maxPlies;ply++) {
+    const key=hash(p);
+    if(seen.has(key))break;
+    seen.add(key);
+    const entry=tt.get(key);
+    if(!entry||!entry.move)break;
+    const move=legal(p).find(m=>uci(m)===uci(entry.move));
+    if(!move)break;
+    line.push(uci(move));
+    const next=make(p,move);
+    if(!legal(next).length)return {line,checkmate:inCheck(next)};
+    Object.assign(p,next);
+  }
+  return {line,checkmate:false};
+}
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   const endgame=gamePhase(p).phase<=8;
@@ -915,8 +937,12 @@ function bestMove(fen=START_FEN, options={}) {
   }
   const exposure=best?sacrificeExposure(p,best):null;
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
+  const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
+  const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
+  const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
+    pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
 }
 function toFEN(p) {
@@ -928,7 +954,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.11.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.12.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
