@@ -332,7 +332,8 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
     if(capture || m.promo)return true;
     if(ply>=2)return false;
     const child=make(p,m);
-    return !inCheck(child,p.turn) && inCheck(child,child.turn);
+    if(inCheck(child,p.turn))return false;
+    return inCheck(child,child.turn) || createsForcingThreat(p,child,p.turn);
   });
   if(checked && candidates.length===0)return -MATE+ply;
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
@@ -473,8 +474,13 @@ function tacticalMoveOrderBonus(p,m,child) {
        (target.toLowerCase()==='k'||VALUES[target.toLowerCase()]>=300)&&
        pieceAttacksSquare(child.board,sliderSq,targetSq,slider))discovered++;
   }
-  let bonus=targets>=3?42000:targets===2?28000:targets===1?0:0;
+  let bonus=targets>=3?42000:targets===2?28000:targets===1?9000:0;
   if(discovered)bonus+=Math.min(2,discovered)*18000;
+  // Reward a newly-created absolute/relative pin, but leave its value to search.
+  const pins=newlyCreatedPins(child);
+  if(pins)bonus+=Math.min(2,pins)*12000;
+  // Quiet Zwischenzug-style counter-threats against a queen or rook.
+  if(p.board[m.to]==='.'&&!m.promo&&createsForcingThreat(p,child,side))bonus+=16000;
   // Reward a valuable piece escaping an actual attack, but never override
   // captures or a principal-variation move merely for moving away.
   const movingType=p.board[m.from].toLowerCase();
@@ -525,6 +531,43 @@ function checkEvasionOrderBonus(p,m,child,checkers) {
   if(target==='.'&&moving.toLowerCase()!=='k'&&attacked(child,m.to,enemy(p.turn))&&!attacked(child,m.to,p.turn))
     bonus-=Math.min(180000,Math.round(VALUES[moving.toLowerCase()]*180));
   return bonus;
+}
+function createsForcingThreat(before,after,side) {
+  const foe=enemy(side);
+  for(let target=0;target<128;target++) {
+    if(!inside(target)){target+=7;continue;}
+    const pc=after.board[target];
+    if(pc==='.'||colorOf(pc)!==foe)continue;
+    const type=pc.toLowerCase();
+    if(type!=='q'&&type!=='r')continue;
+    if(attacked(before,target,side))continue;
+    if(attacked(after,target,side))return true;
+  }
+  return false;
+}
+function newlyCreatedPins(p) {
+  const side=p.turn, foe=enemy(side);
+  let count=0;
+  for(let from=0;from<128;from++) {
+    if(!inside(from)){from+=7;continue;}
+    const slider=p.board[from];
+    if(slider==='.'||colorOf(slider)!==side)continue;
+    const type=slider.toLowerCase();
+    const dirs=type==='b'?BISHOP:type==='r'?ROOK:type==='q'?[...BISHOP,...ROOK]:[];
+    for(const d of dirs) {
+      let sq=from+d;
+      while(inside(sq)&&p.board[sq]==='.')sq+=d;
+      if(!inside(sq)||colorOf(p.board[sq])!==foe)continue;
+      const pinned=p.board[sq];
+      if(pinned.toLowerCase()==='k')continue;
+      sq+=d;
+      while(inside(sq)&&p.board[sq]==='.')sq+=d;
+      if(!inside(sq)||colorOf(p.board[sq])!==foe)continue;
+      const rear=p.board[sq].toLowerCase();
+      if(rear==='k'||rear==='q'||rear==='r')count++;
+    }
+  }
+  return count;
 }
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m);
