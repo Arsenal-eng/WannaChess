@@ -109,34 +109,47 @@ function evaluate(p) {
   let score=0;
   const developed={w:0,b:0};
   const centralPawns={w:[],b:[]};
-  for(let s=0;s<128;s++){ if(!inside(s)){s+=7;continue;} const pc=p.board[s]; if(pc==='.')continue;
+  const pawns={w:[],b:[]};
+  let closedCenter=false;
+  for(const c of ['w','b']) {
+    const dir=c==='w'?-16:16;
+    for(const file of [3,4]) for(let row=2;row<=5;row++) {
+      const pc=p.board[row*16+file];
+      if(pc===(c==='w'?'P':'p') && p.board[row*16+file+dir]===(c==='w'?'p':'P')) closedCenter=true;
+    }
+  }
+  for(let s=0;s<128;s++) {
+    if(!inside(s)){s+=7;continue;}
+    const pc=p.board[s]; if(pc==='.')continue;
     const c=colorOf(pc), sign=c==='w'?1:-1, t=pc.toLowerCase(), row=s>>4, file=s&7;
     const advance=c==='w'?6-row:row-1;
     let positional=0;
     if(t==='p') {
-      positional=advance*7-Math.abs(3.5-file)*2;
-      // Give real value to occupying the centre with pawns, not merely visiting it with knights.
+      positional=advance*3-Math.abs(3.5-file)*1.5;
       if((file===3||file===4)&&(row===3||row===4)) {
-        positional+=48;
-        centralPawns[c].push(s);
-      } else if((file===2||file===5)&&(row===3||row===4)) positional+=8;
+        positional+=36; centralPawns[c].push(s);
+      } else if((file===2||file===5)&&(row===3||row===4)) positional+=9;
+      if(file===0||file===7) positional-=Math.max(0,advance-1)*(closedCenter?9:5);
+      else if(file===1||file===6) positional-=Math.max(0,advance-2)*(closedCenter?5:2);
+      pawns[c].push({file,advance});
     }
     if(t==='n'||t==='b') {
-      positional=24-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*5;
+      positional=12-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*2;
       const home=c==='w'?(t==='n'?[113,118]:[114,117]):(t==='n'?[1,6]:[2,5]);
-      if(!home.includes(s)) { positional+=t==='n'?7:12; developed[c]++; }
+      if(!home.includes(s)) { positional+=t==='n'?5:7; developed[c]++; }
     }
-    if(t==='r') positional=advance*2;
-    if(t==='q') positional=10-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*2;
+    if(t==='r') positional=advance;
+    if(t==='q') positional=5-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*1.5;
     score+=sign*(VALUES[t]+positional);
   }
-  // Reward a connected central pawn pair and minor-piece development.
   for(const c of ['w','b']) {
     const sign=c==='w'?1:-1;
     if(centralPawns[c].length>=2) score+=sign*12;
-    score+=sign*Math.min(30,developed[c]*5);
+    score+=sign*Math.min(20,developed[c]*4);
+    for(const q of pawns[c]) if((q.file===0||q.file===7)&&q.advance>=3) {
+      if(!pawns[c].some(x=>Math.abs(x.file-q.file)===1)) score-=sign*4;
+    }
   }
-  // Modest pressure bonus; it must not outweigh sound central control or material.
   const side=p.turn, k=kingSquare(p,enemy(side));
   if(k>=0) {
     let pressure=0;
