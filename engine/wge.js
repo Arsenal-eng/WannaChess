@@ -624,5 +624,5 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.5.0', startFEN:
     if(!exposure)return {label:'normal',sacrificeCp:0,compensationCp:null};
     const child=make(pos,m);
     const reply=bestMove(child,{depth:6,timeMs:2500,maxNodes:120000});
-    return classifySacrifice(exposure,reply.score,evaluate(pos));
+    return classifySacrifice(exposure,-reply.score,evaluate(pos));
   } };
