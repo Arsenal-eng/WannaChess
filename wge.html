@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WannaChess Gambit Engine</title>
+<style>
+:root{color-scheme:dark;--bg:#11151b;--panel:#1b222c;--line:#354252;--text:#edf2f7;--muted:#aab6c5;--accent:#d9a441}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui, sans-serif;padding:18px}
+main{max-width:980px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,32px);margin:0}.sub{color:var(--muted);margin:6px 0 18px}
+.layout{display:grid;grid-template-columns:minmax(0, min( min(68vw,620px), 1fr)) minmax(230px,1fr);gap:18px;align-items:start}
+.board{display:grid;grid-template-columns:repeat(8,1fr);border:5px solid #29313c;border-radius:8px;overflow:hidden;aspect-ratio:1}
+.sq{border:0;border-radius:0;padding:0;display:grid;place-items:center;position:relative;aspect-ratio:1;cursor:pointer;font-family:"Segoe UI Symbol","DejaVu Sans",serif;font-size:clamp(25px,6.4vw,62px);line-height:1}
+.light{background:#eee3cf;color:#fff}.dark{background:#78916e;color:#fff}
+.sq.whitepiece{text-shadow:0 1px 2px #202020,1px 0 1px #202020,-1px 0 1px #202020}.sq.blackpiece{color:#15191e;text-shadow:0 1px 1px #fff}
+.sq.selected{box-shadow:inset 0 0 0 5px #f4c542}.sq.target:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#203e27aa}.sq.capture:after{content:"";position:absolute;inset:4%;border:5px solid #203e2788;border-radius:50%}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px}
+.status{font-weight:700;margin-bottom:12px}.muted{color:var(--muted);font-size:13px}
+button.action{background:#303c4b;color:var(--text);border:1px solid #526174;border-radius:8px;padding:10px 13px;font-weight:650;cursor:pointer}
+button.action.primary{background:#9c6d20;border-color:#c18c36;color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.moves{max-height:270px;overflow:auto;line-height:1.9;margin-top:10px;white-space:pre-wrap}
+.thinking{color:#f0c46c}.error{color:#ff9b9b;margin-top:8px}
+@media(max-width:720px){body{padding:10px}.layout{grid-template-columns:1fr}.board{width:100%;max-width:620px;margin:auto}.panel{width:100%}}
+</style></head>
+<body><main>
+<div class="top"><h1>♟ WannaChess Gambit Engine</h1><span class="muted">WGE · prototype 0.1.0</span></div>
+<p class="sub">Ты играешь белыми. Движок играет чёрными. Агрессия высокая, жертвы только по расчёту.</p>
+<div class="layout">
+<section><div class="board" id="board" aria-label="Шахматная доска"></div>
+<div class="controls"><button class="action primary" id="restart">Новая партия</button><button class="action" id="flip">Перевернуть доску</button></div></section>
+<aside class="panel">
+<div class="status" id="status">Твой ход · Белые</div>
+<div class="muted" id="engine">WGE готов к партии. Глубина поиска: 4.</div>
+<div class="controls"><button class="action" id="undo">Отменить ход</button></div>
+<h3>Ходы</h3><div class="moves" id="moves">Партия ещё не началась.</div>
+<div class="muted">Прототип отдельного движка. Сила пока экспериментальная, а не рейтинг Stockfish.</div>
+<div class="error" id="error"></div>
+</aside></div></main>
+<script type="module">
+import { WGE } from './engine/wge.js';
+const glyph={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞'};
+const boardEl=document.querySelector('#board'),statusEl=document.querySelector('#status'),engineEl=document.querySelector('#engine'),movesEl=document.querySelector('#moves'),errorEl=document.querySelector('#error');
+let pos=WGE.position(),history=[],records=[],selected=-1,legal=[],busy=false,flipped=false,gameOver=false;
+const files='abcdefgh';
+function name(i){return files[i&7]+(8-(i>>4))}
+function index(s){return (8-Number(s[1]))*16+files.indexOf(s[0])}
+function render(){
+ boardEl.innerHTML='';
+ const b=pos.board;
+ for(let r=0;r<8;r++)for(let f=0;f<8;f++){
+  const rr=flipped?7-r:r,ff=flipped?7-f:f,i=rr*16+ff,p=b[i],btn=document.createElement('button');
+  btn.className='sq '+(((rr+ff)%2)?'dark':'light')+(p==='.'?'':' '+(p===p.toUpperCase()?'whitepiece':'blackpiece'))+(selected===i?' selected':'');
+  btn.type='button';btn.dataset.sq=i;btn.textContent=glyph[p]||'';
+  const targets=legal.filter(m=>m.from===selected&&m.to===i);
+  if(targets.length)btn.classList.add(p==='.'?'target':'capture');
+  btn.addEventListener('click',()=>clickSquare(i));boardEl.append(btn);
+ }
+}
+function refresh(){
+ legal=WGE.legalMoves(pos);
+ const check=legal.length===0;
+ if(check){gameOver=true;statusEl.textContent='Партия окончена · '+(isCheck(pos)?(pos.turn==='w'?'Мат. Чёрные победили.':'Мат. Белые победили.'):'Пат. Ничья.');}
+ else statusEl.textContent=(pos.turn==='w'?'Твой ход · Белые':'Ход WGE · Чёрные')+(isCheck(pos)?' · Шах!':'');
+ movesEl.textContent=records.length?records.map((m,i)=>(i%2===0?(Math.floor(i/2)+1)+'. ':'')+m).join(' '):'Партия ещё не началась.';
+ render();
+}
+function isCheck(p){
+ const b=p.board,k=b.findIndex(x=>x===(p.turn==='w'?'K':'k'));if(k<0)return false;
+ const enemy=p.turn==='w'?'b':'w';
+ for(let i=0;i<128;i++){if(i&0x88){i+=7;continue}const pc=b[i];if(pc==='.'||(pc===pc.toUpperCase()?'w':'b')!==enemy)continue;
+  const t=pc.toLowerCase(),df=(k&7)-(i&7),dr=(k>>4)-(i>>4);
+  if(t==='p'&&Math.abs(df)===1&&dr===(enemy==='w'?-1:1))return true;
+  if(t==='n'&&Math.abs(df)*Math.abs(dr)===2)return true;
+  if(t==='k'&&Math.max(Math.abs(df),Math.abs(dr))===1)return true;
+  if((t==='b'||t==='q')&&Math.abs(df)===Math.abs(dr)&&df!==0||((t==='r'||t==='q')&&(df===0||dr===0)&&!(df===0&&dr===0))){
+   const sf=Math.sign(df),sr=Math.sign(dr);let x=i+sr*16+sf,clear=true;while(x!==k){if(b[x]!=='.'){clear=false;break}x+=sr*16+sf}if(clear)return true;
+  }
+ }
+ return false;
+}
+function sanBefore(p,m){
+ const pc=p.board[m.from],cap=p.board[m.to]!=='.'||m.flags==='ep';
+ if(m.flags==='castleK')return 'O-O';if(m.flags==='castleQ')return 'O-O-O';
+ return (pc.toLowerCase()==='p'?(cap?name(m.from)[0]:''):pc.toUpperCase())+(cap?'x':'')+name(m.to)+(m.promo?'='+m.promo.toUpperCase():'');
+}
+function clickSquare(i){
+ if(busy||gameOver||pos.turn!=='w')return;
+ const piece=pos.board[i];
+ if(selected>=0){let choices=legal.filter(m=>m.from===selected&&m.to===i);
+  if(choices.length){let m=choices[0];if(choices.length>1){const choice=prompt('Превращение: q — ферзь, r — ладья, b — слон, n — конь','q');m=choices.find(x=>x.promo===(choice||'q').toLowerCase())||choices[0]}play(m);return}
+ }
+ if(piece!=='.'&&piece===piece.toUpperCase()){selected=i;render()}else{selected=-1;render()}
+}
+function play(m){
+ const before=pos,notation=sanBefore(pos,m);const next=WGE.play(pos,WGE.legalMoves(pos).find(x=>x.from===m.from&&x.to===m.to&&x.promo===m.promo)?.uci);
+ if(!next)return;
+ history.push(before);pos=next;records.push(notation);selected=-1;refresh();
+ if(!gameOver&&pos.turn==='b')engineMove();
+}
+function engineMove(){
+ busy=true;statusEl.textContent='WGE думает…';engineEl.textContent='Расчёт позиции, ищет активное продолжение…';render();
+ setTimeout(()=>{
+  try{
+   const result=WGE.bestMove(WGE.toFEN(pos),{depth:4});
+   if(!result.move){refresh();busy=false;return}
+   const m=legal.find(x=>x.uci===result.move),notation=m?sanBefore(pos,m):result.move;
+   const next=WGE.play(pos,result.move);
+   if(next){history.push(pos);pos=next;records.push(notation);engineEl.textContent='WGE: '+result.move+' · оценка '+(result.score/100).toFixed(2)+' · глубина '+result.depth+' · узлов '+result.nodes}
+   busy=false;refresh();
+  }catch(e){busy=false;errorEl.textContent='Ошибка движка: '+e.message;refresh()}
+ },80);
+}
+document.querySelector('#restart').onclick=()=>{pos=WGE.position();history=[];records=[];selected=-1;busy=false;gameOver=false;errorEl.textContent='';engineEl.textContent='WGE готов к партии. Глубина поиска: 4.';refresh()};
+document.querySelector('#flip').onclick=()=>{flipped=!flipped;render()};
+document.querySelector('#undo').onclick=()=>{if(busy||!history.length)return;pos=history.pop();records.pop();if(pos.turn==='b'&&history.length){pos=history.pop();records.pop()}gameOver=false;selected=-1;refresh()};
+refresh();
+</script></body></html>
