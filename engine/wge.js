@@ -106,26 +106,42 @@ function make(p,m) {
 function legal(p) { return pseudo(p).filter(m=>!inCheck(make(p,m),p.turn)); }
 function uci(m) { return sqName(m.from)+sqName(m.to)+(m.promo||''); }
 function evaluate(p) {
-  let score=0, phase=0;
+  let score=0;
+  const developed={w:0,b:0};
+  const centralPawns={w:[],b:[]};
   for(let s=0;s<128;s++){ if(!inside(s)){s+=7;continue;} const pc=p.board[s]; if(pc==='.')continue;
     const c=colorOf(pc), sign=c==='w'?1:-1, t=pc.toLowerCase(), row=s>>4, file=s&7;
     const advance=c==='w'?6-row:row-1;
     let positional=0;
-    if(t==='p') positional=advance*7-Math.abs(3.5-file)*2;
-    if(t==='n'||t==='b') positional=24-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*5;
+    if(t==='p') {
+      positional=advance*7-Math.abs(3.5-file)*2;
+      // Give real value to occupying the centre with pawns, not merely visiting it with knights.
+      if((file===3||file===4)&&(row===3||row===4)) {
+        positional+=22;
+        centralPawns[c].push(s);
+      } else if((file===2||file===5)&&(row===3||row===4)) positional+=8;
+    }
+    if(t==='n'||t==='b') {
+      positional=24-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*5;
+      const home=c==='w'?(t==='n'?[113,118]:[114,117]):(t==='n'?[1,6]:[2,5]);
+      if(!home.includes(s)) { positional+=t==='n'?12:15; developed[c]++; }
+    }
     if(t==='r') positional=advance*2;
     if(t==='q') positional=10-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*2;
     score+=sign*(VALUES[t]+positional);
-    if(t==='n'||t==='b') phase+=1;
-    if(t==='r') phase+=2;
-    if(t==='q') phase+=4;
   }
-  // Initiative bonus: modest, deliberately unable to outweigh a sound material loss.
+  // Reward a connected central pawn pair and minor-piece development.
+  for(const c of ['w','b']) {
+    const sign=c==='w'?1:-1;
+    if(centralPawns[c].length>=2) score+=sign*12;
+    score+=sign*Math.min(30,developed[c]*5);
+  }
+  // Modest pressure bonus; it must not outweigh sound central control or material.
   const side=p.turn, k=kingSquare(p,enemy(side));
   if(k>=0) {
     let pressure=0;
     for(const m of pseudo(p,true)) if(Math.abs((m.to&7)-(k&7))<=2 && Math.abs((m.to>>4)-(k>>4))<=2) pressure+=3;
-    score+=(side==='w'?1:-1)*Math.min(24,pressure);
+    score+=(side==='w'?1:-1)*Math.min(18,pressure);
   }
   return p.turn==='w'?score:-score;
 }
