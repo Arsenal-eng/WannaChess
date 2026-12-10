@@ -1,5 +1,5 @@
-const CACHE_NAME = "wannachess-offline-v1";
-const APP_FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "wannachess-offline-v2";
+const APP_FILES = ["./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -21,7 +21,22 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL("./", self.registration.scope).pathname)) return;
+  const basePath = new URL("./", self.registration.scope).pathname;
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(basePath)) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put("./index.html", response.clone());
+        return response;
+      } catch (error) {
+        return (await cache.match("./index.html")) || Response.error();
+      }
+    })());
+    return;
+  }
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
@@ -29,12 +44,9 @@ self.addEventListener("fetch", event => {
     if (cached) return cached;
     try {
       const response = await fetch(request);
-      if (response.ok) cache.put(request, response.clone());
+      if (response.ok) await cache.put(request, response.clone());
       return response;
     } catch (error) {
-      if (request.mode === "navigate") {
-        return (await cache.match("./index.html")) || Response.error();
-      }
       return Response.error();
     }
   })());
