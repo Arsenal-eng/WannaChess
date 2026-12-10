@@ -333,7 +333,8 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
     if(ply>=2)return false;
     const child=make(p,m);
     if(inCheck(child,p.turn))return false;
-    return inCheck(child,child.turn) || createsForcingThreat(p,child,p.turn);
+    return inCheck(child,child.turn) || createsForcingThreat(p,child,p.turn) ||
+      deflectionTargets(p,child,p.turn).length>0;
   });
   if(checked && candidates.length===0)return -MATE+ply;
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
@@ -481,6 +482,9 @@ function tacticalMoveOrderBonus(p,m,child) {
   if(pins)bonus+=Math.min(2,pins)*12000;
   // Quiet Zwischenzug-style counter-threats against a queen or rook.
   if(p.board[m.to]==='.'&&!m.promo&&createsForcingThreat(p,child,side))bonus+=16000;
+  // Deflection/overload candidates: the move attacks a sole defender of an
+  // already-attacked high-value enemy piece. Search verifies the reply. 
+  bonus+=deflectionThreatBonus(p,child,side);
   // Reward a valuable piece escaping an actual attack, but never override
   // captures or a principal-variation move merely for moving away.
   const movingType=p.board[m.from].toLowerCase();
@@ -573,6 +577,39 @@ function newlyCreatedPins(before,after,side) {
   let count=0;
   for(const pin of current)if(!prior.has(pin))count++;
   return count;
+}
+// Count high-value enemy pieces that are attacked by us and rely on one
+// specific enemy defender. Attacking that defender creates a deflection
+// candidate: moving it can expose the queen/rook/minor it was protecting.
+function deflectionTargets(before,after,side) {
+  const foe=enemy(side), exposed=new Set();
+  for(let defender=0;defender<128;defender++) {
+    if(!inside(defender)){defender+=7;continue;}
+    const defenderPiece=after.board[defender];
+    if(defenderPiece==='.'||colorOf(defenderPiece)!==foe)continue;
+    if(attacked(before,defender,side)||!attacked(after,defender,side))continue;
+    for(let target=0;target<128;target++) {
+      if(!inside(target)){target+=7;continue;}
+      const victim=after.board[target];
+      if(victim==='.'||colorOf(victim)!==foe||target===defender)continue;
+      const value=VALUES[victim.toLowerCase()];
+      if(value<300||!pieceAttacksSquare(after.board,defender,target,defenderPiece))continue;
+      if(!attacked(after,target,side))continue;
+      let defenders=0;
+      for(let from=0;from<128;from++) {
+        if(!inside(from)){from+=7;continue;}
+        const piece=after.board[from];
+        if(piece!=='.'&&colorOf(piece)===foe&&pieceAttacksSquare(after.board,from,target,piece))
+          defenders++;
+      }
+      if(defenders===1)exposed.add(target);
+    }
+  }
+  return [...exposed];
+}
+function deflectionThreatBonus(before,after,side) {
+  const count=deflectionTargets(before,after,side).length;
+  return count>=2?24000:count===1?12000:0;
 }
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m);
@@ -812,10 +849,19 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.9.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.10.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
+  analyzeTactics:(fen,move)=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const candidate=legal(pos).find(item=>uci(item)===move);
+    if(!candidate)return null;
+    const child=make(pos,candidate);
+    return {move,deflectionTargets:deflectionTargets(pos,child,pos.turn).map(sqName),
+      newPins:newlyCreatedPins(pos,child,pos.turn),
+      createsForcingThreat:createsForcingThreat(pos,child,pos.turn)};
+  },
   analyzeSacrifice:(p,move,options={})=>{
     const pos=typeof p==='string'?position(p):clone(p);
     const m=legal(pos).find(x=>uci(x)===move);
