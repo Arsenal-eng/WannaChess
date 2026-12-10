@@ -105,6 +105,29 @@ function make(p,m) {
 }
 function legal(p) { return pseudo(p).filter(m=>!inCheck(make(p,m),p.turn)); }
 function uci(m) { return sqName(m.from)+sqName(m.to)+(m.promo||''); }
+function insufficientMaterial(p) {
+  let pawns=0,rooks=0,queens=0,knights=0,bishops=0,bishopColor=null,sameBishopColor=true;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.')continue;
+    const type=pc.toLowerCase();
+    if(type==='p')pawns++;
+    else if(type==='r')rooks++;
+    else if(type==='q')queens++;
+    else if(type==='n')knights++;
+    else if(type==='b') {
+      bishops++;
+      const color=((sq&7)+(sq>>4))&1;
+      if(bishopColor===null)bishopColor=color;
+      else if(color!==bishopColor)sameBishopColor=false;
+    }
+  }
+  if(pawns||rooks||queens)return false;
+  const minors=knights+bishops;
+  if(minors<=1)return true;
+  return knights===0&&sameBishopColor;
+}
 function gamePhase(p) {
   let phase=0, queens=0, rooks=0, minors=0;
   for(let sq=0;sq<128;sq++) {
@@ -123,6 +146,7 @@ function zugzwangSensitive(p) {
   return info.queens===0 && info.rooks<=2 && info.minors<=4;
 }
 function evaluate(p) {
+  if(insufficientMaterial(p))return 0;
   let score=0;
   const phaseInfo=gamePhase(p), phase=phaseInfo.phase, endgameWeight=(24-phase)/24;
   const developed={w:0,b:0};
@@ -696,7 +720,7 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
 }
 function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   searchTick(ctx);
-  if(p.half>=100)return 0;
+  if(p.half>=100||insufficientMaterial(p))return 0;
   if(depth<=0)return quiescence(p,alpha,beta,0,ctx);
   const key=hash(p), cached=tt.get(key), alphaOriginal=alpha, betaOriginal=beta;
   if(cached && cached.depth>=depth && ply>0) {
@@ -908,7 +932,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.11.0', startFEN
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
-  endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p)};},
+  endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p),insufficientMaterial:insufficientMaterial(p)};},
   analyzeTactics:(fen,move)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const candidate=legal(pos).find(item=>uci(item)===move);
