@@ -32,8 +32,8 @@ function position(fen = START_FEN) {
 function clone(p) { return { board:p.board.slice(), turn:p.turn, castle:p.castle, ep:p.ep, half:p.half, full:p.full }; }
 function attacked(p, sq, by) {
   const b = p.board;
-  const pawnDir = by === 'w' ? 16 : -16;
-  for (const d of [-1,1]) { const s=sq-pawnDir+d; if (inside(s) && b[s] === (by==='w'?'P':'p')) return true; }
+  const pawnSource = by === 'w' ? 16 : -16;
+  for (const d of [-1,1]) { const s=sq+pawnSource+d; if (inside(s) && b[s] === (by==='w'?'P':'p')) return true; }
   for (const d of KNIGHT) { const s=sq+d; if (inside(s) && b[s] === (by==='w'?'N':'n')) return true; }
   for (const [dirs, chars] of [[BISHOP,'bq'],[ROOK,'rq']]) for (const d of dirs) {
     for (let s=sq+d; inside(s); s+=d) {
@@ -132,9 +132,12 @@ function evaluate(p) {
 const MATE=30000;
 function hash(p) { return p.board.join('')+' '+p.turn+' '+p.castle+' '+p.ep; }
 function quiescence(p,alpha,beta,ply=0) {
-  const stand=evaluate(p); if(stand>=beta)return beta; if(stand>alpha)alpha=stand;
-  if(ply>=10)return alpha;
-  for(const m of pseudo(p,true)) {
+  const checked=inCheck(p);
+  const stand=evaluate(p); if(!checked){if(stand>=beta)return beta; if(stand>alpha)alpha=stand;}
+  if(ply>=10)return checked ? stand : alpha;
+  const candidates=pseudo(p,!checked);
+  if(checked && candidates.length===0)return -MATE+ply;
+  for(const m of candidates) {
     const child=make(p,m); if(inCheck(child,p.turn))continue;
     const score=-quiescence(child,-beta,-alpha,ply+1);
     if(score>=beta)return beta; if(score>alpha)alpha=score;
