@@ -16,7 +16,7 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version 0.4.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, and tactical quiescence search. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.5.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
@@ -24,6 +24,12 @@ import { WGE } from './wge.js';
 const result = WGE.bestMove(WGE.startFEN, { depth: 5 });
 console.log(result.move, result.score, result.nodes);
 ```
+
+## Search 0.5 sacrifice diagnostics
+- `bestMove()` reports a `sacrifice` object for its selected move. The engine checks whether the moved non-pawn piece can be profitably captured, then compares the searched position score with the pre-move static evaluation.
+- Labels are deliberately conservative: `brilliant-candidate`, `sound-sacrifice`, `dubious-sacrifice`, `blunder`, or `normal`. A brilliant label is only a candidate, not an official human-style annotation; it requires a material exposure of at least 3 pawns and the searched score to stay within 0.25 pawns of the baseline.
+- `analyzeSacrifice(position, uci)` provides the same diagnostic for a specified legal move, using a follow-up search after the opponent's best reply. Incomplete searches are reported as `analysis-incomplete`.
+- Compensation is measured in centipawns and is an engine heuristic, not a proof of forced compensation. The present detector focuses on pieces left en prise; positional sacrifices without an immediate profitable capture may not be tagged. Further testing is required before using these labels as a game-review truth source.
 
 ## Search 0.4 tactical improvements
 - Check extensions add one ply to selected checked nodes (up to depth 6).
