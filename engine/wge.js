@@ -133,6 +133,9 @@ const MATE=30000;
 function hash(p) { return p.board.join('')+' '+p.turn+' '+p.castle+' '+p.ep; }
 function searchTick(ctx) {
   ctx.nodes++;
+  if(ctx.onProgress && (ctx.nodes===1 || (ctx.nodes & 511)===0)) {
+    ctx.onProgress({nodes:ctx.nodes,depth:ctx.depth||0});
+  }
   if(ctx.nodes > ctx.maxNodes || ((ctx.nodes & 1023) === 0 && Date.now() >= ctx.deadline)) {
     throw new Error('WGE_SEARCH_LIMIT');
   }
@@ -182,9 +185,10 @@ function moveOrder(p,m) {
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   const maxDepth=Math.max(1,Math.min(options.depth||5,12));
-  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500)};
+  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,depth:0};
   const tt=new Map(); let best=null, score=0, completedDepth=0;
   for(let d=1;d<=maxDepth;d++) {
+    ctx.depth=d;
     const moves=legal(p); if(!moves.length)break;
     moves.sort((a,b)=>moveOrder(p,b)-moveOrder(p,a));
     let local=moves[0], localScore=-Infinity, alpha=-Infinity;
