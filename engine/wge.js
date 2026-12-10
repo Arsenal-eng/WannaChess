@@ -482,6 +482,50 @@ function tacticalMoveOrderBonus(p,m,child) {
      !attacked(child,m.to,foe))bonus+=9000;
   return bonus;
 }
+function checkingPieces(p, color=p.turn) {
+  const king=kingSquare(p,color), by=enemy(color), found=[];
+  if(king<0)return found;
+  for(let from=0;from<128;from++) {
+    if(!inside(from)){from+=7;continue;}
+    const pc=p.board[from];
+    if(pc!=='.'&&colorOf(pc)===by&&pieceAttacksSquare(p.board,from,king,pc))
+      found.push({square:from,piece:pc});
+  }
+  return found;
+}
+function interpositionSquares(board,from,to,pc) {
+  const type=pc.toLowerCase();
+  if(type!=='b'&&type!=='r'&&type!=='q')return [];
+  const df=(to&7)-(from&7), dr=(to>>4)-(from>>4);
+  if(type==='b'&&Math.abs(df)!==Math.abs(dr))return [];
+  if(type==='r'&&df!==0&&dr!==0)return [];
+  if(df===0&&dr===0)return [];
+  const step=Math.sign(dr)*16+Math.sign(df), squares=[];
+  for(let sq=from+step;sq!==to;sq+=step) {
+    if(!inside(sq)||board[sq]!=='.')return [];
+    squares.push(sq);
+  }
+  return squares;
+}
+// In check, search every legal evasion, but visit the most forcing defenses
+// first: take the checker, interpose on a sliding line, then move the king.
+// The normal search still evaluates the full continuation, so a block that
+// merely hangs the blocking piece or leaves a new tactical threat is rejected.
+function checkEvasionOrderBonus(p,m,child,checkers) {
+  const moving=p.board[m.from], target=p.board[m.to];
+  let bonus=0;
+  if(checkers.some(x=>x.square===m.to) || (m.flags==='ep'&&checkers.some(x=>x.square===m.to+(p.turn==='w'?16:-16))))
+    bonus+=720000;
+  if(checkers.some(x=>interpositionSquares(p.board,x.square,kingSquare(p,p.turn),x.piece).includes(m.to)))
+    bonus+=620000;
+  if(moving.toLowerCase()==='k')bonus+=520000;
+  if(inCheck(child,child.turn))bonus+=45000;
+  // A block is not automatically good: flag an undefended, attacked blocker
+  // lower in ordering so alternatives get searched first.
+  if(target==='.'&&moving.toLowerCase()!=='k'&&attacked(child,m.to,enemy(p.turn))&&!attacked(child,m.to,p.turn))
+    bonus-=Math.min(180000,Math.round(VALUES[moving.toLowerCase()]*180));
+  return bonus;
+}
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m);
   if(ttMove && id===moveId(ttMove)) return 2000000000;
@@ -501,10 +545,13 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   return (m.flags.startsWith('castle')?20:0)+checkBonus+tactical;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
+  const checked=inCheck(p);
+  const checkers=checked?checkingPieces(p):[];
   return moves.map((move,index)=>{
     const child=make(p,move);
     const capture=p.board[move.to]!=='.'||move.flags==='ep'||move.promo;
-    const score=moveOrder(p,move,ctx,ply,ttMove)+
+    const evasionBonus=checked?checkEvasionOrderBonus(p,move,child,checkers):0;
+    const score=moveOrder(p,move,ctx,ply,ttMove)+evasionBonus+
       (quiescenceMode?(inCheck(child,child.turn)?25000:0)+(capture?0:100):0);
     return {move,index,score};
   }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
@@ -717,7 +764,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.7.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.8.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
