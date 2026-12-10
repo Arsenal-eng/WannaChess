@@ -131,22 +131,31 @@ function evaluate(p) {
 }
 const MATE=30000;
 function hash(p) { return p.board.join('')+' '+p.turn+' '+p.castle+' '+p.ep; }
-function quiescence(p,alpha,beta,ply=0) {
+function searchTick(ctx) {
+  ctx.nodes++;
+  if(ctx.nodes > ctx.maxNodes || ((ctx.nodes & 1023) === 0 && Date.now() >= ctx.deadline)) {
+    throw new Error('WGE_SEARCH_LIMIT');
+  }
+}
+function quiescence(p,alpha,beta,ply=0,ctx) {
+  searchTick(ctx);
   const checked=inCheck(p);
-  const stand=evaluate(p); if(!checked){if(stand>=beta)return beta; if(stand>alpha)alpha=stand;}
-  if(ply>=10)return checked ? stand : alpha;
+  const stand=evaluate(p);
+  if(!checked){if(stand>=beta)return beta; if(stand>alpha)alpha=stand;}
+  if(ply>=8)return checked ? stand : alpha;
   const candidates=pseudo(p,!checked);
   if(checked && candidates.length===0)return -MATE+ply;
   for(const m of candidates) {
     const child=make(p,m); if(inCheck(child,p.turn))continue;
-    const score=-quiescence(child,-beta,-alpha,ply+1);
+    const score=-quiescence(child,-beta,-alpha,ply+1,ctx);
     if(score>=beta)return beta; if(score>alpha)alpha=score;
   }
   return alpha;
 }
-function search(p,depth,alpha,beta,tt,ply=0) {
+function search(p,depth,alpha,beta,tt,ctx,ply=0) {
+  searchTick(ctx);
   if(p.half>=100)return 0;
-  if(depth<=0)return quiescence(p,alpha,beta);
+  if(depth<=0)return quiescence(p,alpha,beta,0,ctx);
   const key=hash(p), cached=tt.get(key), a0=alpha;
   if(cached && cached.depth>=depth && ply>0) {
     if(cached.flag==='exact')return cached.score;
@@ -158,7 +167,7 @@ function search(p,depth,alpha,beta,tt,ply=0) {
   moves.sort((a,b)=>moveOrder(p,b)-moveOrder(p,a));
   let best=-Infinity, bestMove=null;
   for(const m of moves) {
-    const score=-search(make(p,m),depth-1,-beta,-alpha,tt,ply+1);
+    const score=-search(make(p,m),depth-1,-beta,-alpha,tt,ctx,ply+1);
     if(score>best){best=score;bestMove=m;}
     if(score>alpha)alpha=score;
     if(alpha>=beta)break;
@@ -172,21 +181,28 @@ function moveOrder(p,m) {
 }
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
-  const maxDepth=Math.max(1,Math.min( options.depth||5, 12));
-  const tt=new Map(); let best=null, score=0, nodes=0;
+  const maxDepth=Math.max(1,Math.min(options.depth||5,12));
+  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500)};
+  const tt=new Map(); let best=null, score=0, completedDepth=0;
   for(let d=1;d<=maxDepth;d++) {
     const moves=legal(p); if(!moves.length)break;
     moves.sort((a,b)=>moveOrder(p,b)-moveOrder(p,a));
     let local=moves[0], localScore=-Infinity, alpha=-Infinity;
-    for(const m of moves) {
-      const s=-search(make(p,m),d-1,-Infinity,-alpha,tt,1); nodes++;
-      if(s>localScore){localScore=s;local=m;}
-      if(s>alpha)alpha=s;
+    try {
+      for(const m of moves) {
+        searchTick(ctx);
+        const s=-search(make(p,m),d-1,-Infinity,-alpha,tt,ctx,1);
+        if(s>localScore){localScore=s;local=m;}
+        if(s>alpha)alpha=s;
+      }
+    } catch(error) {
+      if(error.message!=='WGE_SEARCH_LIMIT')throw error;
+      break;
     }
-    best=local; score=localScore;
+    best=local; score=localScore; completedDepth=d;
     if(Math.abs(score)>MATE-100)break;
   }
-  return { move:best?uci(best):null, score, depth:maxDepth, nodes, fen:toFEN(p) };
+  return { move:best?uci(best):null, score, depth:completedDepth, nodes:ctx.nodes, fen:toFEN(p) };
 }
 function toFEN(p) {
   const rows=[];
