@@ -256,13 +256,9 @@ const OPENING_LINES = [
   {priority:2,name:"Falkbeer Countergambit",moves:['e2e4','e7e5','f2f4','d7d5','e4d5','e5e4','d2d3','g8f6','d3e4','f6e4','g1f3']},
   {priority:2,name:"King's Gambit Declined",moves:['e2e4','e7e5','f2f4','d8h4','g2g3','h4e7','b1c3','c7c6','g1f3','d7d6']},
 
-  // PRIORITY 3: Italian Game, Giuoco Piano, Two Knights and Evans Gambit.
-  {priority:3,name:"Italian Game / Giuoco Piano",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','c2c3','g8f6','d2d4','e5d4','c3d4','c5b4','b1c3','f6e4','e1g1']},
-  {priority:3,name:"Italian Game / Giuoco Pianissimo",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','d2d3','g8f6','c2c3','d7d6','e1g1','e8g8','f1e1','a7a6']},
-  {priority:3,name:"Two Knights Defense",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','d2d4','e5d4','e1g1','f6e4','f1e1','d7d5','c4d5','d8d5','b1c3']},
-  {priority:3,name:"Italian Game / Evans Gambit",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','b2b4','c5b4','c2c3','b4a5','d2d4','e5d4','e1g1']},
-  {priority:3,name:"Italian Game / Classical",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','c2c3','d7d6','d2d4','e5d4','c3d4','c5b6','b1c3']},
-  {priority:3,name:"Italian Game / quiet line",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8e7','d2d4','e5d4','f3d4','g8f6','b1c3','e8g8']}
+  // PRIORITY 3: Fried Liver Attack (Italian Game / Two Knights Defense).
+  {priority:3,name:"Fried Liver Attack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','f6d5','g5f7','e8f7','d1f3','f7e6','b1c3','c6b4','c4b3','c7c6','a2a3','b4a6','d2d4']},
+  {priority:3,name:"Fried Liver Attack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','f6d5','g5f7','e8f7','d1f3','f7e6','b1c3','c6b4','c4b3','c7c6','d2d4','e5d4']}
 ];
 function bookKey(p) {
   // Include castling rights and en-passant state: board+turn alone can
