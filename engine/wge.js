@@ -105,8 +105,26 @@ function make(p,m) {
 }
 function legal(p) { return pseudo(p).filter(m=>!inCheck(make(p,m),p.turn)); }
 function uci(m) { return sqName(m.from)+sqName(m.to)+(m.promo||''); }
+function gamePhase(p) {
+  let phase=0, queens=0, rooks=0, minors=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.')continue;
+    const type=pc.toLowerCase();
+    if(type==='q'){phase+=4;queens++;}
+    else if(type==='r'){phase+=2;rooks++;}
+    else if(type==='b'||type==='n'){phase++;minors++;}
+  }
+  return {phase:Math.min(24,phase),queens,rooks,minors};
+}
+function zugzwangSensitive(p) {
+  const info=gamePhase(p);
+  return info.queens===0 && info.rooks<=2 && info.minors<=4;
+}
 function evaluate(p) {
   let score=0;
+  const phaseInfo=gamePhase(p), phase=phaseInfo.phase, endgameWeight=(24-phase)/24;
   const developed={w:0,b:0};
   const centralPawns={w:[],b:[]};
   const pawns={w:[],b:[]};
@@ -196,7 +214,7 @@ function evaluate(p) {
   }
   // Development lead matters: active minor pieces are more valuable when
   // the opponent is still undeveloped. Kept modest to avoid empty shuffling.
-  score += (developed.w - developed.b) * 8;
+  score += (developed.w - developed.b) * 8 * phase/24;
   // Small penalty when castling leaves the king's file without friendly pawns.
   for(const c of ['w','b']) {
     const sign=c==='w'?1:-1, ksq=kingSquare(p,c);
@@ -209,10 +227,11 @@ function evaluate(p) {
       if(!ownPawn) score += sign*(enemyPawn?-5:-12);
     }
   }
-  // Passed pawns: reward genuine, supported progress, not merely advanced pawns.
+  // Passed pawns: phase-scaled value, king support and rule of the square.
   const passedBonus=[0,0,5,10,20,36,60,75];
   for(const c of ['w','b']) {
-    const sign=c==='w'?1:-1, forward=c==='w'?-1:1;
+    const sign=c==='w'?1:-1;
+    const ownKing=kingSquare(p,c), enemyKing=kingSquare(p,enemy(c));
     for(let sq=0;sq<128;sq++) {
       if(!inside(sq)){sq+=7;continue;}
       if(p.board[sq] !== (c==='w'?'P':'p')) continue;
@@ -224,7 +243,35 @@ function evaluate(p) {
         const er=enemySq>>4, ef=enemySq&7;
         if(Math.abs(ef-file)<=1 && (c==='w'?er<=row:er>=row)){passed=false;break;}
       }
-      if(passed) score+=sign*passedBonus[Math.min(7,c==='w'?6-row:row-1)];
+      if(!passed)continue;
+      const advance=Math.min(7,c==='w'?6-row:row-1);
+      score+=sign*passedBonus[advance]*(1+endgameWeight*0.65);
+      const promotionSq=c==='w'?file:112+file;
+      const steps=c==='w'?row:7-row;
+      const enemyDistance=enemyKing<0?99:Math.max(Math.abs((enemyKing&7)-file),Math.abs((enemyKing>>4)-(promotionSq>>4)));
+      const enemyMovesBeforePromotion=p.turn===c?steps-1:steps;
+      if(enemyDistance>enemyMovesBeforePromotion)
+        score+=sign*(28+advance*5)*endgameWeight;
+      if(ownKing>=0) {
+        const kingToPawn=Math.max(Math.abs((ownKing&7)-file),Math.abs((ownKing>>4)-row));
+        if(kingToPawn<=3)score+=sign*(4-kingToPawn)*5*endgameWeight;
+      }
+    }
+  }
+  // In pawn endings the king is a fighting piece: centralize it and seek opposition.
+  for(const c of ['w','b']) {
+    const sign=c==='w'?1:-1, ksq=kingSquare(p,c);
+    if(ksq<0)continue;
+    const centerDistance=Math.abs(3.5-(ksq&7))+Math.abs(3.5-(ksq>>4));
+    score+=sign*(7-centerDistance)*5*endgameWeight;
+  }
+  const wk=kingSquare(p,'w'), bk=kingSquare(p,'b');
+  if(wk>=0&&bk>=0) {
+    const df=Math.abs((wk&7)-(bk&7)), dr=Math.abs((wk>>4)-(bk>>4));
+    const distance=Math.max(df,dr);
+    if((df===0||dr===0)&&(distance===2||distance===4)) {
+      const oppositionOwner=enemy(p.turn);
+      score+=(oppositionOwner==='w'?1:-1)*10*endgameWeight;
     }
   }
   // Rooks and queens gain value from files cleared of friendly pawns.
@@ -262,13 +309,13 @@ function evaluate(p) {
         pressure+=t==='q'?9:t==='r'?7:(t==='b'||t==='n')?5:2;
       }
     }
-    if(attackers>=2) score-=sign*Math.min(42,pressure);
+    if(attackers>=2) score-=sign*Math.min(42,pressure)*(0.35+0.65*phase/24);
   }
   const side=p.turn, k=kingSquare(p,enemy(side));
   if(k>=0) {
     let pressure=0;
     for(const m of pseudo(p,true)) if(Math.abs((m.to&7)-(k&7))<=2 && Math.abs((m.to>>4)-(k>>4))<=2) pressure+=3;
-    score+=(side==='w'?1:-1)*Math.min(18,pressure);
+    score+=(side==='w'?1:-1)*Math.min(18,pressure)*phase/24;
   }
   return p.turn==='w'?score:-score;
 }
@@ -542,10 +589,11 @@ function createsForcingThreat(before,after,side) {
     if(!inside(target)){target+=7;continue;}
     const pc=after.board[target];
     if(pc==='.'||colorOf(pc)!==foe)continue;
-    const type=pc.toLowerCase();
-    if(type!=='q'&&type!=='r')continue;
-    if(attacked(before,target,side))continue;
-    if(attacked(after,target,side))return true;
+    const type=pc.toLowerCase(), value=VALUES[type];
+    if(value<300||attacked(before,target,side)||!attacked(after,target,side))continue;
+    if(type==='q'||type==='r')return true;
+    const attacker=leastAttacker(after.board,target,side);
+    if(attacker>=0&&VALUES[after.board[attacker].toLowerCase()]<value)return true;
   }
   return false;
 }
@@ -662,7 +710,7 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   if(checked && depth<=6) depth++;
   // Null-move pruning: only at non-PV nodes, outside check, with real
   // non-pawn material. Never allow consecutive null moves.
-  if(allowNull && !pvNode && !checked && depth>=3 &&
+  if(allowNull && !pvNode && !checked && !zugzwangSensitive(p) && depth>=3 &&
      beta<MATE-100 && beta>-MATE+100 && p.half<90 && hasNullMoveMaterial(p)) {
     const reduction=2+Math.floor(depth/5);
     const nullScore=-search(makeNull(p),depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false);
@@ -805,7 +853,9 @@ function bookMoves(p) {
 }
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
-  const maxDepth=Math.max(1,Math.min(options.depth||5,options.maxDepth||12));
+  const endgame=gamePhase(p).phase<=8;
+  const requestedDepth=options.depth||5;
+  const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
   const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map(); let best=null, score=0, completedDepth=0, previousScore=0;
@@ -854,10 +904,11 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.10.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.11.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
+  endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p)};},
   analyzeTactics:(fen,move)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const candidate=legal(pos).find(item=>uci(item)===move);
