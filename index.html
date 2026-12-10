@@ -61,14 +61,23 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <button class="control promo" data-piece="q">♕</button><button class="control promo" data-piece="r">♖</button><button class="control promo" data-piece="b">♗</button><button class="control promo" data-piece="n">♘</button>
 </div></div>
 <script>
+/* Boot diagnostics and offline updater are isolated from the game script,
+   so they still run if the game script fails to parse or initialize. */
 window.addEventListener("error", event => {
   const status = document.getElementById("status");
-  if (status) status.textContent = "Ошибка запуска: " + (event.message || "неизвестная ошибка") + (event.lineno ? " (строка " + event.lineno + ")" : "");
+  if (status) status.textContent = "Ошибка запуска: " + (event.message || "ошибка JavaScript") + (event.lineno ? " (строка " + event.lineno + ")" : "");
 });
 window.addEventListener("unhandledrejection", event => {
   const status = document.getElementById("status");
   if (status) status.textContent = "Ошибка запуска: " + String(event.reason || "неизвестная ошибка");
 });
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+    .then(registration => registration.update())
+    .catch(error => console.error("Service worker:", error));
+}
+</script>
+<script>
 (() => {
 function pieceSvg(p){const white=p===p.toUpperCase(),type=p.toLowerCase();const grad=white?'ivory':'iron';const common='<path d="M17 88 Q50 80 83 88 L88 96 Q50 101 12 96Z"/><path d="M23 83 Q50 78 77 83 L83 89 Q50 94 17 89Z" opacity=".8"/>';const classicShapes={p:'<circle cx="50" cy="22" r="11"/><path d="M43 34 Q45 43 38 51 Q30 61 34 76 L66 76 Q70 61 62 51 Q55 43 57 34Z"/>',r:'<path d="M25 20 H38 V30 H45 V20 H55 V30 H62 V20 H75 V42 H69 L73 78 H27 L31 42 H25Z"/>',n:'<path d="M29 77 L31 58 Q24 44 31 32 Q39 18 62 15 L76 25 L68 34 Q78 43 70 55 L72 77Z"/><path d="M39 35 Q49 27 61 31 Q54 37 43 40Z" fill="#222" opacity=".45"/>',b:'<path d="M50 12 Q67 25 61 39 Q58 46 68 56 Q76 65 72 78 H28 Q24 65 32 56 Q42 46 39 39 Q33 25 50 12Z"/><path d="M42 25 L58 42" stroke="#333" stroke-width="4" fill="none"/>',q:'<path d="M23 30 L34 42 L42 23 L50 41 L59 23 L67 42 L78 30 L72 78 H28Z"/><circle cx="23" cy="25" r="5"/><circle cx="42" cy="17" r="5"/><circle cx="59" cy="17" r="5"/><circle cx="78" cy="25" r="5"/>',k:'<path d="M43 12 H57 V27 H70 V39 H60 Q59 49 69 57 Q76 64 72 78 H28 Q24 64 31 57 Q41 49 40 39 H30 V27 H43Z"/><path d="M50 2 V23 M40 12 H60" stroke="currentColor" stroke-width="5" fill="none"/>'};const chaturangaShapes={p:'<path d="M31 77 L35 51 Q39 40 50 40 Q61 40 65 51 L69 77Z"/><path d="M35 42 Q35 24 50 19 Q65 24 65 42 L58 47 H42Z"/>',r:'<path d="M18 65 H82 L76 78 H24Z"/><circle cx="32" cy="78" r="9"/><circle cx="68" cy="78" r="9"/><path d="M25 62 L30 35 H70 L75 62Z"/>',n:'<path d="M27 78 L31 57 Q25 43 35 31 L57 17 L75 29 L63 39 Q78 48 69 78Z"/><circle cx="59" cy="27" r="3" fill="#fff"/>',b:'<path d="M50 18 Q69 19 70 39 Q70 50 60 56 L66 78 H34 L40 56 Q30 48 31 38 Q32 20 50 18Z"/><path d="M59 48 Q74 50 70 68 Q68 78 59 78" fill="none" stroke="currentColor" stroke-width="7"/>',q:'<path d="M50 17 L62 28 L68 44 L62 53 L72 78 H28 L38 53 L32 44 L38 28Z"/><path d="M39 44 Q50 36 61 44 M42 58 H58" fill="none" stroke="currentColor" stroke-width="3"/>',k:'<path d="M50 10 L58 27 L76 31 L63 44 L69 78 H31 L37 44 L24 31 L42 27Z"/><path d="M50 10 V34 M39 22 H61" stroke="currentColor" stroke-width="5" fill="none"/>'};const custom7Shapes={p:'<path d="M50 18 Q69 23 62 43 L70 78 H30 L38 43 Q31 23 50 18Z"/><path d="M35 51 H65" stroke="currentColor" stroke-width="5"/>',j:'<path d="M50 12 L60 28 L76 32 L63 45 L69 78 H31 L37 45 L24 32 L40 28Z"/><circle cx="44" cy="38" r="3" fill="#fff"/><circle cx="57" cy="38" r="3" fill="#fff"/>',b:chaturangaShapes.b,f:'<path d="M20 78 V34 H34 V22 H66 V34 H80 V78Z"/><path d="M34 48 H66 M50 34 V78" stroke="currentColor" stroke-width="4"/>',c:'<path d="M24 78 L30 55 L22 38 L42 17 L66 24 L78 45 L62 52 L72 78Z"/><path d="M42 35 L61 44" stroke="currentColor" stroke-width="4"/>',k:classicShapes.k};const shapes=isCustom7()?custom7Shapes:(isChaturanga()?chaturangaShapes:classicShapes);return '<svg viewBox="0 0 100 104" aria-hidden="true"><defs><linearGradient id="ivory" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffdf5"/><stop offset=".48" stop-color="#d9d0bd"/><stop offset="1" stop-color="#8d8578"/></linearGradient><linearGradient id="iron" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#727b86"/><stop offset=".45" stop-color="#303741"/><stop offset="1" stop-color="#101419"/></linearGradient></defs><g fill="url(#'+grad+')" stroke="'+(white?'#827968':'#080b0f')+'" stroke-width="2.3" stroke-linejoin="round">'+shapes[type]+common+'</g><path d="M30 80 Q50 74 70 80" fill="none" stroke="'+(white?'#fff':'#aeb7c2')+'" stroke-width="2" opacity=".55"/></svg>';}
 const dirs={n:[-33,-31,-18,-14,14,18,31,33],b:[-17,-15,15,17],r:[-16,-1,1,16],k:[-17,-16,-15,-1,1,15,16,17]};
@@ -101,7 +110,6 @@ document.getElementById('variant').onchange=init;
 autoFlipEl.onchange=()=>{game._flipped=flipped;};
 init();
 })();
-if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 </script>
 </body>
 </html>
