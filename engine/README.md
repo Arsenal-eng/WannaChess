@@ -1,3 +1,12 @@
+## Search 0.13 terminal-aware quiescence and king shelter
+
+- Quiescence now checks legal moves before static evaluation, so a stalemate reached exactly at the search horizon is scored as a draw rather than an arbitrary positional score.
+- The quiescence candidate list is built from legal moves, avoiding a separate pseudo-legal path and retaining full check evasions.
+- Quiet forcing continuations (especially checks) are considered for three quiescence plies instead of two. This can reveal short mating nets and forcing counter-checks; node/time limits still bound the search.
+- Added a modest, phase-scaled pawn-shelter term for flank-castled kings. It rewards nearby pawns without applying a castling-shell penalty to central kings or pawnless endgames.
+- Regression checks: start-position perft depth 3 = 8902; Kiwipete depth 3 = 97862; bare kings evaluate to 0; mate-in-one remains verified as f7e8.
+- This is a targeted search/evaluation improvement, not proof that all mating nets or endgames are solved.
+
 # WannaChess Gambit Engine (WGE)
 
 Independent classical-chess engine prototype, kept separate from the existing WannaChess variant/game code.
@@ -16,7 +25,7 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version 0.12.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics, passed-pawn evaluation, open-file activity, king-zone pressure and deeper sacrifice analysis. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.13.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics, passed-pawn evaluation, open-file activity, king-zone pressure and deeper sacrifice analysis. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
