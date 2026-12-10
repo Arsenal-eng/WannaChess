@@ -35,7 +35,7 @@ console.log(result.move, result.score, result.nodes);
 WGE's offline opening book currently prioritizes:
 1. Queen's Gambit family and related 1.d4/c4 main lines.
 2. King's Gambit, accepted and declined branches.
-3. Italian Game, including Giuoco Piano, Pianissimo, Two Knights and Evans Gambit.
+3. Fried Liver Attack, reached through the Italian Game / Two Knights Defense.
 
 The repertoire is stored as legal UCI move sequences in `wge.js`. Every line is replayed through the engine's own legal-move generator at module initialization; an illegal entry fails immediately instead of silently corrupting the book. Book positions are keyed by piece placement, side to move, castling rights and en-passant square. The engine follows a matching curated book move while the position remains covered; after leaving the book, normal search takes over.
 
