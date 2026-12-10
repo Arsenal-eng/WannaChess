@@ -25,6 +25,14 @@ const result = WGE.bestMove(WGE.startFEN, { depth: 5 });
 console.log(result.move, result.score, result.nodes);
 ```
 
+## Search 0.8 check-evasion awareness
+
+- When the side to move is in check, the move-ordering layer identifies the actual checking piece(s) and prioritizes legal captures of a checker, interpositions on a sliding attack ray, and king evasions.
+- A quiet interposition that leaves its blocking piece attacked and undefended is pushed down the ordering. This is only a search-order hint: the full continuation decides whether the block survives, whether the opponent can win material, and whether a new tactical threat appears.
+- All legal evasions remain available to search. Double check is handled by the legal move generator, which naturally rejects non-king responses when they do not resolve every check.
+- This is not a hard-coded preference for blocking. In a test where a bishop could block a rook check but would then be lost, WGE preferred a king move; in a separate test it chose to capture the checking rook.
+- Validation: start-position perft depth 3 remained 8902; test FENs confirmed a bishop interposition and capture of the checking rook are legal; search smoke tests completed at depth 4–5; mate-in-one remained found. These are focused regression checks, not a complete tactical suite or Elo measurement.
+
 ## Search 0.7 tactical move ordering
 
 - Added a tactical ordering bonus for direct multi-target attacks created by the moving piece (fork candidates against high-value pieces and checking targets).
