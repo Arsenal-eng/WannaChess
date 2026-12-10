@@ -169,7 +169,7 @@ async function playWGE(){
   }
 }
 
-let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaMoves=[],arenaNodes=0,arenaPly=0;
+let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaMoves=[],arenaNodes=0,arenaCurrentNodes=0,arenaPly=0;
 const arenaStatsEl=document.getElementById('arenaStats'),arenaLogEl=document.getElementById('arenaLog');
 function arenaResult(){
  const ms=legal(game);
@@ -179,7 +179,7 @@ function arenaResult(){
  return '';
 }
 function arenaRender(){
- document.getElementById('arenaStart').disabled=arenaActive&&!arenaPaused;
+ document.getElementById('arenaStart').disabled=arenaActive&&!arenaPaused;document.getElementById('arenaStart').textContent=arenaPaused?'▶ Продолжить':'▶ Начать бой';
  document.getElementById('arenaPause').disabled=!arenaActive;
  document.getElementById('arenaPause').textContent=arenaPaused?'▶ Продолжить':'Ⅱ Пауза';
  document.getElementById('arenaPgn').disabled=!arenaMoves.length;
@@ -194,11 +194,11 @@ function arenaRequest(){
  const worker=new Worker('./engine/wge-worker.js',{type:'module'});arenaWorker=worker;
  worker.onmessage=e=>{
   const d=e.data||{};
-  if(d.type==='progress'){arenaNodes+=512;arenaStatsEl.textContent='Ходов: '+arenaPly+' · позиций рассчитано: '+arenaNodes.toLocaleString('ru-RU')+' · '+(game.t===1?'белые':'чёрные')+' думают, глубина '+d.depth;return;}
+  if(d.type==='progress'){arenaNodes+=Math.max(0,(d.nodes||0)-arenaCurrentNodes);arenaCurrentNodes=d.nodes||arenaCurrentNodes;arenaStatsEl.textContent='Ходов: '+arenaPly+' · позиций рассчитано: '+arenaNodes.toLocaleString('ru-RU')+' · '+(game.t===1?'белые':'чёрные')+' думают, глубина '+d.depth;return;}
   if(d.type!=='done')return;
   worker.terminate();if(arenaWorker===worker)arenaWorker=null;
   if(!arenaActive)return;
-  if(d.error||!d.result||!d.result.move){arenaActive=false;arenaStatsEl.textContent='Ошибка движка: '+(d.error||'ход не найден');arenaRender();return;}
+  if(d.result){arenaNodes+=Math.max(0,(d.result.nodes||0)-arenaCurrentNodes);arenaCurrentNodes=0;}if(d.error||!d.result||!d.result.move){arenaActive=false;arenaStatsEl.textContent='Ошибка движка: '+(d.error||'ход не найден');arenaRender();return;}
   const u=d.result.move,from=idx(u.slice(0,2)),to=idx(u.slice(2,4)),promo=u[4]||'';
   const m=legal(game).find(x=>x[0]===from&&x[1]===to&&(x[2]||'')===promo);
   if(!m){arenaActive=false;arenaStatsEl.textContent='Остановка: WGE предложил нелегальный ход '+u;arenaRender();return;}
@@ -209,20 +209,20 @@ function arenaRequest(){
   if(arenaActive&&!arenaPaused)setTimeout(arenaRequest,120);
  };
  worker.onerror=e=>{arenaActive=false;arenaStopWorker();arenaStatsEl.textContent='Ошибка Worker: '+e.message;arenaRender();};
- worker.postMessage({fen:gameToFEN(game),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500}});
+ arenaCurrentNodes=0;worker.postMessage({fen:gameToFEN(game),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500}});
 }
 document.getElementById('arenaStart').onclick=()=>{
  if(variant()!=='classic'){document.getElementById('variant').value='classic';wgeOnEl.checked=false;wgeOnEl.disabled=false;wgeSideEl.disabled=true;init();}
  if(wgeOnEl.checked){wgeOnEl.checked=false;wgeSideEl.disabled=true;init();}
  if(arenaPaused){arenaPaused=false;arenaActive=true;arenaRender();arenaRequest();return;}
- arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaActive=true;arenaPaused=false;init();arenaRender();arenaRequest();
+ arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaCurrentNodes=0;arenaPly=0;arenaActive=true;arenaPaused=false;init();arenaRender();arenaRequest();
 };
 document.getElementById('arenaPause').onclick=()=>{
  if(!arenaActive)return;
  if(arenaPaused){arenaPaused=false;arenaRender();arenaRequest();}
  else{arenaPaused=true;arenaActive=false;arenaStopWorker();arenaRender();}
 };
-document.getElementById('arenaReset').onclick=()=>{arenaActive=false;arenaPaused=false;arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaPly=0;init();arenaRender();};
+document.getElementById('arenaReset').onclick=()=>{arenaActive=false;arenaPaused=false;arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaCurrentNodes=0;arenaPly=0;init();arenaRender();};
 document.getElementById('arenaPgn').onclick=()=>{
  const body=arenaMoves.map((m,i)=>(i%2===0?((i/2+1)+'. '):'')+m.san).join(' ');
  const result=arenaResult()||'*';
