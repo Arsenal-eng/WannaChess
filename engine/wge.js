@@ -169,6 +169,31 @@ function evaluate(p) {
       if(!pawns[c].some(x=>Math.abs(x.file-q.file)===1)) score-=sign*4;
     }
   }
+  // Tactical awareness: modest penalty for attacked, undefended pieces.
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.' || pc.toLowerCase()==='p' || pc.toLowerCase()==='k') continue;
+    const c=colorOf(pc), sign=c==='w'?1:-1, type=pc.toLowerCase();
+    if(attacked(p,sq,enemy(c)) && !attacked(p,sq,c))
+      score-=sign*Math.min(55,Math.round(VALUES[type]*0.11));
+  }
+  // Reward knights that create a real multi-piece fork threat.
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc!=='N' && pc!=='n') continue;
+    const c=colorOf(pc), sign=c==='w'?1:-1;
+    let targets=0;
+    for(let target=0;target<128;target++) {
+      if(!inside(target)){target+=7;continue;}
+      const victim=p.board[target];
+      if(victim==='.' || colorOf(victim)!==enemy(c)) continue;
+      const v=victim.toLowerCase();
+      if((v==='q'||v==='r'||v==='b'||v==='n') && pieceAttacksSquare(p.board,sq,target,pc)) targets++;
+    }
+    if(targets>=2) score+=sign*(targets>=3?32:18);
+  }
   // Development lead matters: active minor pieces are more valuable when
   // the opponent is still undeveloped. Kept modest to avoid empty shuffling.
   score += (developed.w - developed.b) * 8;
@@ -237,9 +262,34 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
   const checked=inCheck(p);
   const stand=evaluate(p);
   if(!checked){if(stand>=beta)return beta; if(stand>alpha)alpha=stand;}
-  if(ply>=8)return checked ? stand : alpha;
-  const candidates=pseudo(p,!checked);
+  // Never stand pat while in check. At the hard q-search limit, resolve the
+  // check with one legal evasion before returning a static leaf score.
+  if(ply>=12) {
+    if(!checked)return alpha;
+    const evasions=legal(p);
+    if(!evasions.length)return -MATE+ply;
+    let best=-Infinity;
+    for(const m of evasions) best=Math.max(best,-evaluate(make(p,m)));
+    return best;
+  }
+  const candidates=pseudo(p,false).filter(m=>{
+    const capture=p.board[m.to]!=='.' || m.flags==='ep';
+    if(checked)return true;
+    if(capture || m.promo)return true;
+    if(ply>=2)return false;
+    const child=make(p,m);
+    return !inCheck(child,p.turn) && inCheck(child,child.turn);
+  });
   if(checked && candidates.length===0)return -MATE+ply;
+  candidates.sort((a,b)=>{
+    const score=m=>{
+      const capture=p.board[m.to]!=='.'||m.flags==='ep'||m.promo;
+      const child=make(p,m);
+      return moveOrder(p,m,ctx,Math.min(ply,ctx.killers.length-1))+
+        (inCheck(child,child.turn)?25000:0)+(capture?0:100);
+    };
+    return score(b)-score(a);
+  });
   for(const m of candidates) {
     const child=make(p,m); if(inCheck(child,p.turn))continue;
     const score=-quiescence(child,-beta,-alpha,ply+1,ctx);
@@ -321,9 +371,12 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   if(ctx && ctx.killers[ply]) {
     if(ctx.killers[ply][0]===id) return 900000;
     if(ctx.killers[ply][1]===id) return 800000;
-    return ctx.history[(p.turn==='w'?0:1)*16384+id];
+    const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
+    const child=make(p,m);
+    return history+(inCheck(child,child.turn)?25000:0);
   }
-  return m.flags.startsWith('castle')?20:0;
+  const child=make(p,m);
+  return (m.flags.startsWith('castle')?20:0)+(inCheck(child,child.turn)?25000:0);
 }
 function quiescence(p,alpha,beta,ply=0,ctx) {
   searchTick(ctx);
@@ -354,6 +407,7 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   }
 
   const checked=inCheck(p);
+  if(checked && depth<=6) depth++;
   // Null-move pruning: only at non-PV nodes, outside check, with real
   // non-pawn material. Never allow consecutive null moves.
   if(allowNull && !pvNode && !checked && depth>=3 &&
@@ -544,7 +598,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.3.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.4.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN };
