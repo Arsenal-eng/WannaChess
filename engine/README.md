@@ -25,6 +25,12 @@ const result = WGE.bestMove(WGE.startFEN, { depth: 5 });
 console.log(result.move, result.score, result.nodes);
 ```
 
+## Per-move WGE review stickers (app integration)
+
+The classic-game UI has an optional **“Анализ по мнению WGE”** switch. When enabled, each played move is annotated asynchronously in the move list. The review worker searches the position before the move and the resulting position, compares both scores from the mover's perspective, and assigns preliminary labels: Best, Excellent, Good, Inaccuracy, Mistake or Blunder. A narrowly qualified sacrifice may be marked **Brilliant?** only when the sacrifice helper also identifies a brilliant-candidate.
+
+These are depth-limited engine opinions, not official Chess.com classifications or a substitute for deeper post-game analysis. A move can receive a different label at greater depth or with different time/node limits. The review runs in a separate Web Worker so it does not block the board UI; it is available in classical chess only.
+
 ## Search 0.6 positional compensation
 - Passed-pawn bonuses are based on the absence of enemy pawns on the same or adjacent files ahead of the pawn, with a rank-scaled bonus.
 - Rooks and queens receive modest activity bonuses on semi-open/open files; rooks on the seventh rank receive a small additional bonus.
