@@ -27,6 +27,7 @@ console.log(result.move, result.score, result.nodes);
 
 ## Validation targets
 - Start position perft: depth 1 = 20, depth 2 = 400, depth 3 = 8902.
+- Standard CPW perft positions 1–6: depths 1–3 are checked against the published reference counts, including the canonical Kiwipete FEN.
 - Kiwipete perft and edge-case FENs to be added before integration.
 - Existing WannaChess app files are not modified by this engine prototype.
 
