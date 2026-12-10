@@ -16,7 +16,7 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version 0.10.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics, passed-pawn evaluation, open-file activity, king-zone pressure and deeper sacrifice analysis. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.11.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics, passed-pawn evaluation, open-file activity, king-zone pressure and deeper sacrifice analysis. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
@@ -32,6 +32,19 @@ console.log(result.move, result.score, result.nodes);
 - All legal evasions remain available to search. Double check is handled by the legal move generator, which naturally rejects non-king responses when they do not resolve every check.
 - This is not a hard-coded preference for blocking. In a test where a bishop could block a rook check but would then be lost, WGE preferred a king move; in a separate test it chose to capture the checking rook.
 - Validation: start-position perft depth 3 remained 8902; test FENs confirmed a bishop interposition and capture of the checking rook are legal; search smoke tests completed at depth 4–5; mate-in-one remained found. These are focused regression checks, not a complete tactical suite or Elo measurement.
+
+## Search 0.11 endgame evaluation and Zwischenzug candidates
+
+- Added a tapered game-phase model. Opening development bonuses and king-zone attack pressure fade as queens, rooks and minor pieces leave the board.
+- Endgame king activity now rewards centralization and modest opposition, while passed-pawn scoring considers phase, king support and a rule-of-the-square estimate.
+- Added dead-position recognition for bare kings, king plus one minor versus a bare king, and bishop-only positions where every bishop is confined to the same square color. Such positions evaluate as drawn and search returns zero.
+- Null-move pruning is disabled in sparse queenless endings where losing a tempo can be decisive (zugzwang sensitivity).
+- Low-material positions receive one extra iterative-deepening ply, subject to the caller's `maxDepth`, node and time limits.
+- Quiet forcing-threat detection now includes attacks on minor pieces when the new attacker is cheaper, extending the existing queen/rook threat logic for Zwischenzug-style continuations. Checks continue to be searched as forcing moves.
+- Added `WGE.endgameInfo(fen)` for phase, piece counts, zugzwang sensitivity and insufficient-material diagnostics.
+- Smoke tests: bare kings and K+B/K+N versus bare king evaluate to 0; a clear passed-pawn race selects `b6b7`; mate-in-one remains `f7e8`.
+- All six CPW move-generation reference positions still match their depth 1-3 perft counts (20/400/8902; 48/2039/97862; 14/191/2812; 6/264/9467; 44/1486/62379; 46/2079/89890).
+- These changes improve general endgame guidance but are not a tablebase. Exact KPK/KRPK knowledge, fortress recognition and deep conversion technique remain future work; no Elo claim is made.
 
 ## Search 0.10 deflection and overloaded-defender awareness
 
