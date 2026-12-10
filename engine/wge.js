@@ -327,7 +327,7 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
     for(const m of evasions) best=Math.max(best,-evaluate(make(p,m)));
     return best;
   }
-  const candidates=checked ? legal(p) : pseudo(p,false).filter(m=>{
+  let candidates=checked ? legal(p) : pseudo(p,false).filter(m=>{
     const capture=p.board[m.to]!=='.' || m.flags==='ep';
     if(capture || m.promo)return true;
     if(ply>=2)return false;
@@ -335,15 +335,7 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
     return !inCheck(child,p.turn) && inCheck(child,child.turn);
   });
   if(checked && candidates.length===0)return -MATE+ply;
-  candidates.sort((a,b)=>{
-    const score=m=>{
-      const capture=p.board[m.to]!=='.'||m.flags==='ep'||m.promo;
-      const child=make(p,m);
-      return moveOrder(p,m,ctx,Math.min(ply,ctx.killers.length-1))+
-        (inCheck(child,child.turn)?25000:0)+(capture?0:100);
-    };
-    return score(b)-score(a);
-  });
+  candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
   for(const m of candidates) {
     const child=make(p,m); if(inCheck(child,p.turn))continue;
     const score=-quiescence(child,-beta,-alpha,ply+1,ctx);
@@ -508,6 +500,15 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   }
   return (m.flags.startsWith('castle')?20:0)+checkBonus+tactical;
 }
+function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
+  return moves.map((move,index)=>{
+    const child=make(p,move);
+    const capture=p.board[move.to]!=='.'||move.flags==='ep'||move.promo;
+    const score=moveOrder(p,move,ctx,ply,ttMove)+
+      (quiescenceMode?(inCheck(child,child.turn)?25000:0)+(capture?0:100):0);
+    return {move,index,score};
+  }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
+}
 function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   searchTick(ctx);
   if(p.half>=100)return 0;
@@ -535,10 +536,10 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
     }
   }
 
-  const legalMoves=legal(p);
+  let legalMoves=legal(p);
   if(!legalMoves.length)return checked?-MATE+ply:0;
   const ttMove=cached&&cached.move;
-  legalMoves.sort((a,b)=>moveOrder(p,b,ctx,ply,ttMove)-moveOrder(p,a,ctx,ply,ttMove));
+  legalMoves=orderMoves(p,legalMoves,ctx,ply,ttMove);
   let best=-Infinity,bestMove=null,moveIndex=0;
   for(const m of legalMoves) {
     const quiet=p.board[m.to]==='.' && m.flags!=='ep' && !m.promo;
@@ -577,10 +578,10 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
 function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   const key=hash(p), cached=tt.get(key);
   const moves=(allowedMoves||legal(p)).slice();
-  moves.sort((a,b)=>moveOrder(p,b,ctx,0,cached&&cached.move)-moveOrder(p,a,ctx,0,cached&&cached.move));
+  const orderedMoves=orderMoves(p,moves,ctx,0,cached&&cached.move);
   const alphaOriginal=alpha, betaOriginal=beta;
   let best=-Infinity,bestMove=null,index=0;
-  for(const m of moves) {
+  for(const m of orderedMoves) {
     searchTick(ctx);
     const child=make(p,m);
     let score;
