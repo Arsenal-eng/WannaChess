@@ -209,6 +209,61 @@ function evaluate(p) {
       if(!ownPawn) score += sign*(enemyPawn?-5:-12);
     }
   }
+  // Passed pawns: reward genuine, supported progress, not merely advanced pawns.
+  const passedBonus=[0,0,5,10,20,36,60,75];
+  for(const c of ['w','b']) {
+    const sign=c==='w'?1:-1, forward=c==='w'?-1:1;
+    for(let sq=0;sq<128;sq++) {
+      if(!inside(sq)){sq+=7;continue;}
+      if(p.board[sq] !== (c==='w'?'P':'p')) continue;
+      const row=sq>>4,file=sq&7;
+      let passed=true;
+      for(let enemySq=0;enemySq<128;enemySq++) {
+        if(!inside(enemySq)){enemySq+=7;continue;}
+        if(p.board[enemySq] !== (c==='w'?'p':'P')) continue;
+        const er=enemySq>>4, ef=enemySq&7;
+        if(Math.abs(ef-file)<=1 && (c==='w'?er<=row:er>=row)){passed=false;break;}
+      }
+      if(passed) score+=sign*passedBonus[Math.min(7,c==='w'?6-row:row-1)];
+    }
+  }
+  // Rooks and queens gain value from files cleared of friendly pawns.
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq], type=pc.toLowerCase();
+    if(pc==='.' || (type!=='r'&&type!=='q')) continue;
+    const c=colorOf(pc), sign=c==='w'?1:-1, file=sq&7, row=sq>>4;
+    let ownPawn=false, enemyPawn=false;
+    for(let r=0;r<8;r++) {
+      const onFile=p.board[r*16+file];
+      if(onFile===(c==='w'?'P':'p')) ownPawn=true;
+      if(onFile===(c==='w'?'p':'P')) enemyPawn=true;
+    }
+    if(!ownPawn) score+=sign*(type==='r'?(enemyPawn?12:22):(enemyPawn?3:6));
+    if(type==='r' && (c==='w'?row===1:row===6)) score+=sign*10;
+  }
+  // King-zone pressure: count distinct attacking pieces, weighted by type.
+  for(const c of ['w','b']) {
+    const sign=c==='w'?1:-1, ksq=kingSquare(p,c);
+    if(ksq<0) continue;
+    let pressure=0, attackers=0;
+    for(let from=0;from<128;from++) {
+      if(!inside(from)){from+=7;continue;}
+      const pc=p.board[from];
+      if(pc==='.' || colorOf(pc)!==enemy(c)) continue;
+      let hits=false;
+      for(let df=-1;df<=1&&!hits;df++) for(let dr=-1;dr<=1&&!hits;dr++) {
+        const target=ksq+df+dr*16;
+        if(inside(target) && pieceAttacksSquare(p.board,from,target,pc)) hits=true;
+      }
+      if(hits) {
+        attackers++;
+        const t=pc.toLowerCase();
+        pressure+=t==='q'?9:t==='r'?7:(t==='b'||t==='n')?5:2;
+      }
+    }
+    if(attackers>=2) score-=sign*Math.min(42,pressure);
+  }
   const side=p.turn, k=kingSquare(p,enemy(side));
   if(k>=0) {
     let pressure=0;
@@ -366,6 +421,15 @@ function sacrificeExposure(p,m) {
       best={gain,piece:moved.toLowerCase(),reply:uci(reply)};
   }
   return best;
+}
+function materialFor(p,side) {
+  let total=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc!=='.' && colorOf(pc)===side) total+=VALUES[pc.toLowerCase()];
+  }
+  return total;
 }
 function classifySacrifice(exposure,score,baseline) {
   if(!exposure) return {label:'normal',sacrificeCp:0,compensationCp:null};
@@ -612,18 +676,36 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.5.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.6.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
-  analyzeSacrifice:(p,move)=>{
+  analyzeSacrifice:(p,move,options={})=>{
     const pos=typeof p==='string'?position(p):clone(p);
     const m=legal(pos).find(x=>uci(x)===move);
     if(!m)return null;
-    const exposure=sacrificeExposure(pos,m);
-    if(!exposure)return {label:'normal',sacrificeCp:0,compensationCp:null};
-    const child=make(pos,m);
-    const reply=bestMove(child,{depth:6,timeMs:2500,maxNodes:120000});
-    if(reply.depth===0)return {label:'analysis-incomplete',sacrificeCp:exposure.gain,exposedPiece:exposure.piece,opponentCapture:exposure.reply};
-    return classifySacrifice(exposure,-reply.score,evaluate(pos));
+    const side=pos.turn, child=make(pos,m);
+    const opponent=bestMove(child,{depth:options.depth||6,timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000});
+    if(opponent.depth===0)return {label:'analysis-incomplete',sacrificeCp:0};
+    if(!opponent.move)return {label:'winning-tactic',sacrificeCp:0,compensationCp:null};
+    const replyMove=legal(child).find(x=>uci(x)===opponent.move);
+    if(!replyMove)return {label:'analysis-incomplete',sacrificeCp:0};
+    const afterReply=make(child,replyMove);
+    const loss=Math.max(0,materialFor(pos,side)-materialFor(afterReply,side));
+    if(loss<100) {
+      const exposure=sacrificeExposure(pos,m);
+      if(!exposure)return {label:'normal',sacrificeCp:0,compensationCp:null,
+        continuationDepth:opponent.depth};
+      const continuation=bestMove(afterReply,{depth:options.depth||6,
+        timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000});
+      if(continuation.depth===0)return {label:'analysis-incomplete',
+        sacrificeCp:exposure.gain,exposedPiece:exposure.piece};
+      return classifySacrifice(exposure,continuation.score,evaluate(pos));
+    }
+    const continuation=bestMove(afterReply,{depth:options.depth||6,
+      timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000});
+    if(continuation.depth===0)return {label:'analysis-incomplete',
+      sacrificeCp:loss,opponentCapture:opponent.move};
+    return classifySacrifice({gain:loss,piece:'material',reply:opponent.move},
+      continuation.score,evaluate(pos));
   } };
