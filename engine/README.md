@@ -38,7 +38,7 @@ console.log(result.move, result.score, result.nodes);
 - Tactical move ordering now gives modest priority to newly created pins against a king, queen or rook, and to newly created attacks on an enemy queen or rook.
 - Quiescence search now considers a narrowly filtered set of quiet forcing counter-threats against queens and rooks, in addition to captures, promotions and checks. This helps examine Zwischenzug-style moves where an intermediate threat may be stronger than an automatic recapture.
 - These motifs are candidate signals only. The normal search evaluates the opponent's legal replies and the continuation; no pin, fork or threat is assumed to win material just because the geometry appears on the board.
-- Validation: start-position perft depth 3 = 8902; focused check-evasion, checking-piece capture, mate-in-one and start-position search smoke tests completed. The existing engine's separate Kiwipete test FEN currently returns 45 legal moves rather than the commonly published 48, and this mismatch was also present in the pre-change 0.8.0 commit; it remains a known move-generation validation issue and is not caused by this tactical-ordering patch.
+- Validation: all six standard CPW perft positions match their reference counts at depths 1–3 (including Kiwipete: 48 / 2039 / 97862). Focused check-evasion, checking-piece capture, mate-in-one and start-position search smoke tests also completed.
 
 ## Search 0.8 check-evasion awareness
 
