@@ -377,22 +377,6 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const child=make(p,m);
   return (m.flags.startsWith('castle')?20:0)+(inCheck(child,child.turn)?25000:0);
 }
-function quiescence(p,alpha,beta,ply=0,ctx) {
-  searchTick(ctx);
-  const checked=inCheck(p);
-  const stand=evaluate(p);
-  if(!checked){if(stand>=beta)return beta; if(stand>alpha)alpha=stand;}
-  if(ply>=10)return checked ? stand : alpha;
-  const candidates=pseudo(p,!checked);
-  if(checked && candidates.length===0)return -MATE+ply;
-  candidates.sort((a,b)=>moveOrder(p,b,ctx,Math.min(ply,ctx.killers.length-1))-moveOrder(p,a,ctx,Math.min(ply,ctx.killers.length-1)));
-  for(const m of candidates) {
-    const child=make(p,m); if(inCheck(child,p.turn))continue;
-    const score=-quiescence(child,-beta,-alpha,ply+1,ctx);
-    if(score>=beta)return beta; if(score>alpha)alpha=score;
-  }
-  return alpha;
-}
 function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   searchTick(ctx);
   if(p.half>=100)return 0;
