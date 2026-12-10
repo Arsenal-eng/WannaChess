@@ -253,7 +253,7 @@ function bestMove(fen=START_FEN, options={}) {
     ctx.depth=d;
     const moves=legal(p); if(!moves.length)break;
     moves.sort((a,b)=>moveOrder(p,b)-moveOrder(p,a));
-    let local=moves[0], localScore=-Infinity, alpha=-Infinity;
+    let local=moves[0], localScore=-Infinity, localRank=-Infinity, alpha=-Infinity;
     try {
       for(const m of moves) {
         searchTick(ctx);
@@ -261,7 +261,7 @@ function bestMove(fen=START_FEN, options={}) {
         // Prefer a book gambit when the engine's own search considers it
         // reasonably sound (55 cp preference), without corrupting alpha-beta.
         const ranked=s+(book.includes(uci(m))?55:0);
-        if(ranked>localScore){localScore=ranked;local=m;}
+        if(ranked>localRank){localRank=ranked;localScore=s;local=m;}
         if(s>alpha)alpha=s;
       }
     } catch(error) {
