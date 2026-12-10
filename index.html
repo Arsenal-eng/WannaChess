@@ -16,7 +16,9 @@ h1{margin:0 0 12px;font-size:26px}.board-wrap{width:100%;max-width:620px}
 .square.last{background-image:linear-gradient(#e7d35a66,#e7d35a66)}
 .square.target:after{content:"";width:22%;height:22%;border-radius:50%;background:#17251c66;position:absolute}
 .square.capture:after{content:"";width:82%;height:82%;border:5px solid #17251c77;border-radius:50%;position:absolute}
-.square .piece{position:relative;z-index:1;text-shadow:0 1px 2px #0005}
+.square .piece{position:relative;z-index:1;display:grid;place-items:center;width:82%;height:88%;filter:drop-shadow(0 3px 2px #0005)}
+.piece svg{display:block;width:100%;height:100%;overflow:visible}
+.piece.white{color:#f8f2e7}.piece.black{color:#252a31}
 .square .coord{position:absolute;font-size:10px;font-weight:700;opacity:.7;left:4px;top:2px;z-index:2}
 aside{background:var(--panel);padding:16px;border-radius:10px;min-width:0}
 #status{font-weight:700;margin-bottom:12px;min-height:48px}
@@ -44,6 +46,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <button class="control" id="undo">↶ Назад</button>
 <button class="control" id="restart">Новая партия</button>
 <button class="control" id="flip">Перевернуть доску</button>
+<label class="note toggle"><input type="checkbox" id="invertbymove"> invertbymove</label>
 </div>
 <h3>Ходы</h3><div id="moves">Пока ходов нет.</div>
 <p class="note">Поддерживаются: шах и мат, пат, рокировка, en passant, превращение пешки, ничья по правилам троекратного повторения и 50 ходов, недостаточный материал. Нелегальные ходы и оставление своего короля под шахом запрещены.</p>
@@ -55,7 +58,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 </div></div>
 <script>
 (() => {
-const glyph={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
+function pieceSvg(p){const white=p===p.toUpperCase(),type=p.toLowerCase();const grad=white?'ivory':'iron';const common='<path d="M17 88 Q50 80 83 88 L88 96 Q50 101 12 96Z"/><path d="M23 83 Q50 78 77 83 L83 89 Q50 94 17 89Z" opacity=".8"/>';const shapes={p:'<circle cx="50" cy="22" r="11"/><path d="M43 34 Q45 43 38 51 Q30 61 34 76 L66 76 Q70 61 62 51 Q55 43 57 34Z"/>',r:'<path d="M25 20 H38 V30 H45 V20 H55 V30 H62 V20 H75 V42 H69 L73 78 H27 L31 42 H25Z"/>',n:'<path d="M29 77 L31 58 Q24 44 31 32 Q39 18 62 15 L76 25 L68 34 Q78 43 70 55 L72 77Z"/><path d="M39 35 Q49 27 61 31 Q54 37 43 40Z" fill="#222" opacity=".45"/>',b:'<path d="M50 12 Q67 25 61 39 Q58 46 68 56 Q76 65 72 78 H28 Q24 65 32 56 Q42 46 39 39 Q33 25 50 12Z"/><path d="M42 25 L58 42" stroke="#333" stroke-width="4" fill="none"/>',q:'<path d="M23 30 L34 42 L42 23 L50 41 L59 23 L67 42 L78 30 L72 78 H28Z"/><circle cx="23" cy="25" r="5"/><circle cx="42" cy="17" r="5"/><circle cx="59" cy="17" r="5"/><circle cx="78" cy="25" r="5"/>',k:'<path d="M43 12 H57 V27 H70 V39 H60 Q59 49 69 57 Q76 64 72 78 H28 Q24 64 31 57 Q41 49 40 39 H30 V27 H43Z"/><path d="M50 2 V23 M40 12 H60" stroke="currentColor" stroke-width="5" fill="none"/>'};return '<svg viewBox="0 0 100 104" aria-hidden="true"><defs><linearGradient id="ivory" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffdf5"/><stop offset=".48" stop-color="#d9d0bd"/><stop offset="1" stop-color="#8d8578"/></linearGradient><linearGradient id="iron" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#727b86"/><stop offset=".45" stop-color="#303741"/><stop offset="1" stop-color="#101419"/></linearGradient></defs><g fill="url(#'+grad+')" stroke="'+(white?'#827968':'#080b0f')+'" stroke-width="2.3" stroke-linejoin="round">'+shapes[type]+common+'</g><path d="M30 80 Q50 74 70 80" fill="none" stroke="'+(white?'#fff':'#aeb7c2')+'" stroke-width="2" opacity=".55"/></svg>';}
 const dirs={n:[-33,-31,-18,-14,14,18,31,33],b:[-17,-15,15,17],r:[-16,-1,1,16],k:[-17,-16,-15,-1,1,15,16,17]};
 const on=i=>i>=0&&i<128&&!(i&0x88), side=p=>!p||p==='.'?0:p===p.toUpperCase()?1:-1;
 const sq=i=>'abcdefgh'[i&7]+(8-(i>>4)), idx=s=>(8-Number(s[1]))*16+'abcdefgh'.indexOf(s[0]);
@@ -71,15 +74,17 @@ function poskey(s){return s.b.join('')+s.t+s.c+(s.ep>=0&&legal(s).some(m=>m[3]==
 function insufficient(s){let a=[];for(let i=0;i<128;i++)if(on(i)&&s.b[i]!=='.'&&!['k'].includes(s.b[i].toLowerCase()))a.push([s.b[i].toLowerCase(),((i>>4)+(i&7))%2]);return !a.length||(a.length===1&&['b','n'].includes(a[0][0]))||(a.every(x=>x[0]==='b')&&new Set(a.map(x=>x[1])).size===1);}
 const boardEl=document.getElementById('board'),statusEl=document.getElementById('status'),movesEl=document.getElementById('moves');
 let game,history,selected=null,targets=[],flipped=false,pending=null;
-function init(){game=fresh();history=[game];selected=null;targets=[];pending=null;render();}
+const autoFlipEl=document.getElementById('invertbymove');
+function init(){game=fresh();flipped=false;game._flipped=flipped;history=[game];selected=null;targets=[];pending=null;render();}
 function status(){let moves=legal(game),rep=history.filter(x=>poskey(x)===poskey(game)).length;if(!moves.length)return check(game)?'Мат! Победили '+(game.t===1?'чёрные':'белые')+'.':'Пат. Ничья.';if(insufficient(game))return'Ничья: недостаточно материала.';if(game.half>=150||rep>=5)return'Ничья по правилу '+(game.half>=150?'75 ходов.':'пятикратного повторения.');return(game.t===1?'Ход белых':'Ход чёрных')+(check(game)?' · Шах!':'');}
-function render(){boardEl.innerHTML='';let rows=flipped?'12345678':'87654321',cols=flipped?'hgfedcba':'abcdefgh';let last=history.length>1?history[history.length-1]:null,lastMove=last&&last._move;for(let r=0;r<8;r++)for(let c=0;c<8;c++){let s=cols[c]+rows[r],i=idx(s),p=game.b[i],el=document.createElement('button');el.className='square '+(((filesIndex(s[0])+Number(s[1]))%2===0)?'light':'dark');if(selected===s)el.classList.add('selected');if(lastMove&&(lastMove.from===s||lastMove.to===s))el.classList.add('last');if(targets.includes(s))el.classList.add(p!=='.'?'capture':'target');if(p!=='.'){let sp=document.createElement('span');sp.className='piece';sp.textContent=glyph[(side(p)===1?'w':'b')+p.toLowerCase()];el.appendChild(sp);}if(c===0){let co=document.createElement('span');co.className='coord';co.textContent=rows[r];el.appendChild(co);}if(r===7){let co=document.createElement('span');co.className='coord';co.style.cssText='left:auto;right:4px;top:auto;bottom:2px';co.textContent=cols[c];el.appendChild(co);}el.onclick=()=>click(s);boardEl.appendChild(el);}statusEl.textContent=status();let sans=history.slice(1).map(x=>x._san);if(!sans.length)movesEl.textContent='Пока ходов нет.';else{let z='';for(let i=0;i<sans.length;i+=2)z+=(i/2+1)+'. '+sans[i]+(sans[i+1]?'   '+sans[i+1]:'')+'\n';movesEl.textContent=z;movesEl.scrollTop=movesEl.scrollHeight;}document.getElementById('undo').disabled=history.length===1;}
+function render(){boardEl.innerHTML='';let rows=flipped?'12345678':'87654321',cols=flipped?'hgfedcba':'abcdefgh';let last=history.length>1?history[history.length-1]:null,lastMove=last&&last._move;for(let r=0;r<8;r++)for(let c=0;c<8;c++){let s=cols[c]+rows[r],i=idx(s),p=game.b[i],el=document.createElement('button');el.className='square '+(((filesIndex(s[0])+Number(s[1]))%2===0)?'light':'dark');if(selected===s)el.classList.add('selected');if(lastMove&&(lastMove.from===s||lastMove.to===s))el.classList.add('last');if(targets.includes(s))el.classList.add(p!=='.'?'capture':'target');if(p!=='.'){let sp=document.createElement('span');sp.className='piece '+(side(p)===1?'white':'black');sp.innerHTML=pieceSvg(p);el.appendChild(sp);}if(c===0){let co=document.createElement('span');co.className='coord';co.textContent=rows[r];el.appendChild(co);}if(r===7){let co=document.createElement('span');co.className='coord';co.style.cssText='left:auto;right:4px;top:auto;bottom:2px';co.textContent=cols[c];el.appendChild(co);}el.onclick=()=>click(s);boardEl.appendChild(el);}statusEl.textContent=status();let sans=history.slice(1).map(x=>x._san);if(!sans.length)movesEl.textContent='Пока ходов нет.';else{let z='';for(let i=0;i<sans.length;i+=2)z+=(i/2+1)+'. '+sans[i]+(sans[i+1]?'   '+sans[i+1]:'')+'\n';movesEl.textContent=z;movesEl.scrollTop=movesEl.scrollHeight;}document.getElementById('undo').disabled=history.length===1;}
 function filesIndex(c){return'abcdefgh'.indexOf(c);}
 function click(s){if(pending)return;let p=game.b[idx(s)];if(selected){let opts=legal(game).filter(m=>m[0]===idx(selected)&&m[1]===idx(s));if(opts.length){if(opts.length>1&&opts[0][2]){pending={opts,from:selected,to:s};document.getElementById('promotion').style.display='grid';return;}move(opts[0]);return;}}if(p!=='.'&&side(p)===game.t){selected=s;targets=legal(game).filter(m=>m[0]===idx(s)).map(m=>sq(m[1]));}else{selected=null;targets=[];}render();}
-function move(m){let sanText=san(game,m),next=apply(game,m);next._move={from:sq(m[0]),to:sq(m[1])};next._san=sanText;game=next;history.push(game);selected=null;targets=[];pending=null;document.getElementById('promotion').style.display='none';render();}
+function move(m){let sanText=san(game,m),next=apply(game,m);if(autoFlipEl.checked)flipped=!flipped;next._flipped=flipped;next._move={from:sq(m[0]),to:sq(m[1])};next._san=sanText;game=next;history.push(game);selected=null;targets=[];pending=null;document.getElementById('promotion').style.display='none';render();}
 document.querySelectorAll('.promo').forEach(b=>b.onclick=()=>{if(!pending)return;let m=pending.opts.find(x=>x[2]===b.dataset.piece);if(m)move(m);});
-document.getElementById('undo').onclick=()=>{if(history.length>1){history.pop();game=history[history.length-1];selected=null;targets=[];pending=null;render();}};
-document.getElementById('restart').onclick=init;document.getElementById('flip').onclick=()=>{flipped=!flipped;render();};
+document.getElementById('undo').onclick=()=>{if(history.length>1){history.pop();game=history[history.length-1];flipped=!!game._flipped;selected=null;targets=[];pending=null;render();}};
+document.getElementById('restart').onclick=init;document.getElementById('flip').onclick=()=>{flipped=!flipped;game._flipped=flipped;render();};
+autoFlipEl.onchange=()=>{game._flipped=flipped;};
 init();
 })();
 </script>
