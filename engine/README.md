@@ -10,13 +10,13 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 
 ## Architecture plan
 1. Rules and position core: 0x88 board, FEN, legal move filtering, castling, en passant, promotion.
-2. Search: iterative deepening, Negamax, alpha-beta, quiescence, transposition table, move ordering.
+2. Search: iterative deepening, PVS alpha-beta, aspiration windows, quiescence, transposition table, SEE, killer moves and history heuristic.
 3. Evaluation: material, piece activity, center, pawn advancement, king pressure and safety.
 4. Gambit layer: opening repertoire and explicit compensation evaluation.
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE`. It is an initial playable search core, not a finished maximum-strength engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.2.0). The search now uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves and history heuristic. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
