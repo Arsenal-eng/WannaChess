@@ -16,7 +16,7 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version 0.3.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning and a bounded transposition table. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.4.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, and tactical quiescence search. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
@@ -24,6 +24,11 @@ import { WGE } from './wge.js';
 const result = WGE.bestMove(WGE.startFEN, { depth: 5 });
 console.log(result.move, result.score, result.nodes);
 ```
+
+## Search 0.4 tactical improvements
+- Check extensions add one ply to selected checked nodes (up to depth 6).
+- Quiescence search searches all legal check evasions, captures, promotions and shallow quiet checking moves. It never uses stand-pat while in check; at its hard limit it resolves a check before returning a static score.
+- Quiet checking moves receive ordering priority. Evaluation adds modest penalties for attacked undefended pieces and bonuses for knight attacks on multiple valuable targets. These are heuristic signals, not a substitute for legal tactical calculation.
 
 ## Search 0.3 safeguards
 - LMR is restricted to late quiet moves at sufficient depth; an improving reduced result is re-searched at normal depth.
