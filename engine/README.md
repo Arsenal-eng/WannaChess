@@ -10,13 +10,13 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 
 ## Architecture plan
 1. Rules and position core: 0x88 board, FEN, legal move filtering, castling, en passant, promotion.
-2. Search: iterative deepening, PVS alpha-beta, aspiration windows, quiescence, transposition table, SEE, killer moves and history heuristic.
+2. Search: iterative deepening, PVS alpha-beta, aspiration windows, quiescence, transposition table, SEE, killer moves, history heuristic, Late Move Reductions (LMR), guarded Null Move Pruning and a bounded 50,000-entry transposition table.
 3. Evaluation: material, piece activity, center, pawn advancement, king pressure and safety.
 4. Gambit layer: opening repertoire and explicit compensation evaluation.
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version 0.2.0). The search now uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves and history heuristic. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.3.0). The search now uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves and history heuristic. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
@@ -24,6 +24,12 @@ import { WGE } from './wge.js';
 const result = WGE.bestMove(WGE.startFEN, { depth: 5 });
 console.log(result.move, result.score, result.nodes);
 ```
+
+## Search 0.3 safeguards
+- LMR is restricted to late quiet moves at sufficient depth; an improving reduced result is re-searched at normal depth.
+- Null-move pruning is restricted to non-PV nodes outside check, with non-pawn material, sufficient depth and no consecutive null moves. This is a conservative first implementation; zugzwang and tactical suites remain necessary.
+- The transposition table is capped at 50,000 entries with FIFO replacement. Its key includes the halfmove clock because that clock affects the 50-move draw rule.
+- Search results expose node count, TT hits, null-move cutoffs and current TT entry count for diagnostics.
 
 ## Validation targets
 - Start position perft: depth 1 = 20, depth 2 = 400, depth 3 = 8902.
