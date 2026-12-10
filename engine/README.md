@@ -25,6 +25,16 @@ const result = WGE.bestMove(WGE.startFEN, { depth: 5 });
 console.log(result.move, result.score, result.nodes);
 ```
 
+## Search 0.7 tactical move ordering
+
+- Added a tactical ordering bonus for direct multi-target attacks created by the moving piece (fork candidates against high-value pieces and checking targets).
+- Added a discovered-line bonus when vacating a square uncovers a rook, bishop, or queen attack on a high-value enemy target.
+- Added a restrained ordering bonus when a valuable piece leaves a square currently attacked by the opponent.
+- These are move-ordering hints only: they do not add material or positional evaluation points, and the normal search must still verify the continuation. This reduces the risk of teaching WGE to hallucinate forks or sacrifice material just because a motif appears geometrically.
+- Move-order scores are computed once per candidate before sorting, avoiding repeated tactical scans inside sort comparators.
+
+Validation performed on the updated module: JavaScript module syntax loaded successfully; perft matched the tested reference counts for the start position and CPW positions 3, 4, and 5 at depths 1–3. Search smoke tests completed on the start position, a tactical middlegame position, and a mate-in-one position. These checks do not establish an Elo gain or validate every tactical motif.
+
 ## Per-move WGE review stickers (app integration)
 
 The classic-game UI has an optional **“Анализ по мнению WGE”** switch. When enabled, each played move is annotated asynchronously in the move list. The review worker searches the position before the move and the resulting position, compares both scores from the mover's perspective, and assigns preliminary labels: Best, Excellent, Good, Inaccuracy, Mistake or Blunder. A narrowly qualified sacrifice may be marked **Brilliant?** only when the sacrifice helper also identifies a brilliant-candidate.
