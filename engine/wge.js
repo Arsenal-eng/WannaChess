@@ -450,23 +450,63 @@ function rememberQuiet(ctx,m,ply,depth,side) {
   const index=(side==='w'?0:1)*16384+id;
   ctx.history[index]=Math.min(200000,ctx.history[index]+depth*depth);
 }
+function tacticalMoveOrderBonus(p,m,child) {
+  const side=p.turn, foe=enemy(side);
+  const moved=m.promo?(side==='w'?m.promo.toUpperCase():m.promo):p.board[m.from];
+  let targets=0, discovered=0;
+  // Direct forks by the moved piece: count attacked high-value enemy units.
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const target=child.board[sq];
+    if(target==='.'||colorOf(target)!==foe)continue;
+    const type=target.toLowerCase();
+    if(type!=='k'&&VALUES[type]<300)continue;
+    if(pieceAttacksSquare(child.board,m.to,sq,moved))targets++;
+  }
+  // A move can uncover a rook/bishop/queen battery behind its origin square.
+  for(const d of [...BISHOP,...ROOK]) {
+    let sliderSq=m.from+d;
+    while(inside(sliderSq)&&child.board[sliderSq]==='.')sliderSq+=d;
+    if(!inside(sliderSq))continue;
+    const slider=child.board[sliderSq];
+    if(slider==='.'||colorOf(slider)!==side)continue;
+    const type=slider.toLowerCase();
+    const diagonal=BISHOP.includes(d);
+    if(!(type==='q'||(diagonal&&type==='b')||(!diagonal&&type==='r')))continue;
+    let targetSq=m.from-d;
+    while(inside(targetSq)&&child.board[targetSq]==='.')targetSq-=d;
+    if(!inside(targetSq))continue;
+    const target=child.board[targetSq];
+    if(target!=='.'&&colorOf(target)===foe&&
+       (target.toLowerCase()==='k'||VALUES[target.toLowerCase()]>=300)&&
+       pieceAttacksSquare(child.board,sliderSq,targetSq,slider))discovered++;
+  }
+  let bonus=targets>=3?42000:targets===2?28000:targets===1?0:0;
+  if(discovered)bonus+=Math.min(2,discovered)*18000;
+  // Reward a valuable piece escaping an actual attack, but never override
+  // captures or a principal-variation move merely for moving away.
+  const movingType=p.board[m.from].toLowerCase();
+  if(VALUES[movingType]>=300&&attacked(p,m.from,foe)&&
+     !attacked(child,m.to,foe))bonus+=9000;
+  return bonus;
+}
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m);
   if(ttMove && id===moveId(ttMove)) return 2000000000;
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
+  const child=make(p,m), tactical=tacticalMoveOrderBonus(p,m,child);
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()];
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+tactical;
   }
+  const checkBonus=inCheck(child,child.turn)?25000:0;
   if(ctx && ctx.killers[ply]) {
-    if(ctx.killers[ply][0]===id) return 900000;
-    if(ctx.killers[ply][1]===id) return 800000;
+    if(ctx.killers[ply][0]===id) return 900000+tactical;
+    if(ctx.killers[ply][1]===id) return 800000+tactical;
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
-    const child=make(p,m);
-    return history+(inCheck(child,child.turn)?25000:0);
+    return history+checkBonus+tactical;
   }
-  const child=make(p,m);
-  return (m.flags.startsWith('castle')?20:0)+(inCheck(child,child.turn)?25000:0);
+  return (m.flags.startsWith('castle')?20:0)+checkBonus+tactical;
 }
 function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   searchTick(ctx);
@@ -676,7 +716,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.6.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.7.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
