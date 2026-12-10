@@ -218,11 +218,105 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
   }
   return alpha;
 }
-function search(p,depth,alpha,beta,tt,ctx,ply=0) {
+function moveId(m) { return m.from*128+m.to; }
+function pieceAttacksSquare(board,from,to,pc) {
+  const type=pc.toLowerCase(), delta=to-from, df=(to&7)-(from&7), dr=(to>>4)-(from>>4);
+  if(type==='p') return Math.abs(df)===1 && dr===(pc==='P'?-1:1);
+  if(type==='n') return KNIGHT.includes(delta);
+  if(type==='k') return KING.includes(delta);
+  let dirs=type==='b'?BISHOP:type==='r'?ROOK:[...BISHOP,...ROOK];
+  for(const d of dirs) {
+    for(let sq=from+d;inside(sq);sq+=d) {
+      if(sq===to) return true;
+      if(board[sq]!=='.') break;
+    }
+  }
+  return false;
+}
+function leastAttacker(board,target,side) {
+  let best=-1, bestValue=Infinity;
+  for(let from=0;from<128;from++) {
+    if(!inside(from)){from+=7;continue;}
+    const pc=board[from];
+    if(pc==='.' || colorOf(pc)!==side || !pieceAttacksSquare(board,from,target,pc)) continue;
+    const value=VALUES[pc.toLowerCase()];
+    if(value<bestValue){best=from;bestValue=value;}
+  }
+  return best;
+}
+// Static Exchange Evaluation: estimates the material balance of a capture
+// by replaying the least-valuable-attacker sequence on the target square.
+function see(p,m) {
+  const moving=p.board[m.from];
+  let victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to];
+  if(victim==='.' && !m.promo) return 0;
+  const board=p.board.slice();
+  const gains=[victim==='.'?0:VALUES[victim.toLowerCase()]];
+  if(m.promo) gains[0]+=VALUES[m.promo]-VALUES.p;
+  board[m.from]='.';
+  if(m.flags==='ep') board[m.to+(p.turn==='w'?16:-16)]='.';
+  board[m.to]=m.promo?(p.turn==='w'?m.promo.toUpperCase():m.promo):moving;
+  let occupant=board[m.to], side=enemy(p.turn), depth=0;
+  while(depth<30) {
+    const from=leastAttacker(board,m.to,side);
+    if(from<0) break;
+    depth++;
+    gains[depth]=VALUES[occupant.toLowerCase()]-gains[depth-1];
+    const attacker=board[from];
+    board[from]='.';
+    board[m.to]=attacker;
+    occupant=attacker;
+    side=enemy(side);
+  }
+  while(depth>0) {
+    gains[depth-1]=-Math.max(-gains[depth-1],gains[depth]);
+    depth--;
+  }
+  return gains[0];
+}
+function rememberQuiet(ctx,m,ply,depth,side) {
+  if(!ctx || !m || ply>=ctx.killers.length) return;
+  const id=moveId(m), killers=ctx.killers[ply];
+  if(killers[0]!==id){killers[1]=killers[0];killers[0]=id;}
+  const index=(side==='w'?0:1)*16384+id;
+  ctx.history[index]=Math.min(200000,ctx.history[index]+depth*depth);
+}
+function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
+  const id=moveId(m);
+  if(ttMove && id===moveId(ttMove)) return 2000000000;
+  const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
+  if(victim!=='.' || m.promo) {
+    const exchange=see(p,m);
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()];
+  }
+  if(ctx && ctx.killers[ply]) {
+    if(ctx.killers[ply][0]===id) return 900000;
+    if(ctx.killers[ply][1]===id) return 800000;
+    return ctx.history[(p.turn==='w'?0:1)*16384+id];
+  }
+  return m.flags.startsWith('castle')?20:0;
+}
+function quiescence(p,alpha,beta,ply=0,ctx) {
+  searchTick(ctx);
+  const checked=inCheck(p);
+  const stand=evaluate(p);
+  if(!checked){if(stand>=beta)return beta; if(stand>alpha)alpha=stand;}
+  if(ply>=10)return checked ? stand : alpha;
+  const candidates=pseudo(p,!checked);
+  if(checked && candidates.length===0)return -MATE+ply;
+  candidates.sort((a,b)=>moveOrder(p,b,ctx,Math.min(ply,ctx.killers.length-1))-moveOrder(p,a,ctx,Math.min(ply,ctx.killers.length-1)));
+  for(const m of candidates) {
+    const child=make(p,m); if(inCheck(child,p.turn))continue;
+    const score=-quiescence(child,-beta,-alpha,ply+1,ctx);
+    if(score>=beta)return beta; if(score>alpha)alpha=score;
+  }
+  return alpha;
+}
+function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true) {
   searchTick(ctx);
   if(p.half>=100)return 0;
   if(depth<=0)return quiescence(p,alpha,beta,0,ctx);
-  const key=hash(p), cached=tt.get(key), a0=alpha;
+  const key=hash(p), cached=tt.get(key), alphaOriginal=alpha, betaOriginal=beta;
   if(cached && cached.depth>=depth && ply>0) {
     if(cached.flag==='exact')return cached.score;
     if(cached.flag==='lower'&&cached.score>=beta)return cached.score;
@@ -230,25 +324,50 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0) {
   }
   const moves=legal(p);
   if(!moves.length)return inCheck(p)?-MATE+ply:0;
-  moves.sort((a,b)=>moveOrder(p,b)-moveOrder(p,a));
-  let best=-Infinity, bestMove=null;
+  const ttMove=cached&&cached.move;
+  moves.sort((a,b)=>moveOrder(p,b,ctx,ply,ttMove)-moveOrder(p,a,ctx,ply,ttMove));
+  let best=-Infinity, bestMove=null, moveIndex=0;
   for(const m of moves) {
-    const score=-search(make(p,m),depth-1,-beta,-alpha,tt,ctx,ply+1);
+    const child=make(p,m);
+    let score;
+    if(moveIndex===0) {
+      score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true);
+    } else {
+      score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false);
+      if(score>alpha && score<beta) score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true);
+    }
+    moveIndex++;
+    if(score>best){best=score;bestMove=m;}
+    if(score>alpha)alpha=score;
+    if(alpha>=beta) {
+      if(p.board[m.from].toLowerCase()!=='p' && p.board[m.to]==='.') rememberQuiet(ctx,m,ply,depth,p.turn);
+      break;
+    }
+  }
+  tt.set(key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
+  return best;
+}
+function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
+  const key=hash(p), cached=tt.get(key);
+  const moves=(allowedMoves||legal(p)).slice();
+  moves.sort((a,b)=>moveOrder(p,b,ctx,0,cached&&cached.move)-moveOrder(p,a,ctx,0,cached&&cached.move));
+  let best=-Infinity,bestMove=null,index=0;
+  for(const m of moves) {
+    searchTick(ctx);
+    const child=make(p,m);
+    let score;
+    if(index===0) score=-search(child,depth-1,-beta,-alpha,tt,ctx,1,true);
+    else {
+      score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,1,false);
+      if(score>alpha && score<beta) score=-search(child,depth-1,-beta,-alpha,tt,ctx,1,true);
+    }
+    index++;
     if(score>best){best=score;bestMove=m;}
     if(score>alpha)alpha=score;
     if(alpha>=beta)break;
   }
-  tt.set(key,{depth,score:best,flag:best<=a0?'upper':best>=beta?'lower':'exact',move:bestMove});
-  return best;
-}
-function moveOrder(p,m) {
-  const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
-  let capture=0;
-  if(victim!=='.') {
-    const after=make(p,m), recapture=attacked(after,m.to,enemy(p.turn));
-    capture=10000+10*VALUES[victim.toLowerCase()]-VALUES[attacker.toLowerCase()]-(recapture?Math.round(VALUES[attacker.toLowerCase()]*1.5):0);
-  }
-  return capture+(m.promo?8000:0)+(m.flags.startsWith('castle')?20:0);
+  tt.set(key,{depth,score:best,flag:best<=alpha?'upper':best>=beta?'lower':'exact',move:bestMove});
+  return {move:bestMove,score:best};
 }
 // WGE's prioritized repertoire. Priority 1 is the Queen's Gambit family,
 // priority 2 the King's Gambit, and priority 3 the Italian Game.
@@ -320,40 +439,41 @@ function bookMoves(p) {
 }
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
-  const maxDepth=Math.max(1,Math.min(options.depth||5,12));
-  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,depth:0};
-  const tt=new Map(); let best=null, score=0, completedDepth=0;
-  const book=bookMoves(p);
+  const maxDepth=Math.max(1,Math.min(options.depth||5,options.maxDepth||12));
+  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,depth:0,
+    killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
+  const tt=new Map(); let best=null, score=0, completedDepth=0, previousScore=0;
+  const legalRoot=legal(p), book=bookMoves(p);
+  if(!legalRoot.length) return {move:null,score:inCheck(p)?-MATE:0,depth:0,nodes:0,fen:toFEN(p)};
+  let allowedMoves=legalRoot;
+  if(book.length) {
+    const priority=Math.min(...book.map(x=>x.priority));
+    const bookSet=new Set(book.filter(x=>x.priority===priority).map(x=>x.move));
+    const preferred=legalRoot.filter(m=>bookSet.has(uci(m)));
+    if(preferred.length) allowedMoves=preferred;
+  }
   for(let d=1;d<=maxDepth;d++) {
     ctx.depth=d;
-    const moves=legal(p); if(!moves.length)break;
-    moves.sort((a,b)=>moveOrder(p,b)-moveOrder(p,a));
-    const rootScores=[];
     try {
-      // Full root windows make book-vs-engine comparisons meaningful.
-      for(const m of moves) {
-        searchTick(ctx);
-        const s=-search(make(p,m),d-1,-Infinity,Infinity,tt,ctx,1);
-        rootScores.push({move:m,score:s,uci:uci(m)});
+      let result;
+      if(d===1 || completedDepth===0) {
+        result=rootSearch(p,d,-Infinity,Infinity,tt,ctx,allowedMoves);
+      } else {
+        const window=35+Math.floor(d*3);
+        result=rootSearch(p,d,previousScore-window,previousScore+window,tt,ctx,allowedMoves);
+        if(result.score<=previousScore-window || result.score>=previousScore+window) {
+          result=rootSearch(p,d,-Infinity,Infinity,tt,ctx,allowedMoves);
+        }
       }
+      if(!result.move) break;
+      best=result.move; score=result.score; previousScore=score; completedDepth=d;
+      if(Math.abs(score)>MATE-100)break;
     } catch(error) {
       if(error.message!=='WGE_SEARCH_LIMIT')throw error;
       break;
     }
-    rootScores.sort((a,b)=>b.score-a.score);
-    let chosen=rootScores[0];
-    const bookCandidates=rootScores
-      .map(x=>({...x,entry:book.find(b=>b.move===x.uci)}))
-      .filter(x=>x.entry)
-      .sort((a,b)=>a.entry.priority-b.entry.priority || b.score-a.score);
-    // The curated master-theory repertoire takes precedence during book
-    // coverage. Outside book positions, normal search decides. The search
-    // score still selects between multiple moves at the same priority.
-    if(bookCandidates.length) chosen=bookCandidates[0];
-    best=chosen.move; score=chosen.score; completedDepth=d;
-    if(Math.abs(score)>MATE-100)break;
   }
-  return { move:best?uci(best):null, score, depth:completedDepth, nodes:ctx.nodes, fen:toFEN(p) };
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,fen:toFEN(p)};
 }
 function toFEN(p) {
   const rows=[];
@@ -364,7 +484,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.1.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.2.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN };
