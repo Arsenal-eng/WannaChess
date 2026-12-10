@@ -16,7 +16,7 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version 0.3.0). The search now uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves and history heuristic. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.3.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning and a bounded transposition table. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
@@ -27,7 +27,7 @@ console.log(result.move, result.score, result.nodes);
 
 ## Search 0.3 safeguards
 - LMR is restricted to late quiet moves at sufficient depth; an improving reduced result is re-searched at normal depth.
-- Null-move pruning is restricted to non-PV nodes outside check, with non-pawn material, sufficient depth and no consecutive null moves. This is a conservative first implementation; zugzwang and tactical suites remain necessary.
+- Null-move pruning is restricted to non-PV nodes outside check, with non-pawn material, sufficient depth, a safe distance from the 50-move threshold and no consecutive null moves. This is a conservative first implementation; zugzwang and tactical suites remain necessary.
 - The transposition table is capped at 50,000 entries with FIFO replacement. Its key includes the halfmove clock because that clock affects the 50-move draw rule.
 - Search results expose node count, TT hits, null-move cutoffs and current TT entry count for diagnostics.
 
