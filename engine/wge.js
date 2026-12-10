@@ -169,6 +169,21 @@ function evaluate(p) {
       if(!pawns[c].some(x=>Math.abs(x.file-q.file)===1)) score-=sign*4;
     }
   }
+  // Development lead matters: active minor pieces are more valuable when
+  // the opponent is still undeveloped. Kept modest to avoid empty shuffling.
+  score += (developed.w - developed.b) * 8;
+  // Small penalty when castling leaves the king's file without friendly pawns.
+  for(const c of ['w','b']) {
+    const sign=c==='w'?1:-1, ksq=kingSquare(p,c);
+    if(ksq<0) continue;
+    const row=ksq>>4, file=ksq&7, homeRow=c==='w'?7:0;
+    const noCastleRights=!(c==='w'?(p.castle.includes('K')||p.castle.includes('Q')):(p.castle.includes('k')||p.castle.includes('q')));
+    if(row===homeRow && (file===2||file===6) && noCastleRights) {
+      let ownPawn=false, enemyPawn=false;
+      for(let r=0;r<8;r++) { const pc=p.board[r*16+file]; if(pc===(c==='w'?'P':'p')) ownPawn=true; if(pc===(c==='w'?'p':'P')) enemyPawn=true; }
+      if(!ownPawn) score += sign*(enemyPawn?-5:-12);
+    }
+  }
   const side=p.turn, k=kingSquare(p,enemy(side));
   if(k>=0) {
     let pressure=0;
@@ -227,8 +242,13 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0) {
   return best;
 }
 function moveOrder(p,m) {
-  const victim=p.board[m.to], attacker=p.board[m.from];
-  return (victim!=='.'?10000+10*VALUES[victim.toLowerCase()]-VALUES[attacker.toLowerCase()]:0)+(m.promo?8000:0)+(m.flags.startsWith('castle')?20:0);
+  const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
+  let capture=0;
+  if(victim!=='.') {
+    const after=make(p,m), recapture=attacked(after,m.to,enemy(p.turn));
+    capture=10000+10*VALUES[victim.toLowerCase()]-VALUES[attacker.toLowerCase()]-(recapture?Math.round(VALUES[attacker.toLowerCase()]*1.5):0);
+  }
+  return capture+(m.promo?8000:0)+(m.flags.startsWith('castle')?20:0);
 }
 // WGE's prioritized repertoire. Priority 1 is the Queen's Gambit family,
 // priority 2 the King's Gambit, and priority 3 the Italian Game.
@@ -258,7 +278,24 @@ const OPENING_LINES = [
 
   // PRIORITY 3: Fried Liver Attack (Italian Game / Two Knights Defense).
   {priority:3,name:"Fried Liver Attack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','f6d5','g5f7','e8f7','d1f3','f7e6','b1c3','c6b4','c4b3','c7c6','a2a3','b4a6','d2d4']},
-  {priority:3,name:"Fried Liver Attack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','f6d5','g5f7','e8f7','d1f3','f7e6','b1c3','c6b4','c4b3','c7c6','d2d4','e5d4']}
+  {priority:3,name:"Fried Liver Attack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','f6d5','g5f7','e8f7','d1f3','f7e6','b1c3','c6b4','c4b3','c7c6','d2d4','e5d4']},
+
+  {priority:1,name:"Queen's Gambit Exchange",moves:['d2d4','d7d5','c2c4','e7e6','b1c3','g8f6','c4d5','e6d5','c1g5','f8e7','e2e3','e8g8','f1d3','c7c6','d1c2','b8d7']},
+  {priority:1,name:"Tarrasch Defense",moves:['d2d4','d7d5','c2c4','e7e6','b1c3','c7c5','c4d5','e6d5','g1f3','b8c6','c1g5','c8e6','e2e3','g8f6','f1d3','f8e7','e1g1','e8g8']},
+  {priority:1,name:"Slav Exchange",moves:['d2d4','d7d5','c2c4','c7c6','c4d5','c6d5','b1c3','g8f6','g1f3','b8c6','c1f4','c8f5','e2e3','e7e6','f1d3']},
+  {priority:1,name:"Semi-Slav Meran",moves:['d2d4','d7d5','c2c4','c7c6','b1c3','g8f6','g1f3','e7e6','e2e3','b8d7','f1d3','d5c4','d3c4','b7b5','c4d3','a7a6']},
+  {priority:1,name:"Nimzo-Indian Classical",moves:['d2d4','g8f6','c2c4','e7e6','b1c3','f8b4','e2e3','e8g8','f1d3','d7d5','g1f3','c7c5','e1g1','b8c6']},
+  {priority:1,name:"Catalan Opening",moves:['d2d4','g8f6','c2c4','e7e6','g2g3','d7d5','f1g2','f8e7','g1f3','e8g8','e1g1','d5c4','d1c2','a7a6','c2c4','b7b5']},
+  {priority:1,name:"Queen's Indian Defense",moves:['d2d4','g8f6','c2c4','e7e6','g1f3','b7b6','g2g3','c8b7','f1g2','f8e7','e1g1','e8g8','b1c3','f6e4']},
+  {priority:1,name:"King's Indian Main Line",moves:['d2d4','g8f6','c2c4','g7g6','b1c3','f8g7','e2e4','d7d6','g1f3','e8g8','f1e2','e7e5','e1g1','b8c6','d4d5','c6e7']},
+  {priority:1,name:"Grünfeld Exchange",moves:['d2d4','g8f6','c2c4','g7g6','b1c3','d7d5','c4d5','f6d5','e2e4','d5c3','b2c3','f8g7','g1f3','c7c5','f1c4','e8g8']},
+  {priority:2,name:"Muzio Gambit",moves:['e2e4','e7e5','f2f4','e5f4','g1f3','g7g5','f1c4','g5g4','e1g1','g4f3','d1f3','d8f6','d2d3','f8h6','b1c3','g8e7']},
+  {priority:2,name:"King's Gambit Accepted",moves:['e2e4','e7e5','f2f4','e5f4','g1f3','d7d6','d2d4','g7g5','h2h4','g5g4','f3g5','h7h6']},
+  {priority:2,name:"King's Gambit Declined",moves:['e2e4','e7e5','f2f4','f8c5','g1f3','d7d6','c2c3','g8f6','d2d4','e5d4','c3d4','c5b4','b1c3']},
+  {priority:2,name:"Falkbeer Countergambit",moves:['e2e4','e7e5','f2f4','d7d5','e4d5','e5e4','d2d3','g8f6','d3e4','f6e4','g1f3','f8c5','d1e2','e8g8']},
+  {priority:3,name:"Fried Liver Attack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','f6d5','g5f7','e8f7','d1f3','f7e6','b1c3','c6b4','c4b3','c7c6','a2a3','b4a6','d2d4','e5d4','e1g1']},
+  {priority:3,name:"Fried Liver Attack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','f6d5','g5f7','e8f7','d1f3','f7e6','b1c3','c6b4','c4b3','c7c6','d2d4','e5d4','c3e4']},
+
 ];
 function bookKey(p) {
   // Include castling rights and en-passant state: board+turn alone can
