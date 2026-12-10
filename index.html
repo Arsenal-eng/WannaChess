@@ -169,7 +169,7 @@ async function playWGE(){
   }
 }
 
-let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaMoves=[],arenaNodes=0,arenaCurrentNodes=0,arenaPly=0;
+let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0;
 const arenaStatsEl=document.getElementById('arenaStats'),arenaLogEl=document.getElementById('arenaLog');
 function arenaResult(){
  const ms=legal(game);
@@ -179,55 +179,88 @@ function arenaResult(){
  return '';
 }
 function arenaRender(){
- document.getElementById('arenaStart').disabled=arenaActive&&!arenaPaused;document.getElementById('arenaStart').textContent=arenaPaused?'▶ Продолжить':'▶ Начать бой';
- document.getElementById('arenaPause').disabled=!arenaActive;
- document.getElementById('arenaPause').textContent=arenaPaused?'▶ Продолжить':'Ⅱ Пауза';
+ const start=document.getElementById('arenaStart'),pause=document.getElementById('arenaPause');
+ start.disabled=arenaActive&&!arenaPaused;
+ start.textContent=arenaPaused?'▶ Продолжить':'▶ Начать бой';
+ pause.disabled=!arenaActive;
+ pause.textContent='Ⅱ Пауза';
  document.getElementById('arenaPgn').disabled=!arenaMoves.length;
- arenaStatsEl.textContent='Ходов: '+arenaPly+' · полуходов: '+arenaMoves.length+' · позиций рассчитано: '+arenaNodes.toLocaleString('ru-RU')+(arenaActive?(arenaPaused?' · пауза':' · думают'): '');
+ arenaStatsEl.textContent='Ходов: '+arenaPly+' · полуходов: '+arenaMoves.length+' · позиций рассчитано: '+arenaNodes.toLocaleString('ru-RU')+(arenaPaused?' · пауза':arenaActive?' · расчёт':'');
  arenaLogEl.textContent=arenaMoves.length?arenaMoves.map((m,i)=>(i%2===0?((i/2+1)+'. '):'')+m.san).join('  '):'Партия ещё не началась.';
 }
 function arenaStopWorker(){if(arenaWorker){arenaWorker.terminate();arenaWorker=null;}}
-function arenaRequest(){
+function arenaFinish(message){
+ arenaActive=false;arenaPaused=false;arenaStopWorker();arenaRender();
+ if(message)arenaStatsEl.textContent+=' · '+message;
+}
+async function arenaRequest(){
  if(!arenaActive||arenaPaused)return;
- const result=arenaResult();if(result){arenaActive=false;arenaStopWorker();arenaStatsEl.textContent+=' · '+result;arenaRender();arenaStatsEl.textContent+=' · '+result;return;}
+ const token=arenaToken,position=game;
+ const terminal=arenaResult();if(terminal){arenaFinish(terminal);return;}
  arenaStopWorker();
- const worker=new Worker('./engine/wge-worker.js',{type:'module'});arenaWorker=worker;
- worker.onmessage=e=>{
-  const d=e.data||{};
-  if(d.type==='progress'){arenaNodes+=Math.max(0,(d.nodes||0)-arenaCurrentNodes);arenaCurrentNodes=d.nodes||arenaCurrentNodes;arenaStatsEl.textContent='Ходов: '+arenaPly+' · позиций рассчитано: '+arenaNodes.toLocaleString('ru-RU')+' · '+(game.t===1?'белые':'чёрные')+' думают, глубина '+d.depth;return;}
-  if(d.type!=='done')return;
+ let result=null,workerError='';
+ try{
+  const worker=new Worker('./engine/wge-worker.js',{type:'module'});arenaWorker=worker;
+  result=await new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(new Error('Worker timeout')),12000);
+   worker.onmessage=e=>{
+    const d=e.data||{};
+    if(d.type==='progress'){
+     arenaStatsEl.textContent='Ходов: '+arenaPly+' · позиций рассчитано: '+(arenaNodes+(d.nodes||0)).toLocaleString('ru-RU')+' · '+(position.t===1?'белые':'чёрные')+' думают, глубина '+(d.depth||0);
+     return;
+    }
+    if(d.type==='done'){clearTimeout(timeout);if(d.error)reject(new Error(d.error));else resolve(d.result);}
+   };
+   worker.onerror=e=>{clearTimeout(timeout);reject(new Error(e.message||'Ошибка Worker'));};
+   worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500}});
+  });
   worker.terminate();if(arenaWorker===worker)arenaWorker=null;
-  if(!arenaActive)return;
-  if(d.result){arenaNodes+=Math.max(0,(d.result.nodes||0)-arenaCurrentNodes);arenaCurrentNodes=0;}if(d.error||!d.result||!d.result.move){arenaActive=false;arenaStatsEl.textContent='Ошибка движка: '+(d.error||'ход не найден');arenaRender();return;}
-  const u=d.result.move,from=idx(u.slice(0,2)),to=idx(u.slice(2,4)),promo=u[4]||'';
-  const m=legal(game).find(x=>x[0]===from&&x[1]===to&&(x[2]||'')===promo);
-  if(!m){arenaActive=false;arenaStatsEl.textContent='Остановка: WGE предложил нелегальный ход '+u;arenaRender();return;}
-  arenaMoves.push({uci:u,san:san(game,m),fen:gameToFEN(game)});
-  arenaPly++;move(m);arenaRender();
-  const end=arenaResult();
-  if(end){arenaActive=false;arenaStatsEl.textContent+=' · '+end;return;}
-  if(arenaActive&&!arenaPaused)setTimeout(arenaRequest,120);
- };
- worker.onerror=e=>{arenaActive=false;arenaStopWorker();arenaStatsEl.textContent='Ошибка Worker: '+e.message;arenaRender();};
- arenaCurrentNodes=0;worker.postMessage({fen:gameToFEN(game),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500}});
+ }catch(error){
+  workerError=error&&error.message?error.message:String(error);
+  arenaStopWorker();
+  if(token!==arenaToken||!arenaActive)return;
+  try{
+   arenaStatsEl.textContent='Worker недоступен, запускаю резервный расчёт…';
+   const module=await import('./engine/wge.js');
+   if(token!==arenaToken||!arenaActive||game!==position)return;
+   result=module.WGE.bestMove(gameToFEN(position),{depth:Math.min(3,Number(document.getElementById('arenaDepth').value)),maxNodes:60000,timeMs:1400});
+  }catch(fallbackError){
+   if(token===arenaToken)arenaFinish('Ошибка запуска: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError))+' (Worker: '+workerError+')');
+   return;
+  }
+ }
+ if(token!==arenaToken||!arenaActive||game!==position)return;
+ if(!result||!result.move){arenaFinish('Движок не вернул ход. '+(workerError?'Worker: '+workerError:''));return;}
+ arenaNodes+=result.nodes||0;
+ const u=result.move,from=idx(u.slice(0,2)),to=idx(u.slice(2,4)),promo=u[4]||'';
+ const m=legal(game).find(x=>x[0]===from&&x[1]===to&&(x[2]||'')===promo);
+ if(!m){arenaFinish('WGE предложил нелегальный ход: '+u);return;}
+ arenaMoves.push({uci:u,san:san(game,m),fen:gameToFEN(game)});
+ arenaPly++;move(m);arenaRender();
+ const end=arenaResult();
+ if(end){arenaFinish(end);return;}
+ if(arenaActive&&!arenaPaused)setTimeout(()=>arenaRequest(),180);
 }
 document.getElementById('arenaStart').onclick=()=>{
- if(variant()!=='classic'){document.getElementById('variant').value='classic';wgeOnEl.checked=false;wgeOnEl.disabled=false;wgeSideEl.disabled=true;init();}
- if(wgeOnEl.checked){wgeOnEl.checked=false;wgeSideEl.disabled=true;init();}
- if(arenaPaused){arenaPaused=false;arenaActive=true;arenaRender();arenaRequest();return;}
- arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaCurrentNodes=0;arenaPly=0;arenaActive=true;arenaPaused=false;init();arenaRender();arenaRequest();
+ if(variant()!=='classic'){document.getElementById('variant').value='classic';wgeOnEl.checked=false;wgeOnEl.disabled=false;wgeSideEl.disabled=true;}
+ if(wgeOnEl.checked){wgeOnEl.checked=false;wgeSideEl.disabled=true;}
+ arenaToken++;arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaPaused=false;arenaActive=true;
+ init();arenaRender();arenaRequest();
 };
 document.getElementById('arenaPause').onclick=()=>{
  if(!arenaActive)return;
- if(arenaPaused){arenaPaused=false;arenaRender();arenaRequest();}
- else{arenaPaused=true;arenaActive=false;arenaStopWorker();arenaRender();}
+ arenaPaused=true;arenaActive=false;arenaToken++;arenaStopWorker();arenaRender();
 };
-document.getElementById('arenaReset').onclick=()=>{arenaActive=false;arenaPaused=false;arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaCurrentNodes=0;arenaPly=0;init();arenaRender();};
+document.getElementById('arenaReset').onclick=()=>{
+ arenaToken++;arenaActive=false;arenaPaused=false;arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaPly=0;init();arenaRender();
+};
 document.getElementById('arenaPgn').onclick=()=>{
  const body=arenaMoves.map((m,i)=>(i%2===0?((i/2+1)+'. '):'')+m.san).join(' ');
  const result=arenaResult()||'*';
- const pgn='[Event "WannaChess WGE Arena"]\n[White "WGE"]\n[Black "WGE"]\n[Result "'+(result.includes('белые')?'1-0':result.includes('чёрные')?'0-1':result.includes('Ничья')||result.includes('Пат')?'1/2-1/2':'*')+'"]\n\n'+body+' '+(result.includes('белые')?'1-0':result.includes('чёрные')?'0-1':result.includes('Ничья')||result.includes('Пат')?'1/2-1/2':'*');
- navigator.clipboard?.writeText(pgn).then(()=>{arenaStatsEl.textContent='PGN скопирован.';}).catch(()=>{arenaStatsEl.textContent=pgn;});
+ const score=result.includes('белые')?'1-0':result.includes('чёрные')?'0-1':result.includes('Ничья')||result.includes('Пат')?'1/2-1/2':'*';
+ const pgn='[Event "WannaChess WGE Arena"]\\n[White "WGE"]\\n[Black "WGE"]\\n[Result "'+score+'"]\\n\\n'+body+' '+score;
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(pgn).then(()=>{arenaStatsEl.textContent='PGN скопирован.';}).catch(()=>{arenaStatsEl.textContent=pgn;});
+ else arenaStatsEl.textContent=pgn;
 };
 function init(){wgeGameToken++;wgeThinking=false;if(wgeWorker){wgeWorker.terminate();wgeWorker=null;}game=fresh();game=fresh();duckBase=null;document.getElementById('rulesNote').textContent=isCrazy()?'Crazyhouse: взятые фигуры переходят в резерв, откуда их можно выставлять на свободные клетки.':isAnti()?'Антишахматы: шахов и матов нет, взятия обязательны. Побеждает тот, кто избавился от всех фигур или не имеет ходов.':isRace()?'Гонки королей: только короли, шахов нет. Побеждает тот, кто первым приведёт короля на противоположную сторону.':isHorde()?'Орда: 36 белых пешек против обычной чёрной армии. Белые не имеют короля; чёрные побеждают, уничтожив всю орду.':isCustom7()?'Авторский вариант 7×7: воины ходят на одну клетку вперёд и бьют по диагонали; шут скользит по диагонали и ходит на одну вперёд; слоны прыгают через одну клетку по диагонали; форты идут на одну или две клетки по прямой без перепрыгивания; кентавры ходят как конь или король. Нет рокировки, en passant, шаха и мата. Победа взятием короля.':isChaturanga()?'Чатуранга для двух игроков: победа после взятия царя. Слон прыгает по диагонали через одну клетку; советник ходит на одну клетку по диагонали. Пешки ходят только на одну клетку. Рокировки, шаха и мата нет.':isAtomic()?'Ядерные шахматы: каждое взятие взрывает поле 3×3. Взявшая и взятая фигуры уничтожаются; соседние фигуры тоже, кроме пешек. Победа при уничтожении короля. Нельзя взрывом уничтожить своего короля.':isDuck()?'Шахматы с уткой: после каждого хода фигуры переместите утку на пустую клетку. Утка блокирует проход и занятие клетки; кони перепрыгивают её. Шаха и мата нет, побеждает взятие короля.':isThree()?'3-шаха: обычные шахматные правила. Первый, кто объявит шах три раза, побеждает. Двойной шах считается за один.':isHill()?'Царь горы: обычные шахматные правила. Приведите короля на d4, e4, d5 или e5, чтобы немедленно победить.': 'Поддерживаются: шах и мат, пат, рокировка, en passant, превращение пешки, ничья по правилам троекратного повторения и 50 ходов, недостаточный материал. Нелегальные ходы и оставление своего короля под шахом запрещены.';flipped=false;game._flipped=flipped;history=[game];selected=null;targets=[];pending=null;render();if(wgeTurn())playWGE();}
 function status(){if(isDuck()&&game.duckPhase)return'Переставьте утку на любую пустую клетку.';if(isDuck()&&(!game.b.includes('K')||!game.b.includes('k')))return !game.b.includes('K')?'Король белых взят. Победили чёрные!':'Король чёрных взят. Победили белые!';if(isDuck()&&!legal(game).length)return'Пат в шахматах с уткой! Побеждает игрок, у которого нет ходов.';if(isAtomic()&&(!game.b.includes('K')||!game.b.includes('k')))return !game.b.includes('K')?'Ядерный взрыв уничтожил белого короля. Победили чёрные!':'Ядерный взрыв уничтожил чёрного короля. Победили белые!';if(isThree()&&Math.max(...(game.checks||[0,0]))>=3)return'Три шаха! Победа '+((game.checks[0]>=3)?'белых':'чёрных')+'!';if(isHill()&&game._hillWinner)return'Царь достиг центра! Победили '+(game._hillWinner===1?'белые':'чёрные')+'!';if(isAnti()&&(!game.b.some((p,i)=>on(i)&&side(p)===game.t)||!legal(game).length))return'Антишахматы: победа '+(game.t===1?'белых':'чёрных')+'!';if(isHorde()){if(!game.b.some((p,i)=>on(i)&&side(p)===1))return'Все пешки орды уничтожены! Победили чёрные.';if(game.t===-1&&!legal(game).length)return check(game)?'Чёрный король загнан в мат! Победили белые.':'У чёрных нет ходов. Ничья.';}if(isRace()){if(game.b.some((p,i)=>on(i)&&p==='K'&&(i>>4)===0))return'Белый король первым добрался до восьмой горизонтали! Победа белых!';if(game.b.some((p,i)=>on(i)&&p==='k'&&(i>>4)===7))return'Чёрный король первым добрался до первой горизонтали! Победа чёрных!';return game.t===1?'Гонки королей · ход белых':'Гонки королей · ход чёрных';}if(isCustom7()){if(!game.b.includes('K'))return'Король белых взят. Победили чёрные!';if(!game.b.includes('k'))return'Король чёрных взят. Победили белые!';return game.t===1?'Авторский вариант · ход белых':'Авторский вариант · ход чёрных';}if(isChaturanga()){const wk=game.b.includes('K'),bk=game.b.includes('k');if(!wk)return'Царь белых взят. Победили чёрные!';if(!bk)return'Царь чёрных взят. Победили белые!';const cm=legal(game);if(!cm.length)return'Нет легальных ходов. Ничья.';let cr=history.filter(x=>poskey(x)===poskey(game)).length;if(cr>=5)return'Ничья: пятикратное повторение.';return game.t===1?'Чатуранга · ход белых':'Чатуранга · ход чёрных';}let moves=legal(game),rep=history.filter(x=>poskey(x)===poskey(game)).length;if(!moves.length)return check(game)?'Мат! Победили '+(game.t===1?'чёрные':'белые')+'.':'Пат. Ничья.';if(!isRace()&&!isHorde()&&insufficient(game))return'Ничья: недостаточно материала.';if(!isRace()&&!isHorde()&&(game.half>=150||rep>=5))return'Ничья по правилу '+(game.half>=150?'75 ходов.':'пятикратного повторения.');return(game.t===1?'Ход белых':'Ход чёрных')+(check(game)?' · Шах!':'');}
