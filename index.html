@@ -114,20 +114,31 @@ async function playWGE(){
   if(!wgeEligible()||game.t!==wgeEngineSide()||wgeThinking)return;
   const token=++wgeGameToken,position=game;
   wgeThinking=true;render();statusEl.textContent='WGE думает…';
-  let worker=null;
+  let worker=null,lastNodes=0;
   try{
     worker=new Worker('./engine/wge-worker.js',{type:'module'});
     wgeWorker=worker;
     const result=await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Превышено время расчёта WGE. Попробуй ещё раз.'));},6000);
-      worker.onmessage=event=>{clearTimeout(timeout);resolve(event.data);};
+      worker.onmessage=event=>{
+        const data=event.data||{};
+        if(data.type==='progress'){
+          lastNodes=data.nodes||lastNodes;
+          if(token===wgeGameToken)statusEl.textContent='WGE думает…\nРассчитано позиций: '+lastNodes.toLocaleString('ru-RU')+' · глубина '+(data.depth||0);
+          return;
+        }
+        clearTimeout(timeout);
+        resolve(data);
+      };
       worker.onerror=event=>{clearTimeout(timeout);reject(new Error(event.message||'Ошибка Web Worker'));};
       worker.postMessage({fen:gameToFEN(position),options:{depth:4,maxNodes:160000,timeMs:3500}});
     });
     if(token!==wgeGameToken||game!==position||!wgeEligible())return;
     if(result.error)throw new Error(result.error);
-    if(!result.move)return;
-    const from=idx(result.move.slice(0,2)),to=idx(result.move.slice(2,4)),promo=result.move[4]||'';
+    const answer=result.result;
+    if(!answer||!answer.move)return;
+    lastNodes=answer.nodes||lastNodes;
+    const from=idx(answer.move.slice(0,2)),to=idx(answer.move.slice(2,4)),promo=answer.move[4]||'';
     const candidate=legal(game).find(m=>m[0]===from&&m[1]===to&&(m[2]||'')===promo);
     if(candidate)move(candidate);
     else statusEl.textContent='WGE: движок вернул нелегальный ход. Партия остановлена.';
