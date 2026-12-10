@@ -598,7 +598,7 @@ function bestMove(fen=START_FEN, options={}) {
     }
   }
   const exposure=best?sacrificeExposure(p,best):null;
-  const sacrifice=best?classifySacrifice(exposure,score,evaluate(p)):null;
+  const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
   return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     sacrifice,fen:toFEN(p)};
@@ -624,5 +624,6 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.5.0', startFEN:
     if(!exposure)return {label:'normal',sacrificeCp:0,compensationCp:null};
     const child=make(pos,m);
     const reply=bestMove(child,{depth:6,timeMs:2500,maxNodes:120000});
+    if(reply.depth===0)return {label:'analysis-incomplete',sacrificeCp:exposure.gain,exposedPiece:exposure.piece,opponentCapture:exposure.reply};
     return classifySacrifice(exposure,-reply.score,evaluate(pos));
   } };
