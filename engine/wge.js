@@ -9,7 +9,7 @@ const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const KNIGHT = [-33,-31,-18,-14,14,18,31,33];
 const BISHOP = [-17,-15,15,17];
 const ROOK = [-16,-1,1,16];
-const KING = [...KNIGHT, ...BISHOP, ...ROOK];
+const KING = [...BISHOP, ...ROOK];
 const inside = s => (s & 0x88) === 0;
 const colorOf = p => p === '.' ? null : p === p.toUpperCase() ? 'w' : 'b';
 const enemy = c => c === 'w' ? 'b' : 'w';
