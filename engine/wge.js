@@ -477,7 +477,7 @@ function tacticalMoveOrderBonus(p,m,child) {
   let bonus=targets>=3?42000:targets===2?28000:targets===1?9000:0;
   if(discovered)bonus+=Math.min(2,discovered)*18000;
   // Reward a newly-created absolute/relative pin, but leave its value to search.
-  const pins=newlyCreatedPins(child);
+  const pins=newlyCreatedPins(child,side);
   if(pins)bonus+=Math.min(2,pins)*12000;
   // Quiet Zwischenzug-style counter-threats against a queen or rook.
   if(p.board[m.to]==='.'&&!m.promo&&createsForcingThreat(p,child,side))bonus+=16000;
@@ -545,8 +545,8 @@ function createsForcingThreat(before,after,side) {
   }
   return false;
 }
-function newlyCreatedPins(p) {
-  const side=p.turn, foe=enemy(side);
+function newlyCreatedPins(p,side=p.turn) {
+  const foe=enemy(side);
   let count=0;
   for(let from=0;from<128;from++) {
     if(!inside(from)){from+=7;continue;}
