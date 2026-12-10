@@ -582,27 +582,32 @@ function newlyCreatedPins(before,after,side) {
 // specific enemy defender. Attacking that defender creates a deflection
 // candidate: moving it can expose the queen/rook/minor it was protecting.
 function deflectionTargets(before,after,side) {
-  const foe=enemy(side), exposed=new Set();
-  for(let defender=0;defender<128;defender++) {
-    if(!inside(defender)){defender+=7;continue;}
+  const foe=enemy(side), enemySquares=[], ownSquares=[];
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=after.board[sq];
+    if(pc==='.')continue;
+    if(colorOf(pc)===foe)enemySquares.push(sq);
+    else ownSquares.push(sq);
+  }
+  // Build attack/support maps once. Re-scanning all 128 squares for every
+  // defender-target pair made the first draft needlessly expensive in search.
+  const supportCount=new Uint8Array(128), attackedByUs=new Uint8Array(128);
+  for(const from of ownSquares) for(const target of enemySquares)
+    if(pieceAttacksSquare(after.board,from,target,after.board[from]))attackedByUs[target]=1;
+  for(const from of enemySquares) for(const target of enemySquares)
+    if(from!==target&&pieceAttacksSquare(after.board,from,target,after.board[from]))
+      supportCount[target]++;
+  const exposed=new Set();
+  for(const defender of enemySquares) {
+    if(attacked(before,defender,side)||!attackedByUs[defender])continue;
     const defenderPiece=after.board[defender];
-    if(defenderPiece==='.'||colorOf(defenderPiece)!==foe)continue;
-    if(attacked(before,defender,side)||!attacked(after,defender,side))continue;
-    for(let target=0;target<128;target++) {
-      if(!inside(target)){target+=7;continue;}
+    for(const target of enemySquares) {
       const victim=after.board[target];
-      if(victim==='.'||colorOf(victim)!==foe||target===defender)continue;
-      const value=VALUES[victim.toLowerCase()];
-      if(value<300||!pieceAttacksSquare(after.board,defender,target,defenderPiece))continue;
-      if(!attacked(after,target,side))continue;
-      let defenders=0;
-      for(let from=0;from<128;from++) {
-        if(!inside(from)){from+=7;continue;}
-        const piece=after.board[from];
-        if(piece!=='.'&&colorOf(piece)===foe&&pieceAttacksSquare(after.board,from,target,piece))
-          defenders++;
-      }
-      if(defenders===1)exposed.add(target);
+      if(target===defender||VALUES[victim.toLowerCase()]<300||supportCount[target]!==1||
+         !attackedByUs[target]||
+         !pieceAttacksSquare(after.board,defender,target,defenderPiece))continue;
+      exposed.add(target);
     }
   }
   return [...exposed];
