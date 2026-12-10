@@ -16,7 +16,7 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version 0.11.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics, passed-pawn evaluation, open-file activity, king-zone pressure and deeper sacrifice analysis. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.12.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics, passed-pawn evaluation, open-file activity, king-zone pressure and deeper sacrifice analysis. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
@@ -32,6 +32,15 @@ console.log(result.move, result.score, result.nodes);
 - All legal evasions remain available to search. Double check is handled by the legal move generator, which naturally rejects non-king responses when they do not resolve every check.
 - This is not a hard-coded preference for blocking. In a test where a bishop could block a rook check but would then be lost, WGE preferred a king move; in a separate test it chose to capture the checking rook.
 - Validation: start-position perft depth 3 remained 8902; test FENs confirmed a bishop interposition and capture of the checking rook are legal; search smoke tests completed at depth 4–5; mate-in-one remained found. These are focused regression checks, not a complete tactical suite or Elo measurement.
+
+## Search 0.12 mate-distance verification
+
+- Added mate-distance pruning to narrow search windows when a forced mate is already bounded.
+- Added principal-variation extraction from the transposition table. The returned `pv` contains legal UCI moves recovered from the searched line.
+- `bestMove` now reports `mateDistancePlies` and `mateVerified`. Verification is conservative: the recovered line must end in an actual checkmate and its length must match the mate distance.
+- Fixed quiescence mate scoring to retain the absolute search ply. Previously, a mate reached at the quiescence boundary could be reported one or more plies too quickly because quiescence restarted its local ply counter.
+- Smoke test: the known mate-in-one position returns `f7e8`, score `29999`, PV `f7e8`, `mateDistancePlies: 1`, and `mateVerified: true`.
+- A missing or truncated PV does not get labelled verified. The mate score can still be useful, but the explicit verification flag remains false.
 
 ## Search 0.11 endgame evaluation and Zwischenzug candidates
 
