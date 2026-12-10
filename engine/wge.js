@@ -251,6 +251,27 @@ function evaluate(p) {
       if(!ownPawn) score += sign*(enemyPawn?-5:-12);
     }
   }
+  // King shelter: when a king has castled or moved to a flank, nearby
+  // pawns are a real defensive resource. Reward an intact two-rank shelter
+  // modestly, scaled down as the position enters the endgame.
+  for(const c of ['w','b']) {
+    const sign=c==='w'?1:-1, ksq=kingSquare(p,c);
+    if(ksq<0)continue;
+    const row=ksq>>4, file=ksq&7;
+    const backRank=c==='w'?row>=6:row<=1;
+    if(!backRank || (file!==2 && file!==6))continue;
+    const forward=c==='w'?-1:1, firstRow=row+forward, secondRow=row+2*forward;
+    let shelterPenalty=0;
+    for(let df=-1;df<=1;df++) {
+      const f=file+df;
+      if(f<0||f>7)continue;
+      const first=firstRow>=0&&firstRow<8&&p.board[firstRow*16+f]===(c==='w'?'P':'p');
+      const second=secondRow>=0&&secondRow<8&&p.board[secondRow*16+f]===(c==='w'?'P':'p');
+      if(!first&&!second)shelterPenalty+=9;
+      else if(!first)shelterPenalty+=3;
+    }
+    score-=sign*shelterPenalty*phase/24;
+  }
   // Passed pawns: phase-scaled value, king support and rule of the square.
   const passedBonus=[0,0,5,10,20,36,60,75];
   for(const c of ['w','b']) {
@@ -386,35 +407,37 @@ function searchTick(ctx) {
 function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   searchTick(ctx);
   const checked=inCheck(p);
+  // Quiescence must still recognize terminal positions. In particular,
+  // stalemate at the horizon is a draw, not a static evaluation.
+  const allLegal=legal(p);
+  if(!allLegal.length)return checked?-MATE+absolutePly:0;
   const stand=evaluate(p);
   if(!checked){if(stand>=beta)return beta; if(stand>alpha)alpha=stand;}
   // Never stand pat while in check. At the hard q-search limit, resolve the
   // check with one legal evasion before returning a static leaf score.
   if(ply>=12) {
     if(!checked)return alpha;
-    const evasions=legal(p);
-    if(!evasions.length)return -MATE+absolutePly;
     let best=-Infinity;
-    for(const m of evasions) {
+    for(const m of allLegal) {
       const child=make(p,m), replies=legal(child);
       const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child);
       best=Math.max(best,score);
     }
     return best;
   }
-  let candidates=checked ? legal(p) : pseudo(p,false).filter(m=>{
+  let candidates=checked ? allLegal : allLegal.filter(m=>{
     const capture=p.board[m.to]!=='.' || m.flags==='ep';
     if(capture || m.promo)return true;
-    if(ply>=2)return false;
+    // Search a few more quiet checking continuations. This helps expose
+    // short mating nets and forcing counter-checks beyond the first q-ply.
+    if(ply>=3)return false;
     const child=make(p,m);
-    if(inCheck(child,p.turn))return false;
     return inCheck(child,child.turn) || createsForcingThreat(p,child,p.turn) ||
       deflectionTargets(p,child,p.turn).length>0;
   });
-  if(checked && candidates.length===0)return -MATE+absolutePly;
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
   for(const m of candidates) {
-    const child=make(p,m); if(inCheck(child,p.turn))continue;
+    const child=make(p,m);
     const score=-quiescence(child,-beta,-alpha,ply+1,ctx,absolutePly+1);
     if(score>=beta)return beta; if(score>alpha)alpha=score;
   }
@@ -958,7 +981,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.12.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.13.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
