@@ -351,6 +351,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   const key=hash(p), cached=tt.get(key);
   const moves=(allowedMoves||legal(p)).slice();
   moves.sort((a,b)=>moveOrder(p,b,ctx,0,cached&&cached.move)-moveOrder(p,a,ctx,0,cached&&cached.move));
+  const alphaOriginal=alpha, betaOriginal=beta;
   let best=-Infinity,bestMove=null,index=0;
   for(const m of moves) {
     searchTick(ctx);
@@ -366,7 +367,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     if(score>alpha)alpha=score;
     if(alpha>=beta)break;
   }
-  tt.set(key,{depth,score:best,flag:best<=alpha?'upper':best>=beta?'lower':'exact',move:bestMove});
+  tt.set(key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
   return {move:bestMove,score:best};
 }
 // WGE's prioritized repertoire. Priority 1 is the Queen's Gambit family,
