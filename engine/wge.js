@@ -383,7 +383,7 @@ function searchTick(ctx) {
     throw new Error('WGE_SEARCH_LIMIT');
   }
 }
-function quiescence(p,alpha,beta,ply=0,ctx) {
+function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   searchTick(ctx);
   const checked=inCheck(p);
   const stand=evaluate(p);
@@ -393,9 +393,9 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
   if(ply>=12) {
     if(!checked)return alpha;
     const evasions=legal(p);
-    if(!evasions.length)return -MATE+ply;
+    if(!evasions.length)return -MATE+absolutePly;
     let best=-Infinity;
-    for(const m of evasions) best=Math.max(best,-evaluate(make(p,m)));
+    for(const m of evasions) {\n      const child=make(p,m), replies=legal(child);\n      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child);\n      best=Math.max(best,score);\n    }
     return best;
   }
   let candidates=checked ? legal(p) : pseudo(p,false).filter(m=>{
@@ -407,11 +407,11 @@ function quiescence(p,alpha,beta,ply=0,ctx) {
     return inCheck(child,child.turn) || createsForcingThreat(p,child,p.turn) ||
       deflectionTargets(p,child,p.turn).length>0;
   });
-  if(checked && candidates.length===0)return -MATE+ply;
+  if(checked && candidates.length===0)return -MATE+absolutePly;
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
   for(const m of candidates) {
     const child=make(p,m); if(inCheck(child,p.turn))continue;
-    const score=-quiescence(child,-beta,-alpha,ply+1,ctx);
+    const score=-quiescence(child,-beta,-alpha,ply+1,ctx,absolutePly+1);
     if(score>=beta)return beta; if(score>alpha)alpha=score;
   }
   return alpha;
@@ -721,7 +721,7 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
 function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   searchTick(ctx);
   if(p.half>=100||insufficientMaterial(p))return 0;
-  if(depth<=0)return quiescence(p,alpha,beta,0,ctx);
+  if(depth<=0)return quiescence(p,alpha,beta,0,ctx,ply);
   // Mate-distance pruning: do not search scores that imply a longer mate
   // than the shortest mate already allowed by the current ply/window.
   alpha=Math.max(alpha,-MATE+ply);
