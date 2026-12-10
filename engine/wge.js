@@ -137,13 +137,32 @@ function evaluate(p) {
       positional=12-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*2;
       const home=c==='w'?(t==='n'?[113,118]:[114,117]):(t==='n'?[1,6]:[2,5]);
       if(!home.includes(s)) { positional+=t==='n'?5:7; developed[c]++; }
+      // A developed knight is especially useful when it directly protects a
+      // threatened central pawn. This is a functional bonus, not a generic
+      // preference for knights over bishops.
+      if(t==='n' && !home.includes(s)) {
+        const protectedPawn=KNIGHT.some(d=>{
+          const target=s+d;
+          return inside(target) &&
+            p.board[target]===(c==='w'?'P':'p') &&
+            [3,4].includes(target&7) &&
+            [3,4].includes(target>>4) &&
+            attacked(p,target,enemy(c));
+        });
+        if(protectedPawn) positional+=20;
+      }
     }
     if(t==='r') positional=advance;
     if(t==='q') positional=5-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*1.5;
     score+=sign*(VALUES[t]+positional);
   }
+  // Reward a central pawn that is under attack but adequately defended.
+  // This helps the search value real support rather than random piece shuffling.
   for(const c of ['w','b']) {
     const sign=c==='w'?1:-1;
+    for(const psq of centralPawns[c]) {
+      if(attacked(p,psq,enemy(c))) score+=sign*(attacked(p,psq,c)?9:-18);
+    }
     if(centralPawns[c].length>=2) score+=sign*12;
     score+=sign*Math.min(20,developed[c]*4);
     for(const q of pawns[c]) if((q.file===0||q.file===7)&&q.advance>=3) {
@@ -211,11 +230,25 @@ function moveOrder(p,m) {
   const victim=p.board[m.to], attacker=p.board[m.from];
   return (victim!=='.'?10000+10*VALUES[victim.toLowerCase()]-VALUES[attacker.toLowerCase()]:0)+(m.promo?8000:0)+(m.flags.startsWith('castle')?20:0);
 }
+// Small, explicit opening book. The two gambits are both high-priority
+// candidates, but only in positions where their defining moves are legal.
+const GAMBIT_BOOK = new Map([
+  ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w', ['e2e4','d2d4']],
+  ['rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b', ['e7e5']],
+  ['rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b', ['d7d5']],
+  ['rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w', ['f2f4']],
+  ['rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w', ['c2c4']]
+]);
+function bookMoves(p) {
+  const fen=toFEN(p).split(' ');
+  return GAMBIT_BOOK.get(fen.slice(0,2).join(' ')) || [];
+}
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   const maxDepth=Math.max(1,Math.min(options.depth||5,12));
   const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,depth:0};
   const tt=new Map(); let best=null, score=0, completedDepth=0;
+  const book=bookMoves(p);
   for(let d=1;d<=maxDepth;d++) {
     ctx.depth=d;
     const moves=legal(p); if(!moves.length)break;
@@ -225,7 +258,10 @@ function bestMove(fen=START_FEN, options={}) {
       for(const m of moves) {
         searchTick(ctx);
         const s=-search(make(p,m),d-1,-Infinity,-alpha,tt,ctx,1);
-        if(s>localScore){localScore=s;local=m;}
+        // Prefer a book gambit when the engine's own search considers it
+        // reasonably sound (55 cp preference), without corrupting alpha-beta.
+        const ranked=s+(book.includes(uci(m))?55:0);
+        if(ranked>localScore){localScore=ranked;local=m;}
         if(s>alpha)alpha=s;
       }
     } catch(error) {
