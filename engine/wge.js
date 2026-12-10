@@ -357,7 +357,7 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   // Null-move pruning: only at non-PV nodes, outside check, with real
   // non-pawn material. Never allow consecutive null moves.
   if(allowNull && !pvNode && !checked && depth>=3 &&
-     beta<MATE-100 && beta>-MATE+100 && hasNullMoveMaterial(p)) {
+     beta<MATE-100 && beta>-MATE+100 && p.half<90 && hasNullMoveMaterial(p)) {
     const reduction=2+Math.floor(depth/5);
     const nullScore=-search(makeNull(p),depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false);
     if(nullScore>=beta) {
