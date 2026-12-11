@@ -979,7 +979,9 @@ function twoPlySafetyAudit(p,m,child,side) {
     replyCount++;
     if(profile.risk>worst.risk) { worst=profile; worstReply=uci(reply); }
   }
-  const penalty=Math.max(0,worst.risk-before.risk);
+  // Score the full residual danger, not only newly-created danger:
+  // a pre-existing hanging piece must still be dealt with.
+  const penalty=worst.risk;
   const beforeSquares=new Set(before.items.map(x=>x.square+':'+x.piece));
   const newlyExposed=worst.items.filter(x=>!beforeSquares.has(x.square+':'+x.piece));
   return {move:uci(m),before,afterMove,worstAfterReply:worst,
