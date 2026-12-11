@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import { WGE } from './wge.js';
 import { trainingGameSetup } from './training-game-setup.js';
 import { createTrainingCandidate } from './training-candidate.js';
+import { analyzeTacticalLine } from './tactical-training.js';
 import { addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 
 const STATE_PATH = new URL('./training/autonomous-state.json', import.meta.url);
@@ -111,6 +112,10 @@ function reviewLearningPositions(memory,champion){
     if((tacticalMotifs?.deflections||[]).length)motifs.push('deflection');
     if(tacticalMotifs?.givesCheck)motifs.push('forcing-check');
     if(!motifs.length)motifs.push('no-obvious-tactical-motif');
+    const bestLineAnalysis=analyzeTacticalLine(WGE,item.fen,best.pv||[]);
+    const playedLineAnalysis=analyzeTacticalLine(WGE,item.fen,played.pv||[]);
+    const bestLineMotifs=[...new Set(bestLineAnalysis.flatMap(step=>step.motifs))];
+    const playedLineMotifs=[...new Set(playedLineAnalysis.flatMap(step=>step.motifs))];
     const fullmove=Number(item.fen.split(' ')[5])||1;
     const phaseInfo=WGE.endgameInfo(item.fen);
     const positionPhase=phaseInfo.phase<=8?'endgame':fullmove<=10?'opening':'middlegame';
@@ -119,7 +124,9 @@ function reviewLearningPositions(memory,champion){
       lossCp=Math.max(0,best.score-played.score);
       category=lossCp>=250?'blunder':lossCp>=100?'mistake':lossCp>=50?'inaccuracy':'sound';
     }
-    reviews.push({id:item.id,bestMove:best.move,lossCp,reviewDepth,category,motifs,positionPhase,reviewedAt:new Date().toISOString()});
+    reviews.push({id:item.id,bestMove:best.move,bestLine:bestLineAnalysis.map(step=>step.move),
+      playedLine:playedLineAnalysis.map(step=>step.move),bestLineMotifs,playedLineMotifs,
+      lossCp,reviewDepth,category,motifs,positionPhase,reviewedAt:new Date().toISOString()});
   }
   return reviews;
 }
@@ -223,9 +230,11 @@ async function main(){
       fallbackMoves:batch.reduce((sum,x)=>sum+(x.fallbackMoves||0),0)},
     cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
     mutation:candidate.mutation||null,pairedMatches:summarizePairs(candidate.games),
-    learning:{...learningSummary,reviewsThisRun:learningResult.applied,reviewBatch:learningReviews},
+    learning:{...learningSummary,reviewsThisRun:learningResult.applied,
+      tacticalDrillCount:learningSummary.tacticalDrills.length,
+      tacticalDrills:learningSummary.tacticalDrills.slice(0,8),reviewBatch:learningReviews},
     champion:state.champion,candidate:state.candidate?.parameters||null,
-    note:'A bounded learning memory samples up to two positions per game and reviews up to 24 per run against the current Champion at equal depth 3. Reviews attach defensive-context motifs and aggregate recurring patterns; patterns are diagnostic and do not automatically alter evaluation parameters. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
+    note:'A bounded learning memory samples up to two positions per game and reviews up to 24 per run against the current Champion at equal depth 3. Reviews trace principal variations up to the searched depth, attach tactical motifs to each ply, and build capped drills from positions where the played move lost at least 100 centipawns; these drills are diagnostic and do not automatically alter evaluation parameters. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
   await writeJson(REPORT_PATH,report);
   WGE.setEvaluationParameters(state.champion);
