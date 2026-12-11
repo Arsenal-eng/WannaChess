@@ -969,23 +969,77 @@ function positionSafetyProfile(p,side) {
   }
   return {risk,items};
 }
+function safetyReplyPriority(before,after,move,side) {
+  const victim=move.flags==='ep'?(side==='w'?'P':'p'):before.board[move.to];
+  const capture=victim!=='.';
+  const givesCheck=inCheck(after,side);
+  // side is the defender; invert it to find newly attacked friendly targets.
+  const newThreats=cctNewThreatTargets(before,after,enemy(side));
+  return (givesCheck?20000:0)+(capture?12000+(VALUES[victim.toLowerCase()]||0):0)+
+    (move.promo?10000:0)+newThreats.reduce((sum,item)=>sum+Math.max(100,item.value),0);
+}
 function twoPlySafetyAudit(p,m,child,side) {
   const before=positionSafetyProfile(p,side);
   const afterMove=positionSafetyProfile(child,side);
-  const replies=legal(child);
-  let worst=afterMove, worstReply=null, replyCount=0;
-  for(const reply of replies) {
-    const profile=positionSafetyProfile(make(child,reply),side);
-    replyCount++;
-    if(profile.risk>worst.risk) { worst=profile; worstReply=uci(reply); }
+  const allReplies=legal(child);
+  const tacticalReplies=allReplies.map(move=>{
+    const replyPosition=make(child,move);
+    return {move,position:replyPosition,
+      priority:safetyReplyPriority(child,replyPosition,move,side)};
+  }).filter(item=>item.priority>0)
+    .sort((a,b)=>b.priority-a.priority);
+  // Bound the extra tactical audit so it cannot explode with quiet legal moves.
+  const MAX_REPLY_BRANCHES=8, MAX_RESPONSE_BRANCHES=24;
+  const selectedReplies=tacticalReplies.slice(0,MAX_REPLY_BRANCHES);
+  let worst=afterMove,worstReply=null,bestResponse=null,replyCount=allReplies.length;
+  let examinedReplies=0,examinedResponses=0,worstBranchRisk=afterMove.risk;
+  const responseBranches=[];
+  for(const branch of selectedReplies) {
+    examinedReplies++;
+    const reply=branch.move, replyPosition=branch.position;
+    const responses=legal(replyPosition);
+    if(!responses.length) {
+      const mate=inCheck(replyPosition,side);
+      const branchRisk=mate?50000:0;
+      responseBranches.push({reply:uci(reply),bestResponse:null,
+        materialLost:0,residualRisk:branchRisk,mate});
+      if(branchRisk>worstBranchRisk) {
+        worstBranchRisk=branchRisk;worstReply=uci(reply);bestResponse=null;
+        worst={risk:branchRisk,items:[]};
+      }
+      continue;
+    }
+    let branchBest=Infinity,branchBestMove=null,branchBestProfile=null,branchMaterialLost=0;
+    for(const response of responses.slice(0,MAX_RESPONSE_BRANCHES)) {
+      const responsePosition=make(replyPosition,response);
+      const remainingMaterial=Math.max(0,materialFor(child,side)-materialFor(responsePosition,side));
+      const profile=positionSafetyProfile(responsePosition,side);
+      const givesMate=inCheck(responsePosition,enemy(side))&&legal(responsePosition).length===0;
+      const score=givesMate?-50000:remainingMaterial+profile.risk;
+      examinedResponses++;
+      if(score<branchBest) {
+        branchBest=score;branchBestMove=uci(response);
+        branchBestProfile=profile;branchMaterialLost=remainingMaterial;
+      }
+    }
+    responseBranches.push({reply:uci(reply),bestResponse:branchBestMove,
+      materialLost:branchMaterialLost,residualRisk:branchBestProfile?.risk||0,
+      branchScore:branchBest});
+    if(branchBest>worstBranchRisk) {
+      worstBranchRisk=branchBest;worstReply=uci(reply);
+      bestResponse=branchBestMove;
+      worst=branchBestProfile||{risk:branchBest,items:[]};
+    }
   }
-  // Score the full residual danger, not only newly-created danger:
-  // a pre-existing hanging piece must still be dealt with.
-  const penalty=worst.risk;
+  // Existing dangers remain part of the score even when no forcing reply exists.
+  const penalty=Math.max(afterMove.risk,worstBranchRisk);
   const beforeSquares=new Set(before.items.map(x=>x.square+':'+x.piece));
   const newlyExposed=worst.items.filter(x=>!beforeSquares.has(x.square+':'+x.piece));
   return {move:uci(m),before,afterMove,worstAfterReply:worst,
-    worstReply,replyCount,penalty,newlyExposed};
+    worstReply,bestResponse,replyCount,examinedReplies,examinedResponses,
+    responseBranches,truncated:tacticalReplies.length>MAX_REPLY_BRANCHES||
+      responseBranches.some(x=>legal(make(child,allReplies.find(mv=>uci(mv)===x.reply))).length>MAX_RESPONSE_BRANCHES),
+    penalty,newlyExposed};
 }
 function twoPlySafetyOrderPenalty(p,m,child,side) {
   const audit=twoPlySafetyAudit(p,m,child,side);
