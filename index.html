@@ -499,6 +499,8 @@ async function learningStart(){
  for(let i=1;i<=count;i++){
   const pending=records.filter(r=>r.workerId===i&&r.status!=='complete').sort((a,b)=>b.updatedAt-a.updatedAt);
   const resume=pending[0]||null;
+  const completed=records.filter(r=>r.workerId===i&&r.status==='complete');
+  const nextGame=completed.reduce((max,r)=>Math.max(max,r.gameNo||0),0)+1;
   const worker=new Worker('./engine/wge-training-worker.js',{type:'module'});
   learningWorkers.push(worker);
   worker.onmessage=async event=>{
@@ -524,7 +526,7 @@ async function learningStart(){
    learningStatusEl.textContent='Ошибка потока '+i+': '+event.message;worker.terminate();learningFinished++;
    if(learningFinished===count)learningStopUI('Сессия завершилась с ошибкой. Ранее сохранённые данные остались в базе.');
   };
-  worker.postMessage({kind:'start',workerId:i,resume:resume?{gameNo:resume.gameNo,fen:resume.fen,plies:resume.plies,positions:resume.positions||[]}:null});
+  worker.postMessage({kind:'start',workerId:i,nextGame,resume:resume?{gameNo:resume.gameNo,fen:resume.fen,plies:resume.plies,positions:resume.positions||[]}:null});
  }
 }
 function learningStop(){
