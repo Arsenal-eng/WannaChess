@@ -4,6 +4,7 @@ import { createTrainingCandidate, focusParametersForPatterns, TRAINABLE_PARAMETE
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
+import { scoreToCentipawns, parseStockfishInfo, classifyTeacherLoss } from './stockfish-teacher.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -468,6 +469,17 @@ export function runTrainingMemoryTests() {
   const capped=addLearningPositions(null,Array.from({length:520},(_,i)=>({
     id:'cap-'+i,fen:WGE.startFEN,move:'e2e4',side:'w',gameNo:1,ply:i
   })));
+  const teacherBase=addLearningPositions(createLearningMemory(),[{
+    id:'stockfish-teacher-drill',fen:'4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1',
+    move:'f5g3',side:'w',actor:'candidate',gameNo:2,ply:10
+  }]);
+  const teacherApplied=applyLearningReviews(teacherBase,[{
+    id:'stockfish-teacher-drill',category:'sound',lossCp:0,bestMove:'f5g3',
+    teacher:{source:'Stockfish 19',bestMove:'f5d6',bestScoreCp:220,playedScoreCp:0,
+      lossCp:220,depth:13,bestPv:['f5d6','e8d7'],playedPv:['f5g3'],
+      category:'mistake',bestLineMotifs:['fork']}
+  }]);
+  const teacherSummary=summarizeLearningMemory(teacherApplied.memory);
   const legacy=createLearningMemory({
     pending:[{id:'undefined-g3-p91',fen:WGE.startFEN,move:'e2e4',side:'w',gameNo:3,ply:91,candidateId:null}],
     reviewed:[]
@@ -479,7 +491,11 @@ export function runTrainingMemoryTests() {
     ['persists reviewed move loss and category counters',summary.blunders===1&&summary.totalReviewed===2&&summary.reviewed===2],
     ['aggregates error patterns and successful tactical motifs separately',summary.topErrorPatterns.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topErrorPatterns.some(x=>x.motif==='pin'&&x.count===1)&&summary.topErrorPatternsByPhase.middlegame.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topSuccessfulPatterns.some(x=>x.motif==='fork'&&x.count===1)&&summary.successfulPositions===1&&summary.tacticalDrills.some(x=>x.id==='g1-p0'&&x.solution==='d2d4'&&x.motifs.includes('fork')&&x.history.length===1)],
     ['caps pending memory to prevent unbounded state growth',capped.pending.length===500],
-    ['repairs legacy undefined IDs without losing positions',legacy.pending.length===1&&!legacy.pending[0].id.startsWith('undefined-')&&legacy.pending[0].candidateId==='legacy-unknown']
+    ['repairs legacy undefined IDs without losing positions',legacy.pending.length===1&&!legacy.pending[0].id.startsWith('undefined-')&&legacy.pending[0].candidateId==='legacy-unknown'],
+    ['Stockfish teacher findings override self-review when building drills',
+      teacherSummary.teacherReviewed===1&&teacherSummary.teacherCategories.mistake===1&&
+      teacherSummary.tacticalDrills.some(x=>x.id==='stockfish-teacher-drill'&&
+        x.solution==='f5d6'&&x.sourceEngine==='Stockfish 19'&&x.motifs.includes('fork'))]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),summary,legacyId:legacy.pending[0].id};
@@ -554,6 +570,25 @@ export function runRepetitionAwareSearchTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),repetitionHits:{withoutHistory:before.repetitionHits,withHistory:after.repetitionHits}};
 }
 
+export function runStockfishTeacherTests() {
+  const info=parseStockfishInfo('info depth 13 seldepth 18 score cp -42 nodes 123456 pv e2e4 e7e5 g1f3');
+  const mate=parseStockfishInfo('info depth 10 score mate -3 nodes 100 pv e1e2');
+  const cases=[
+    ['parses Stockfish depth, centipawn score and PV',!!info&&info.depth===13&&info.scoreCp===-42&&info.pv[0]==='e2e4'],
+    ['converts mate scores into ordered decisive centipawn bands',scoreToCentipawns('mate',3)===29997&&scoreToCentipawns('mate',-3)===-29997],
+    ['parses forced-mate info lines',!!mate&&mate.scoreType==='mate'&&mate.scoreCp===-29997],
+    ['classifies external move loss using bounded thresholds',
+      classifyTeacherLoss(20)==='sound'&&classifyTeacherLoss(75)==='inaccuracy'&&
+      classifyTeacherLoss(140)==='mistake'&&classifyTeacherLoss(300)==='blunder'&&
+      classifyTeacherLoss(null)==='inconclusive'],
+    ['identifies bound-only and incomplete Stockfish info lines',
+      parseStockfishInfo('info depth 12 score cp 20 lowerbound nodes 100 pv e2e4')?.bound===true&&
+      parseStockfishInfo('info nodes 100')===null]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name)};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -577,6 +612,7 @@ export function runAllWGETests(engine = WGE) {
     trainingMemory: runTrainingMemoryTests(),
     tacticalTraining: runTacticalTrainingTests(engine),
     adaptiveCurriculum: runAdaptiveCurriculumTests(engine),
+    stockfishTeacher: runStockfishTeacherTests(),
     repetitionAwareSearch: runRepetitionAwareSearchTests(engine)
   };
 }
