@@ -68,10 +68,15 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 </main>
 <section id="wgeLearning" style="grid-column:1/-1;background:#202731;border:1px solid #394452;border-radius:12px;padding:16px;margin-top:8px">
 <h3 style="margin:0 0 8px">WGE Learning Center</h3>
-<p class="note">Первый этап: две параллельные партии самоигры собирают позиции и решения для будущего обучения. Параметры движка пока не меняются автоматически.</p>
-<div class="controls"><button class="control" id="learningStart">▶ Начать обучение</button><button class="control" id="learningStop" disabled>Ⅱ Остановить</button></div>
-<div class="note" id="learningStatus" aria-live="polite">Обучение не запущено.</div>
-<div class="note" id="learningStats">Сохранено позиций: 0 · партий: 0</div>
+<p class="note">Параллельная самоигра с автоматическим сохранением в IndexedDB. Незавершённые партии можно продолжить после повторного открытия страницы.</p>
+<div class="controls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+<label for="learningWorkers">Потоков:</label>
+<select id="learningWorkers" class="control"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select>
+<button class="control" id="learningStart">▶ Начать / продолжить</button>
+<button class="control" id="learningStop" disabled>Ⅱ Остановить</button>
+</div>
+<div class="note" id="learningStatus" aria-live="polite">Проверяем сохранённые сессии…</div>
+<div class="note" id="learningStats">Сохранено позиций: 0 · партий: 0 · незавершённых: 0</div>
 </section>
 <div id="promotion"><div class="dialog"><strong>Превратить пешку в:</strong>
 <button class="control promo" data-piece="q">♕</button><button class="control promo" data-piece="r">♖</button><button class="control promo" data-piece="b">♗</button><button class="control promo" data-piece="n">♘</button>
@@ -448,53 +453,89 @@ document.getElementById('variant').onchange=()=>{wgeOnEl.disabled=variant()!=='c
 wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;wgeSideEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgeOnEl.onchange=()=>{wgeGameToken++;wgeThinking=false;wgeSideEl.disabled=!wgeOnEl.checked||variant()!=='classic';init();};wgeReviewEl.onchange=()=>{wgeReviewToken++;wgeTheoryEl.disabled=!wgeReviewEl.checked||variant()!=='classic';if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;if(!wgeReviewEl.checked){for(const p of history){p._wgeReview=null;p._wgePieceReviews={};}}render();};wgeTheoryEl.onchange=()=>{render();};wgeSideEl.onchange=()=>{if(wgeEligible())init();};
 autoFlipEl.onchange=()=>{game._flipped=flipped;};
 
-// WGE Learning v1: two parallel self-play workers, bounded batches.
+// WGE Learning v2: configurable parallel self-play with IndexedDB checkpoints.
 const learningStartEl=document.getElementById('learningStart');
 const learningStopEl=document.getElementById('learningStop');
+const learningWorkersEl=document.getElementById('learningWorkers');
 const learningStatusEl=document.getElementById('learningStatus');
 const learningStatsEl=document.getElementById('learningStats');
-const learningStoreKey='wge-learning-dataset-v1';
-let learningWorkers=[],learningFinished=0,learningSessionGames=0;
-function learningRead(){try{return JSON.parse(localStorage.getItem(learningStoreKey)||'{"games":[],"positions":[]}');}catch{return {games:[],positions:[]};}}
-function learningRefresh(){const d=learningRead();learningStatsEl.textContent='Сохранено позиций: '+d.positions.length+' · партий: '+d.games.length;}
+const learningDBName='WGE-Learning-DB',learningStoreName='games';
+let learningWorkers=[],learningFinished=0,learningSessionGames=0,learningStopping=false;
+function learningDB(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(learningDBName,1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(learningStoreName))db.createObjectStore(learningStoreName,{keyPath:'id'});};
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+ });
+}
+async function learningAll(){
+ const db=await learningDB();
+ return new Promise((resolve,reject)=>{const tx=db.transaction(learningStoreName,'readonly'),req=tx.objectStore(learningStoreName).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();});
+}
+async function learningSave(record){
+ const db=await learningDB();
+ return new Promise((resolve,reject)=>{const tx=db.transaction(learningStoreName,'readwrite');tx.objectStore(learningStoreName).put(record);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
+async function learningRefresh(){
+ try{
+  const records=await learningAll(),positions=records.reduce((n,r)=>n+(r.positions||[]).length,0);
+  const completed=records.filter(r=>r.status==='complete').length,incomplete=records.filter(r=>r.status!=='complete').length;
+  learningStatsEl.textContent='Сохранено позиций: '+positions+' · партий: '+completed+' · незавершённых: '+incomplete;
+  if(!learningWorkers.length)learningStatusEl.textContent=incomplete?'Найдены незавершённые партии. Нажми «Начать / продолжить», чтобы восстановить их.':'База обучения готова. Новые партии будут сохраняться автоматически.';
+ }catch(error){learningStatusEl.textContent='Ошибка доступа к IndexedDB: '+error.message;}
+}
 function learningStopUI(message){
- learningStartEl.disabled=false;learningStopEl.disabled=true;
- learningStatusEl.textContent=message;
+ learningWorkers=[];learningStartEl.disabled=false;learningStopEl.disabled=true;learningWorkersEl.disabled=false;
+ learningStopping=false;learningStatusEl.textContent=message;learningRefresh();
+}
+async function learningStart(){
+ if(learningWorkers.length)return;
+ let records;
+ try{records=await learningAll();}catch(error){learningStatusEl.textContent='Не удалось открыть базу обучения: '+error.message;return;}
+ const count=Number(learningWorkersEl.value)||2;
+ learningFinished=0;learningSessionGames=0;learningStopping=false;learningWorkers=[];
+ learningStartEl.disabled=true;learningStopEl.disabled=false;learningWorkersEl.disabled=true;
+ learningStatusEl.textContent='Запускаем '+count+' тренировочных поток(а)…';
+ for(let i=1;i<=count;i++){
+  const pending=records.filter(r=>r.workerId===i&&r.status!=='complete').sort((a,b)=>b.updatedAt-a.updatedAt);
+  const resume=pending[0]||null;
+  const worker=new Worker('./engine/wge-training-worker.js',{type:'module'});
+  learningWorkers.push(worker);
+  worker.onmessage=async event=>{
+   const data=event.data||{};
+   try{
+    if(data.type==='progress'){
+     learningStatusEl.textContent='Поток '+i+': партия '+data.gameNo+', полуходов '+data.plies+'.';
+    }else if(data.type==='checkpoint'||data.type==='game'){
+     const record={id:'worker-'+i+'-game-'+data.gameNo,workerId:i,gameNo:data.gameNo,fen:data.fen,plies:data.plies,positions:data.positions||[],status:data.type==='game'?'complete':data.status||'running',terminal:data.terminal||null,updatedAt:Date.now()};
+     await learningSave(record);
+     if(data.type==='game'){learningSessionGames++;learningStatusEl.textContent='Сохранена партия потока '+i+' ('+data.plies+' полуходов).';}
+     else learningStatusEl.textContent='Контрольное сохранение потока '+i+': '+data.plies+' полуходов.';
+     learningRefresh();
+    }else if(data.type==='error'){
+     learningStatusEl.textContent='Ошибка потока '+i+': '+data.message;worker.postMessage({kind:'stop'});
+    }else if(data.type==='stopped'){
+     worker.terminate();learningFinished++;
+     if(learningFinished===count)learningStopUI(learningStopping?'Обучение остановлено. Все контрольные точки сохранены.':'Сессия завершена. Новые партии и позиции сохранены.');
+    }
+   }catch(error){learningStatusEl.textContent='Ошибка сохранения: '+error.message;worker.postMessage({kind:'stop'});}
+  };
+  worker.onerror=event=>{
+   learningStatusEl.textContent='Ошибка потока '+i+': '+event.message;worker.terminate();learningFinished++;
+   if(learningFinished===count)learningStopUI('Сессия завершилась с ошибкой. Ранее сохранённые данные остались в базе.');
+  };
+  worker.postMessage({kind:'start',workerId:i,resume:resume?{gameNo:resume.gameNo,fen:resume.fen,plies:resume.plies,positions:resume.positions||[]}:null});
+ }
 }
 function learningStop(){
- learningStopEl.disabled=true;
- learningStatusEl.textContent='Останавливаем потоки после завершения текущего поиска…';
- for(const w of learningWorkers){try{w.postMessage({kind:'stop'});}catch{}}
+ if(!learningWorkers.length)return;
+ learningStopping=true;learningStopEl.disabled=true;
+ learningStatusEl.textContent='Останавливаем потоки после текущего поиска и сохраняем контрольные точки…';
+ for(const worker of learningWorkers)worker.postMessage({kind:'stop'});
 }
-function learningSaveGame(msg,index){
- const d=learningRead(),batch=msg.positions||[];
- d.positions.push(...batch.map(p=>({...p,worker:index})));
- d.games.push({worker:index,plies:msg.plies,positions:batch.length,terminal:msg.terminal,at:Date.now()});
- if(d.positions.length>5000)d.positions.splice(0,d.positions.length-5000);
- if(d.games.length>300)d.games.splice(0,d.games.length-300);
- try{localStorage.setItem(learningStoreKey,JSON.stringify(d));}catch(e){learningStatusEl.textContent='Хранилище браузера заполнено: '+e.message;learningStop();}
- learningRefresh();learningSessionGames++;
-}
-learningStartEl.addEventListener('click',()=>{
- if(learningWorkers.length)return;
- learningWorkers=[];learningFinished=0;learningSessionGames=0;
- learningStartEl.disabled=true;learningStopEl.disabled=false;
- learningStatusEl.textContent='Запускаем два независимых потока самоигры…';
- for(let i=0;i<2;i++){
-  const w=new Worker('./engine/wge-training-worker.js',{type:'module'});learningWorkers.push(w);
-  w.onmessage=e=>{
-   const d=e.data||{};
-   if(d.type==='progress')learningStatusEl.textContent='Поток '+(i+1)+': партия '+d.gameNo+', полуходов '+d.plies+'.';
-   if(d.type==='game'){learningSaveGame(d,i+1);learningStatusEl.textContent='Поток '+(i+1)+': сохранена партия '+d.gameNo+' ('+d.positions.length+' позиций).';}
-   if(d.type==='error'){learningStatusEl.textContent='Ошибка потока '+(i+1)+': '+d.message;w.terminate();d.type='stopped';}
-   if(d.type==='stopped'){w.terminate();learningFinished++;if(learningFinished===2){learningWorkers=[];learningStopUI('Сессия завершена. Собрано '+learningSessionGames+' партий. Данные сохранены на этом устройстве.');}}
-  };
-  w.onerror=e=>{learningStatusEl.textContent='Ошибка потока '+(i+1)+': '+e.message;w.terminate();learningFinished++;if(learningFinished===2){learningWorkers=[];learningStopUI('Сессия завершена с ошибкой.');}};
- }
-});
+learningStartEl.addEventListener('click',learningStart);
 learningStopEl.addEventListener('click',learningStop);
 learningRefresh();
-
 init();
 })();
 </script>
