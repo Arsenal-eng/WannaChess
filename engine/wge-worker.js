@@ -1,6 +1,11 @@
 import { WGE } from './wge.js';
 
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
+  if(options.theoryMode) {
+    const theory=WGE.openingTheoryMove(beforeFen,uci);
+    if(theory)return {kind:'theory',lossCp:0,depth:0,bestMove:uci,theoryName:theory.name,
+      detail:'Теоретический ход из дебютной книги WGE: '+theory.name+'. Оценка нейтральная, не является оценкой силы позиции.'};
+  }
   // Compare both candidates from the SAME root position and side-to-move.
   // This avoids mixing evaluations from opposite perspectives or different
   // post-move positions, which made small search-depth differences misleading.
