@@ -943,6 +943,52 @@ function cctMoveOrderBonus(before,after,side) {
   const kingRisk=Math.max(0,kingPressureDelta)*1800;
   return bonus-cctExposurePenalty(before,after,side)-kingRisk;
 }
+
+function positionSafetyProfile(p,side) {
+  const foe=enemy(side),items=[];
+  let risk=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='k')continue;
+    const value=VALUES[pc.toLowerCase()]||0;
+    const attackers=legalAttackersTo(p,sq,foe);
+    if(!attackers.length)continue;
+    const defenders=legalDefendersOf(p,sq,side);
+    const leastAttacker=Math.min(...attackers.map(x=>VALUES[x.piece]||0));
+    let pieceRisk=0;
+    if(defenders.length===0)pieceRisk=leastAttacker<=value?Math.round(value*0.62):Math.round(value*0.22);
+    else if(attackers.length>=defenders.length)pieceRisk=leastAttacker<value?Math.round(value*0.34):Math.round(value*0.12);
+    else if(leastAttacker<value)pieceRisk=Math.round(value*0.10);
+    if(pieceRisk) {
+      risk+=pieceRisk;
+      items.push({square:sqName(sq),piece:pc.toLowerCase(),value,
+        attackers,defenders,leastAttacker,risk:pieceRisk,
+        status:defenders.length===0?'undefended':attackers.length>=defenders.length?'overloaded':'pressured'});
+    }
+  }
+  return {risk,items};
+}
+function twoPlySafetyAudit(p,m,child,side) {
+  const before=positionSafetyProfile(p,side);
+  const afterMove=positionSafetyProfile(child,side);
+  const replies=legal(child);
+  let worst=afterMove, worstReply=null, replyCount=0;
+  for(const reply of replies) {
+    const profile=positionSafetyProfile(make(child,reply),side);
+    replyCount++;
+    if(profile.risk>worst.risk) { worst=profile; worstReply=uci(reply); }
+  }
+  const penalty=Math.max(0,worst.risk-before.risk);
+  const beforeSquares=new Set(before.items.map(x=>x.square+':'+x.piece));
+  const newlyExposed=worst.items.filter(x=>!beforeSquares.has(x.square+':'+x.piece));
+  return {move:uci(m),before,afterMove,worstAfterReply:worst,
+    worstReply,replyCount,penalty,newlyExposed};
+}
+function twoPlySafetyOrderPenalty(p,m,child,side) {
+  const audit=twoPlySafetyAudit(p,m,child,side);
+  return Math.min(60000,audit.penalty*32);
+}
 // Count only attacks that survive a king-safety legality test. The target
 // is temporarily removed so the attacking piece can be tested as a capture.
 function legalAttackersTo(p,target,side) {
@@ -1352,21 +1398,24 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   if(ttMove && id===moveId(ttMove)) return 2000000000;
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
   const child=make(p,m), tactical=ctx&&ctx.fastMode?0:tacticalMoveOrderBonus(p,m,child);
+  // Expensive two-ply safety audit is restricted to root move ordering.
+  // It checks our pieces now and after every legal opponent reply.
+  const safety=ctx&&!ctx.fastMode&&ply===0?twoPlySafetyOrderPenalty(p,m,child,p.turn):0;
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
     const positional=positionalExchangeIntel(p,m,exchange);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical;
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical-safety;
   }
   const checkBonus=inCheck(child,child.turn)?25000:0;
   const cctBonus=ctx&&ctx.fastMode?0:cctMoveOrderBonus(p,child,p.turn);
   if(ctx && ctx.killers[ply]) {
-    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus;
-    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus;
+    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus-safety;
+    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus-safety;
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
-    return history+checkBonus+tactical+cctBonus;
+    return history+checkBonus+tactical+cctBonus-safety;
   }
-  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus;
+  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus-safety;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
@@ -1788,6 +1837,13 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.39.0', startFEN
     const mas=exchangeStrategy(pos,candidate);
     const positional=positionalExchangeIntel(pos,candidate,mas.see);
     return {move,...mas,...positional};
+  },
+  analyzeMoveSafety:(fen,move)=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const candidate=legal(pos).find(item=>uci(item)===move);
+    if(!candidate)return null;
+    const child=make(pos,candidate);
+    return twoPlySafetyAudit(pos,candidate,child,pos.turn);
   },
   analyzeDefenseThreats:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
