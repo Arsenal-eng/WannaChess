@@ -1,3 +1,5 @@
+import { buildTacticalDrills } from './tactical-training.js';
+
 // Bounded persistent memory for autonomous WGE learning.
 // Stores sampled positions, reviewed lessons and recurring error-context patterns.
 export const LEARNING_MEMORY_LIMIT = 500;
@@ -130,18 +132,7 @@ export function summarizeLearningMemory(memoryInput) {
       successfulPatterns[motif] = (successfulPatterns[motif] || 0) + 1;
     }
   }
-  const tacticalDrills = memory.reviewed
-    .filter(item => ['blunder','mistake'].includes(item.category) &&
-      Number(item.lossCp) >= 100 && typeof item.bestMove === 'string' &&
-      Array.isArray(item.bestLine) && item.bestLine.length > 0 &&
-      Array.isArray(item.bestLineMotifs) && item.bestLineMotifs.length > 0)
-    .slice(-200)
-    .map(item => ({
-      id: item.id, fen: item.fen, solution: item.bestMove,
-      solutionLine: item.bestLine, motifs: item.bestLineMotifs,
-      phase: item.positionPhase, difficulty: item.category,
-      lossCp: item.lossCp, sourceActor: item.actor
-    }));
+  const tacticalDrills = buildTacticalDrills(memory.reviewed, 200);
   const topErrorPatterns = rankPatterns(patterns);
   const topSuccessfulPatterns = rankPatterns(successfulPatterns);
   const topErrorPatternsByPhase = Object.fromEntries(
