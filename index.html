@@ -191,7 +191,7 @@ async function playWGE(){
         resolve(data);
       };
       worker.onerror=event=>{clearTimeout(timeout);reject(new Error(event.message||'Ошибка Web Worker'));};
-      worker.postMessage({fen:gameToFEN(position),options:{depth:4,maxNodes:160000,timeMs:3500}});
+      worker.postMessage({fen:gameToFEN(position),options:{depth:4,maxNodes:160000,timeMs:3500,history:history.slice(0,-1).map(gameToFEN)}});
     });
     if(token!==wgeGameToken||game!==position||!wgeEligible())return;
     if(packet.error)throw new Error(packet.error);
@@ -204,7 +204,7 @@ async function playWGE(){
         statusEl.textContent='WGE: резервный расчёт…';
         const module=await import('./engine/wge.js');
         if(token!==wgeGameToken||game!==position||!wgeEligible())return;
-        const fallback=module.WGE.bestMove(gameToFEN(position),{depth:3,maxNodes:80000,timeMs:1800});
+        const fallback=module.WGE.bestMove(gameToFEN(position),{depth:3,maxNodes:80000,timeMs:1800,history:history.slice(0,-1).map(gameToFEN)});
         if(!fallback.move)throw new Error('Резервный поиск не нашёл ход');
         applyEngineMove(fallback);
       }catch(fallbackError){
@@ -338,7 +338,7 @@ async function arenaRequest(){
      if(d.type==='done'){clearTimeout(timeout);if(d.error)reject(new Error(d.error));else resolve(d.result);}
     };
     worker.onerror=e=>{clearTimeout(timeout);reject(new Error(e.message||'Ошибка Worker'));};
-    worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500}});
+    worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500,history:arenaMoves.map(item=>item.fen)}});
    });
    worker.terminate();if(arenaWorker===worker)arenaWorker=null;
   }catch(error){
@@ -349,7 +349,7 @@ async function arenaRequest(){
     arenaStatsEl.textContent='Worker WGE недоступен, запускаю резервный расчёт…';
     const module=await import('./engine/wge.js');
     if(token!==arenaToken||!arenaActive||game!==position)return;
-    result=module.WGE.bestMove(gameToFEN(position),{depth:Math.min(3,Number(document.getElementById('arenaDepth').value)),maxNodes:60000,timeMs:1400});
+    result=module.WGE.bestMove(gameToFEN(position),{depth:Math.min(3,Number(document.getElementById('arenaDepth').value)),maxNodes:60000,timeMs:1400,history:arenaMoves.map(item=>item.fen)});
    }catch(fallbackError){
     if(token===arenaToken)arenaFinish('Ошибка WGE: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError))+' (Worker: '+workerError+')');
     return;
