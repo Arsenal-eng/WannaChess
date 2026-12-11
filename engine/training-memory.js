@@ -51,6 +51,7 @@ export function addLearningPositions(memoryInput, positions, limit = LEARNING_ME
       candidateId: item.candidateId || null,
       gameNo: Number(item.gameNo) || 0,
       ply: Number(item.ply) || 0,
+      history: Array.isArray(item.history) ? item.history.filter(x => typeof x === 'string').slice(-150) : [],
       recordedAt: item.recordedAt || null
     });
     memory.totals.recorded++;
