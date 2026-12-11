@@ -452,6 +452,7 @@ export function runTrainingMemoryTests() {
   const batch=getLearningBatch(memory,1);
   const applied=applyLearningReviews(memory,[
     {id:'g1-p0',bestMove:'d2d4',lossCp:275,reviewDepth:3,category:'blunder',motifs:['hanging-valuable-piece','king-zone-pressure'],positionPhase:'middlegame'},
+    {id:'g1-p1',bestMove:'d2d4',lossCp:0,reviewDepth:3,category:'sound',motifs:['fork','forcing-check'],positionPhase:'opening'},
     {id:'unknown',category:'mistake'}
   ]);
   const summary=summarizeLearningMemory(applied.memory);
@@ -466,8 +467,8 @@ export function runTrainingMemoryTests() {
     ['records valid positions and deduplicates stable IDs',memory.pending.length===2&&memory.totals.recorded===2],
     ['returns a bounded FIFO review batch',batch.length===1&&batch[0].id==='g1-p0'],
     ['moves only reviewed positions out of the pending queue',applied.applied===1&&applied.memory.pending.length===1],
-    ['persists reviewed move loss and category counters',summary.blunders===1&&summary.totalReviewed===1&&summary.reviewed===1],
-    ['aggregates recurring defensive-context patterns from errors',summary.topErrorPatterns.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topErrorPatternsByPhase.middlegame.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)],
+    ['persists reviewed move loss and category counters',summary.blunders===1&&summary.totalReviewed===2&&summary.reviewed===2],
+    ['aggregates error patterns and successful tactical motifs separately',summary.topErrorPatterns.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topErrorPatternsByPhase.middlegame.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topSuccessfulPatterns.some(x=>x.motif==='fork'&&x.count===1)&&summary.successfulPositions===1],
     ['caps pending memory to prevent unbounded state growth',capped.pending.length===500],
     ['repairs legacy undefined IDs without losing positions',legacy.pending.length===1&&!legacy.pending[0].id.startsWith('undefined-')&&legacy.pending[0].candidateId==='legacy-unknown']
   ];
