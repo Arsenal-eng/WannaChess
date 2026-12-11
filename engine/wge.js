@@ -1402,7 +1402,15 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const child=make(p,m), tactical=ctx&&ctx.fastMode?0:tacticalMoveOrderBonus(p,m,child);
   // Expensive two-ply safety audit is restricted to root move ordering.
   // It checks our pieces now and after every legal opponent reply.
-  const safety=ctx&&!ctx.fastMode&&ply===0?twoPlySafetyOrderPenalty(p,m,child,p.turn):0;
+  let safety=0;
+  if(ctx&&!ctx.fastMode&&ply===0) {
+    if(!ctx.rootSafetyCache)ctx.rootSafetyCache=new Map();
+    if(ctx.rootSafetyCache.has(id))safety=ctx.rootSafetyCache.get(id);
+    else {
+      safety=twoPlySafetyOrderPenalty(p,m,child,p.turn);
+      ctx.rootSafetyCache.set(id,safety);
+    }
+  }
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
