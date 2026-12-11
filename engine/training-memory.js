@@ -81,6 +81,10 @@ export function applyLearningReviews(memoryInput, reviews) {
       reviewDepth: Number.isFinite(review.reviewDepth) ? review.reviewDepth : 0,
       category,
       motifs: Array.isArray(review.motifs) ? review.motifs.filter(x => typeof x === 'string').slice(0, 8) : [],
+      bestLine: Array.isArray(review.bestLine) ? review.bestLine.filter(x => typeof x === 'string').slice(0, 12) : [],
+      playedLine: Array.isArray(review.playedLine) ? review.playedLine.filter(x => typeof x === 'string').slice(0, 12) : [],
+      bestLineMotifs: Array.isArray(review.bestLineMotifs) ? [...new Set(review.bestLineMotifs.filter(x => typeof x === 'string'))].slice(0, 12) : [],
+      playedLineMotifs: Array.isArray(review.playedLineMotifs) ? [...new Set(review.playedLineMotifs.filter(x => typeof x === 'string'))].slice(0, 12) : [],
       positionPhase: ['opening','middlegame','endgame'].includes(review.positionPhase) ? review.positionPhase : 'unknown',
       reviewedAt: review.reviewedAt || null
     };
@@ -114,18 +118,30 @@ export function summarizeLearningMemory(memoryInput) {
   for (const item of errorPositions) {
     const phase = ['opening','middlegame','endgame'].includes(item.positionPhase) ? item.positionPhase : 'unknown';
     patternsByPhase[phase] ||= {};
-    for (const motif of item.motifs || []) {
+    for (const motif of [...(item.motifs || []), ...(item.playedLineMotifs || [])]) {
       if (motif.startsWith('no-obvious-')) continue;
       patterns[motif] = (patterns[motif] || 0) + 1;
       patternsByPhase[phase][motif] = (patternsByPhase[phase][motif] || 0) + 1;
     }
   }
   for (const item of successfulPositions) {
-    for (const motif of item.motifs || []) {
+    for (const motif of [...(item.motifs || []), ...(item.bestLineMotifs || [])]) {
       if (motif.startsWith('no-obvious-')) continue;
       successfulPatterns[motif] = (successfulPatterns[motif] || 0) + 1;
     }
   }
+  const tacticalDrills = memory.reviewed
+    .filter(item => ['blunder','mistake'].includes(item.category) &&
+      Number(item.lossCp) >= 100 && typeof item.bestMove === 'string' &&
+      Array.isArray(item.bestLine) && item.bestLine.length > 0 &&
+      Array.isArray(item.bestLineMotifs) && item.bestLineMotifs.length > 0)
+    .slice(-200)
+    .map(item => ({
+      id: item.id, fen: item.fen, solution: item.bestMove,
+      solutionLine: item.bestLine, motifs: item.bestLineMotifs,
+      phase: item.positionPhase, difficulty: item.category,
+      lossCp: item.lossCp, sourceActor: item.actor
+    }));
   const topErrorPatterns = rankPatterns(patterns);
   const topSuccessfulPatterns = rankPatterns(successfulPatterns);
   const topErrorPatternsByPhase = Object.fromEntries(
@@ -144,6 +160,7 @@ export function summarizeLearningMemory(memoryInput) {
     topErrorPatterns,
     topErrorPatternsByPhase,
     successfulPositions: successfulPositions.length,
-    topSuccessfulPatterns
+    topSuccessfulPatterns,
+    tacticalDrills
   };
 }
