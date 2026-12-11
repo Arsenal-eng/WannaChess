@@ -57,7 +57,9 @@ jobs:
       - name: Verify Stockfish 19 UCI and analysis
         run: node engine/stockfish-teacher.js --smoke-test
       - name: Run one autonomous training batch
-        run: node engine/autonomous-trainer.js
+        run: |
+          echo "Stockfish 19 reviews up to 24 positions per run."
+          node engine/autonomous-trainer.js
       - name: Save Champion, candidate checkpoint and report
         run: |
           mkdir -p /tmp/wge-training-output
