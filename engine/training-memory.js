@@ -169,7 +169,8 @@ export function summarizeLearningMemory(memoryInput) {
     delete stats.lossTotal;
   }
   for (const item of teacherReviewed.filter(item => ['blunder','mistake','inaccuracy'].includes(item.teacher.category))) {
-    for (const motif of item.teacher.bestLineMotifs || []) {
+    const motifs = item.teacher.bestLineMotifs?.length ? item.teacher.bestLineMotifs : ['positional-refutation'];
+    for (const motif of motifs) {
       teacherPatterns[motif] = (teacherPatterns[motif] || 0) + 1;
     }
   }
