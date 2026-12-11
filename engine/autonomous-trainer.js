@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import { WGE } from './wge.js';
+import { trainingGameSetup } from './training-game-setup.js';
 
 const STATE_PATH = new URL('./training/autonomous-state.json', import.meta.url);
 const REPORT_PATH = new URL('./training/latest-report.json', import.meta.url);
@@ -47,8 +48,9 @@ function resultFor(winner,candidateColor){
   return winner===candidateColor?'win':'loss';
 }
 function playGame(gameNo,candidate,champion){
-  const candidateColor=gameNo%2===0?'w':'b';
-  let fen=openingFen(gameNo-1),plies=0;
+  const setup=trainingGameSetup(gameNo,OPENINGS.length);
+  const candidateColor=setup.candidateColor;
+  let fen=openingFen(setup.openingIndex),plies=0;
   const history=[];
   while(plies<MAX_PLIES){
     const status=WGE.gameStatus(fen,history);
