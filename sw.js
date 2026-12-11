@@ -1,4 +1,4 @@
-const CACHE_NAME = "wannachess-offline-v83";
+const CACHE_NAME = "wannachess-offline-v84";
 const APP_FILES = ["./index.html", "./manifest.webmanifest", "./icon.svg", "./assets/weyt.svg", "./assets/weyt-mascot.webp", "./engine/wge.js", "./engine/wge-trained-params.js", "./engine/training/latest-report.json", "./engine/wge-worker.js", "./engine/black-openings.js", "./engine/stockfish-bridge.js", "./engine/wge-training-worker.js"];
 
 self.addEventListener("install", event => {
@@ -33,6 +33,20 @@ self.addEventListener("fetch", event => {
         return response;
       } catch (error) {
         return (await cache.match("./index.html")) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  if (url.pathname.endsWith("/engine/training/latest-report.json")) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(request, {cache:"no-store"});
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch (error) {
+        return (await cache.match(request)) || Response.error();
       }
     })());
     return;
