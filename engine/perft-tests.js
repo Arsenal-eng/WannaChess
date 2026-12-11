@@ -419,7 +419,7 @@ export function runTwoPlySafetyAuditTests(engine = WGE) {
 }
 
 export function runProphylacticThreatForecastTests(engine = WGE) {
-  const fen='8/7k/8/2n5/8/8/1Q6/P6K w - - 0 1';
+  const fen='8/7k/8/2n5/8/8/PQ6/7K w - - 0 1';
   const before=engine.toFEN(engine.position(fen));
   const allowThreat=engine.analyzeProphylaxis(fen,'a2a3');
   const preventThreat=engine.analyzeProphylaxis(fen,'b2b1');
