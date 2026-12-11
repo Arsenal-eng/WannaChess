@@ -55,6 +55,7 @@ export class StockfishTeacher {
     this.backlog = [];
     this.waiters = [];
     this.listeners = new Set();
+    this.searchRejectors = new Set();
     this.engineName = null;
     this.closed = false;
   }
@@ -111,12 +112,16 @@ export class StockfishTeacher {
     this.child.on('error',error=>{
       for(const waiter of this.waiters){clearTimeout(waiter.timer);waiter.reject(error);}
       this.waiters=[];
+      for(const reject of this.searchRejectors)reject(error);
+      this.searchRejectors.clear();
     });
     this.child.on('exit',(code,signal)=>{
       if(!this.closed){
         const error=new Error('Stockfish process exited unexpectedly ('+code+'/'+signal+')');
         for(const waiter of this.waiters){clearTimeout(waiter.timer);waiter.reject(error);}
         this.waiters=[];
+        for(const reject of this.searchRejectors)reject(error);
+        this.searchRejectors.clear();
       }
     });
     const uciReady=this.waitFor(line=>line==='uciok',20000);
@@ -141,18 +146,26 @@ export class StockfishTeacher {
     await reset;
     const lines=[];
     const result=new Promise((resolve,reject)=>{
+      let settled=false;
+      const finish=(error,value)=>{
+        if(settled)return;
+        settled=true;
+        this.listeners.delete(listener);
+        this.searchRejectors.delete(rejectSearch);
+        clearTimeout(timer);
+        if(error)reject(error);else resolve(value);
+      };
+      const rejectSearch=error=>finish(error);
       const listener=line=>{
         lines.push(line);
         if(line.startsWith('bestmove ')){
-          this.listeners.delete(listener);
-          clearTimeout(timer);
-          try{resolve(parseSearch(lines));}catch(error){reject(error);}
+          try{finish(null,parseSearch(lines));}catch(error){finish(error);}
         }
       };
       const timer=setTimeout(()=>{
-        this.listeners.delete(listener);
-        reject(new Error('Stockfish search timed out at depth '+this.depth));
+        finish(new Error('Stockfish search timed out at depth '+this.depth));
       },this.timeoutMs);
+      this.searchRejectors.add(rejectSearch);
       this.listeners.add(listener);
     });
     this.write('position fen '+fen);
@@ -191,6 +204,8 @@ export class StockfishTeacher {
     }
     for(const waiter of this.waiters){clearTimeout(waiter.timer);waiter.reject(new Error('Stockfish teacher closed'));}
     this.waiters=[];
+    for(const reject of this.searchRejectors)reject(new Error('Stockfish teacher closed'));
+    this.searchRejectors.clear();
     this.listeners.clear();
   }
 }
