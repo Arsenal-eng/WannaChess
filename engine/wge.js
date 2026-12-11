@@ -924,7 +924,7 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) 
   const repetitionSnapshot=ctx.repetitionHits;
   searchTick(ctx);
   if(p.half>=100||insufficientMaterial(p))return 0;
-  if(depth<=0)return quiescence(p,alpha,beta,0,ctx,ply);
+  if(depth<=0)return quiescenceNode(p,alpha,beta,0,ctx,ply);
   // Mate-distance pruning: do not search scores that imply a longer mate
   // than the shortest mate already allowed by the current ply/window.
   alpha=Math.max(alpha,-MATE+ply);
