@@ -137,11 +137,30 @@ export function runMaterialStrategyTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{ahead:aheadResult,behind:behindResult,equal:equalResult}};
 }
 
+export function runPositionalExchangeTests(engine = WGE) {
+  const central='7k/8/8/8/q7/8/8/R6K w - - 0 1';
+  const corner='q6k/8/8/8/8/8/8/R6K w - - 0 1';
+  const centralIntel=engine.analyzeExchangeStrategy(central,'a1a4');
+  const cornerIntel=engine.analyzeExchangeStrategy(corner,'a1a8');
+  const cases=[
+    ['PEI exposes activity, structure and phase diagnostics',
+      !!centralIntel&&Number.isFinite(centralIntel.positionalDelta)&&
+      Number.isFinite(centralIntel.pawnStructureDelta)&&Number.isFinite(centralIntel.phaseChange)],
+    ['a centrally placed queen is more active than an edge queen',
+      !!centralIntel&&!!cornerIntel&&centralIntel.victimActivity>cornerIntel.victimActivity],
+    ['PEI ordering adjustment stays within its documented bound',
+      !!centralIntel&&Math.abs(centralIntel.positionalDelta)<=2200]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{central:centralIntel,corner:cornerIntel}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
     specialMoves: runSpecialMoveTests(engine),
     gameStatus: runGameStatusTests(engine),
-    materialStrategy: runMaterialStrategyTests(engine)
+    materialStrategy: runMaterialStrategyTests(engine),
+    positionalExchange: runPositionalExchangeTests(engine)
   };
 }
