@@ -1026,6 +1026,7 @@ function twoPlySafetyAudit(p,m,child,side) {
     }
     responseBranches.push({reply:uci(reply),bestResponse:branchBestMove,
       materialLost:branchMaterialLost,residualRisk:branchBestProfile?.risk||0,
+      responseCount:responses.length,responsesTruncated:responses.length>MAX_RESPONSE_BRANCHES,
       branchScore:branchBest});
     if(branchBest>worstBranchRisk) {
       worstBranchRisk=branchBest;worstReply=uci(reply);
@@ -1040,7 +1041,7 @@ function twoPlySafetyAudit(p,m,child,side) {
   return {move:uci(m),before,afterMove,worstAfterReply:worst,
     worstReply,bestResponse,replyCount,examinedReplies,examinedResponses,
     responseBranches,truncated:tacticalReplies.length>MAX_REPLY_BRANCHES||
-      responseBranches.some(x=>legal(make(child,allReplies.find(mv=>uci(mv)===x.reply))).length>MAX_RESPONSE_BRANCHES),
+      responseBranches.some(x=>x.responsesTruncated),
     penalty,newlyExposed};
 }
 function twoPlySafetyOrderPenalty(p,m,child,side) {
