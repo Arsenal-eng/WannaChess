@@ -402,7 +402,9 @@ export function runTwoPlySafetyAuditTests(engine = WGE) {
     ['examines forcing opponent replies and our tactical responses',!!audit&&audit.examinedReplies>0&&audit.examinedResponses>0],
     ['finds the queen recapture after the rook counter-capture',!!rookCapture&&rookCapture.bestResponse==='b2a1'],
     ['recognizes the equal rook exchange instead of calling it a hanging rook',!!rookCapture&&rookCapture.materialLost===0],
-    ['reports when bounded branches were truncated',typeof audit.truncated==='boolean'],
+    ['continues the audit to the opponent reply after our response',!!rookCapture&&Array.isArray(rookCapture.followupBranches)&&rookCapture.followupBranches.length>0],
+    ['records the fourth half-move as a legal reply',!!rookCapture&&(!rookCapture.worstFollowup||engine.legalMoves(engine.play(engine.play(child,rookCapture.reply),rookCapture.bestResponse)).includes(rookCapture.worstFollowup))],
+    ['reports bounded branch truncation',typeof audit.truncated==='boolean'],
     ['does not mutate the source position',engine.toFEN(engine.position(fen))===before],
     ['rejects illegal candidate moves',engine.analyzeMoveSafety(fen,'a1a9')===null]
   ];
