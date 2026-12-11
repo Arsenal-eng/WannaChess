@@ -1,3 +1,10 @@
+## WGE 0.26.0: Counterattack Defense (CAD)
+
+- When WGE is in check, legal evasions that also give check are now searched ahead of routine interpositions and king retreats. Capturing the checking piece remains the first ordering priority.
+- A countercheck is a forcing defensive resource, not an automatic best move: the normal search still calculates the opponent's legal reply and continuation, so unsound counterchecks can be rejected.
+- Existing counter-threat ordering (CCT) continues to prioritize newly created attacks on valuable enemy pieces and relief of attacked friendly pieces. CAD improves the ordering of forcing counterchecks specifically while evading check.
+- This is a move-ordering improvement, not a new evaluation bonus and not a guarantee of deeper tactical vision. Its practical strength still needs match testing at meaningful search depths.
+
 ## WGE 0.25.0: Positional Exchange Intelligence (PEI)
 
 - Added a bounded positional signal to capture move ordering. It estimates the activity of the captured piece and the capturing piece, distinguishing a trade involving a highly active enemy unit from one involving a passive unit.
