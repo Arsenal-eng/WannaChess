@@ -668,6 +668,27 @@ function cctExposurePenalty(before,after,side) {
   }
   return Math.min(30000,penalty);
 }
+function defensiveCounterThreats(p,side=p.turn) {
+  const foe=enemy(side), threats=[];
+  for(let from=0;from<128;from++) {
+    if(!inside(from)){from+=7;continue;}
+    const pc=p.board[from];
+    if(pc==='.'||colorOf(pc)!==side)continue;
+    const type=pc.toLowerCase(), value=VALUES[type]||0;
+    if(value<300||!attacked(p,from,foe))continue;
+    const pressureSource=leastAttacker(p.board,from,foe);
+    for(let target=0;target<128;target++) {
+      if(!inside(target)){target+=7;continue;}
+      const victim=p.board[target];
+      if(victim==='.'||colorOf(victim)!==foe)continue;
+      const targetType=victim.toLowerCase(), targetValue=VALUES[targetType]||0;
+      if(targetValue<500||!pieceAttacksSquare(p.board,from,target,pc))continue;
+      threats.push({defender:sqName(from),piece:type,pressureSource:pressureSource>=0?sqName(pressureSource):null,
+        target:sqName(target),targetPiece:targetType,targetDefended:attacked(p,target,foe)});
+    }
+  }
+  return threats;
+}
 function activeDefenseCounterThreatBonus(before,after,side) {
   const foe=enemy(side);
   let bonus=0, pressured=0, counterattacked=0;
@@ -1093,7 +1114,12 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) 
   }
 
   const checked=inCheck(p);
+  // One bounded extra ply when a pressured friendly piece is itself creating
+  // a concrete attack on an enemy queen/rook. Search tests the counter-threat.
+  const defenseExtension=!checked && depth<=3 && extensionBudget>0 && defensiveCounterThreats(p,p.turn).length>0 ? 1 : 0;
   if(checked && depth<=6) depth++;
+  else if(defenseExtension) { depth++; ctx.defenseExtensions=(ctx.defenseExtensions||0)+1; }
+  const nextExtensionBudget=extensionBudget-defenseExtension;
   // Null-move pruning: only at non-PV nodes, outside check, with real
   // non-pawn material. Never allow consecutive null moves.
   if(allowNull && !pvNode && !checked && !zugzwangSensitive(p) && depth>=3 &&
@@ -1105,7 +1131,7 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) 
     const savedPath=ctx.pathCounts;
     ctx.pathCounts=new Map([[repetitionKey(nullPosition),1]]);
     let nullScore;
-    try { nullScore=-search(nullPosition,depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false); }
+    try { nullScore=-search(nullPosition,depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false,0); }
     finally { ctx.pathCounts=savedPath; }
     if(nullScore>=beta) {
       storeTT(tt,key,{depth,score:nullScore,flag:'lower',move:cached&&cached.move});
@@ -1129,22 +1155,22 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) 
     const child=make(p,m);
     let score;
     if(moveIndex===0) {
-      score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true);
+      score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true,nextExtensionBudget);
     } else {
       const reducible=depth>=3 && moveIndex>=3 && quiet && !checked &&
         !inCheck(child) && !m.flags.startsWith('castle');
       if(reducible) {
         const reduction=depth>=6 && moveIndex>=8 ? 2 : 1;
-        score=-search(child,depth-1-reduction,-alpha-1,-alpha,tt,ctx,ply+1,false,true);
+        score=-search(child,depth-1-reduction,-alpha-1,-alpha,tt,ctx,ply+1,false,true,nextExtensionBudget);
         if(score>alpha) {
-          score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false,true);
+          score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false,true,nextExtensionBudget);
           if(score>alpha && score<beta)
-            score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true);
+            score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true,nextExtensionBudget);
         }
       } else {
-        score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false,true);
+        score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false,true,nextExtensionBudget);
         if(score>alpha && score<beta)
-          score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true);
+          score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true,nextExtensionBudget);
       }
     }
     moveIndex++;
@@ -1365,7 +1391,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map(); ctx.pathCounts.set(repetitionKey(p),1); let best=null, score=0, completedDepth=0, previousScore=0;
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
@@ -1417,7 +1443,7 @@ function bestMove(fen=START_FEN, options={}) {
   const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,openingChoice:openingPick?openingPick.name:null,
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,openingChoice:openingPick?openingPick.name:null,
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -1446,7 +1472,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.27.0', startFEN
     const positional=positionalExchangeIntel(pos,candidate,mas.see);
     return {move,...mas,...positional};
   },
-  analyzeCCT:fen=>{
+  analyzeDefenseThreats:fen=>{\n    const pos=typeof fen==='string'?position(fen):clone(fen);\n    const threats=defensiveCounterThreats(pos,pos.turn);\n    return {side:pos.turn,threats,extensionEligible:threats.length>0};\n  },\n  analyzeCCT:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const side=pos.turn, checks=[],captures=[],threats=[],counterattacks=[],safeReplies=[];
     for(const move of legal(pos)) {
