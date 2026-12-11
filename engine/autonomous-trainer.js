@@ -77,7 +77,7 @@ function summarizePairs(games){
     completedPairs:complete.length,
     candidatePoints:complete.reduce((sum,pair)=>sum+pair.points,0),
     possiblePoints:complete.length*2,
-    scorePercent:complete.length?Number(100*complete.reduce((sum,pair)=>sum+pair.points,0)/(complete.length*2).toFixed(2)):null,
+    scorePercent:complete.length?Number((100*complete.reduce((sum,pair)=>sum+pair.points,0)/(complete.length*2)).toFixed(2)):null,
     results:complete
   };
 }
@@ -154,7 +154,7 @@ async function main(){
       draws:batch.filter(x=>x.outcome==='draw').length,losses:batch.filter(x=>x.outcome==='loss').length},
     cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),\n    mutation:candidate.mutation||null,pairedMatches:summarizePairs(candidate.games),
     champion:state.champion,candidate:state.candidate?.parameters||null,
-    note:'10-game checkpoints are reported separately. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
+    note:'Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
   await writeJson(REPORT_PATH,report);
   WGE.setEvaluationParameters(state.champion);
