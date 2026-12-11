@@ -1691,7 +1691,19 @@ function bestMove(fen=START_FEN, options={}) {
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
   const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
-  const tt=new Map(); ctx.pathCounts.set(repetitionKey(p),1); let best=null, score=0, completedDepth=0, previousScore=0;
+  const tt=new Map();
+  // Seed the search path with real game history so a third occurrence is
+  // scored as a draw during search, not only after the move is played.
+  for(const previousFen of (Array.isArray(options.history)?options.history.slice(-150):[])) {
+    try {
+      const previous=typeof previousFen==='string'?position(previousFen):clone(previousFen);
+      const key=repetitionKey(previous);
+      ctx.pathCounts.set(key,(ctx.pathCounts.get(key)||0)+1);
+    } catch { /* Ignore malformed optional history entries. */ }
+  }
+  const rootKey=repetitionKey(p);
+  ctx.pathCounts.set(rootKey,(ctx.pathCounts.get(rootKey)||0)+1);
+  let best=null, score=0, completedDepth=0, previousScore=0;
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
   if(!legalRoot.length) return {move:null,score:inCheck(p)?-MATE:0,depth:0,nodes:0,fen:toFEN(p)};
   let allowedMoves=legalRoot;
@@ -1755,7 +1767,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.38.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.39.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
