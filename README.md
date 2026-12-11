@@ -24,6 +24,12 @@
 В арене используется Stockfish.js 19.0.2, Lite single-threaded WASM-сборка движка Stockfish 19 (около 1,8 МБ). Это облегчённая сборка, заметно слабее полной версии Stockfish; она не называется Stockfish 19.3. Файлы движка загружаются с jsDelivr при первом запуске режима, поэтому для игры против Stockfish нужен интернет. Однопоточная сборка не требует COOP/COEP-заголовков. Stockfish.js и Stockfish распространяются по GNU GPL v3; см. [проект Stockfish.js](https://github.com/nmrugg/stockfish.js) и [лицензию Stockfish](https://github.com/official-stockfish/Stockfish/blob/master/Copying.txt).
 
 
+## Multi-teacher learning
+
+- `engine/teacher-library.js` imports PGN games with source attribution for Stockfish 19, Mittens, and Torch. It resolves SAN to legal WGE moves, records positions, phases, tactical motifs and material commitments, and keeps separate source-specific style summaries.
+- `engine/import-teacher-pgn.js` imports a PGN file into `engine/training/teacher-library.json`: `node engine/import-teacher-pgn.js Mittens games.pgn` or `Torch games.pgn`. Up to 100 games / 10 MB per batch are accepted. Unknown or ambiguous sources are rejected rather than guessed.
+- Imported moves are examples, not target moves. They are not blindly copied into the opening book or evaluation function. Style-aware parameter tuning remains disabled until there is enough independently reviewed material to establish reliable patterns.
+
 ## Автономное обучение WGE
 
 - `.github/workflows/wge-autonomous-training.yml` запускает автономный турнир каждые 2 часа и при ручном запуске.
