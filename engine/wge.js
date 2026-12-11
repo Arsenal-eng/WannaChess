@@ -938,7 +938,7 @@ function pieceActivity(p,sq) {
   const pc=p.board[sq];
   if(pc==='.'||pc.toLowerCase()==='p'||pc.toLowerCase()==='k')return 0;
   const type=pc.toLowerCase(), side=colorOf(pc), file=sq&7;
-  const center=7-(Math.abs(3.5-file)+Math.abs(3.5-(3.5-(sq>>4))));
+  const center=7-(Math.abs(3.5-file)+Math.abs(3.5-(sq>>4)));
   let mobility=0;
   const dirs=type==='n'?KNIGHT:type==='b'?BISHOP:type==='r'?ROOK:[...BISHOP,...ROOK];
   for(const d of dirs) {
