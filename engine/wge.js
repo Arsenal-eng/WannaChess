@@ -834,12 +834,12 @@ function cctExposurePenalty(before,after,side) {
     const attacker=leastAttacker(after.board,sq,foe);
     if(attacker<0)continue;
     const attackerValue=VALUES[after.board[attacker].toLowerCase()];
-    // Penalize newly exposed pieces most. Existing pressure still matters,
-    // but gets a smaller penalty if the move did not worsen it.
+    // An existing threat is still live until it is actually neutralized.
+    // Do not discount it just because the piece was already under attack.
     let risk=0;
     if(!defended)risk=value>=900?19000:value>=500?13500:8500;
     else if(attackerValue<value)risk=value>=900?9000:value>=500?6500:3500;
-    if(wasAttacked)risk=Math.floor(risk*0.35);
+    if(wasAttacked)risk=Math.max(risk,defended?4500:8500);
     penalty+=risk;
   }
   return Math.min(30000,penalty);
@@ -867,7 +867,7 @@ function defensiveCounterThreats(p,side=p.turn) {
 }
 function activeDefenseCounterThreatBonus(before,after,side) {
   const foe=enemy(side);
-  let bonus=0, pressured=0, counterattacked=0;
+  let bonus=0, pressured=0, counterattacked=0, unresolved=0;
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=before.board[sq];
@@ -875,26 +875,29 @@ function activeDefenseCounterThreatBonus(before,after,side) {
     const value=VALUES[pc.toLowerCase()]||0;
     if(value<300||!attacked(before,sq,foe))continue;
     pressured++;
-    // Identify enemy pieces actually applying pressure to this unit.
+    // A counterattack is not a defence while the original attacker can
+    // still take the same piece. Track continuity of the old threat.
+    const stillPressured=after.board[sq]===pc&&attacked(after,sq,foe);
+    if(stillPressured)unresolved++;
     for(let attacker=0;attacker<128;attacker++) {
       if(!inside(attacker)){attacker+=7;continue;}
       const enemyPiece=before.board[attacker];
       if(enemyPiece==='.'||colorOf(enemyPiece)!==foe||
          !pieceAttacksSquare(before.board,attacker,sq,enemyPiece))continue;
       if(after.board[attacker]!==enemyPiece||!attacked(after,attacker,side))continue;
-      // A counterattack on the attacker is valuable only if it is newly
-      // created by this move. Search must still prove the tactic is sound.
       if(!attacked(before,attacker,side)) {
+        // Only reward the counterattack if it actually removes the old
+        // pressure, or if it gives check and forces an immediate reply.
+        if(stillPressured&&!inCheck(after,foe))continue;
         const attackerValue=VALUES[enemyPiece.toLowerCase()]||0;
-        bonus+=attackerValue>=900?13500:attackerValue>=500?9500:5500;
+        bonus+=attackerValue>=900?3200:attackerValue>=500?2400:1400;
         counterattacked++;
       }
     }
   }
-  // If the move both counterattacks the source of pressure and gives check,
-  // it is a forcing counterstroke. The normal search verifies all replies.
-  if(counterattacked&&inCheck(after,foe))bonus+=9000;
-  return {bonus:Math.min(36000,bonus),pressured,counterattacked};
+  const checkingCounter=counterattacked&&inCheck(after,foe);
+  if(checkingCounter)bonus+=1800;
+  return {bonus:Math.min(9000,bonus),pressured,counterattacked,unresolved};
 }
 
 function kingZoneAttackCount(p,side) {
@@ -1802,7 +1805,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.39.0', startFEN
       const created=cctNewThreatTargets(pos,child,side);
       if(created.length)threats.push({move:id,targets:created.map(x=>sqName(x.square))});
       const counter=activeDefenseCounterThreatBonus(pos,child,side);
-      if(counter.counterattacked)counterattacks.push({move:id,attackersHit:counter.counterattacked,bonus:counter.bonus});
+      if(counter.counterattacked||counter.unresolved)counterattacks.push({move:id,attackersHit:counter.counterattacked,bonus:counter.bonus,unresolved:counter.unresolved});
       if(cctExposurePenalty(pos,child,side)===0)safeReplies.push(id);
     }
     return {side,checks,captures,threats,counterattacks,safeReplies};
