@@ -3,7 +3,7 @@
 - Added material-aware capture ordering. With a clear material lead, WGE searches sound exchanges earlier and demotes speculative losing exchanges. When materially behind, it demotes neutral exchanges to preserve pieces and prioritizes captures that win clear material. Equal material receives no artificial exchange bias.
 - MAS is strictly a move-ordering heuristic: it does not add points to static evaluation, force a trade, suppress a legal candidate, or override tactical search. Search still decides whether a sacrifice or exchange is sound.
 - Added `WGE.analyzeExchangeStrategy(fen, move)` to inspect the material balance, static exchange evaluation (SEE), strategic mode, and ordering preference for a legal capture.
-- Regression tests cover ahead/behind/equal material policy. This is an initial conservative MAS layer; it does not yet assess king attack, pawn structure, opposite-coloured bishops, or fortress/draw risk when simplifying.
+- Regression tests cover ahead/behind/equal material policy. The complete Perft, special-move, game-status and MAS suites pass in the local test harness. This is an initial conservative MAS layer; it does not yet assess king attack, pawn structure, opposite-coloured bishops, or fortress/draw risk when simplifying.
 
 ## WGE 0.23.0: played-game termination rules
 
