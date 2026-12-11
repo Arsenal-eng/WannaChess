@@ -120,9 +120,9 @@ export function runGameStatusTests(engine = WGE) {
 
 
 export function runMaterialStrategyTests(engine = WGE) {
-  const ahead='7k/p7/8/8/8/8/8/R6K w - - 0 1';
-  const behind='q6k/p7/8/8/8/8/8/R6K w - - 0 1';
-  const equal='7k/p7/8/8/8/8/8/r5RK w - - 0 1';
+  const ahead='7k/p7/8/8/8/8/7K/R7 w - - 0 1';
+  const behind='q6k/p7/8/8/8/8/7K/R7 w - - 0 1';
+  const equal='7k/8/8/8/8/8/7K/r5R1 w - - 0 1';
   const aheadResult=engine.analyzeExchangeStrategy(ahead,'a1a7');
   const behindResult=engine.analyzeExchangeStrategy(behind,'a1a7');
   const equalResult=engine.analyzeExchangeStrategy(equal,'g1a1');
