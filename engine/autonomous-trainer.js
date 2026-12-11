@@ -152,7 +152,8 @@ async function main(){
     candidateId:candidate.id,decision:verdict,promoted,
     batch:{games:batch.length,wins:batch.filter(x=>x.outcome==='win').length,
       draws:batch.filter(x=>x.outcome==='draw').length,losses:batch.filter(x=>x.outcome==='loss').length},
-    cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),\n    mutation:candidate.mutation||null,pairedMatches:summarizePairs(candidate.games),
+    cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
+    mutation:candidate.mutation||null,pairedMatches:summarizePairs(candidate.games),
     champion:state.champion,candidate:state.candidate?.parameters||null,
     note:'Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
