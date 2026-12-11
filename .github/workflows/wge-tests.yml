@@ -27,5 +27,15 @@ jobs:
           node --check engine/stockfish-teacher.js
           node --check engine/teacher-library.js
           node --check engine/import-teacher-pgn.js
+          node --check engine/benchmark.js
+          node --check engine/sprt.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
+      - name: Run benchmark smoke test
+        run: node engine/benchmark.js --depth 3 --time-ms 300
+      - name: Upload benchmark smoke report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-benchmark-smoke-${{ github.run_number }}
+          path: engine/training/latest-benchmark.json
+          retention-days: 30
