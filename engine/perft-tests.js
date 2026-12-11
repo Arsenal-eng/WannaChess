@@ -110,7 +110,9 @@ export function runGameStatusTests(engine = WGE) {
     ['75-move rule is automatic',engine.gameStatus(half75).reason==='seventy-five-move-rule'],
     ['checkmate takes precedence over 75-move rule',engine.gameStatus(mate75).status==='checkmate'],
     ['stalemate takes precedence over 75-move rule',engine.gameStatus(stalemate).status==='stalemate'],
-    ['bare kings are insufficient material',engine.gameStatus(bareKings).reason==='insufficient-material']
+    ['bare kings are insufficient material',engine.gameStatus(bareKings).reason==='insufficient-material'],
+    ['root search stops at automatic 75-move draw',engine.bestMove(half75,{depth:2,timeMs:1000,maxNodes:20000,useBook:false}).move===null],
+    ['root search can still choose mate instead of claiming 50 moves',engine.bestMove('7k/5Q2/6K1/8/8/8/8/8 w - - 100 1',{depth:2,timeMs:1500,maxNodes:30000,useBook:false}).score>29000]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name)};
