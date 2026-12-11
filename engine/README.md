@@ -3,7 +3,7 @@
 - Added `WGE.gameStatus(fen, history)` for checkmate, stalemate, insufficient material, automatic fivefold repetition, and the automatic 75-move draw.
 - Threefold repetition and the 50-move rule are reported as claimable draws, not automatic endings. Search also treats a 50-move claim as an available zero-score option while continuing to search for a win. The 75-move rule is automatic; checkmate and stalemate are checked first.
 - `history` is an array of prior FEN positions and excludes the current position. Repetition identity ignores move counters and only includes en-passant when a pawn could potentially capture.
-- Added regression cases for each result and threshold. The insufficient-material detector remains conservative and does not claim to recognize every theoretically dead position.
+- Added regression cases for each result and threshold, including root-search checks that the engine stops at an automatic 75-move draw but can still choose a forced mate instead of claiming a 50-move draw. The insufficient-material detector remains conservative and does not claim to recognize every theoretically dead position.
 
 ## 0.22.x: move-generation regression suite
 
