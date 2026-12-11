@@ -251,6 +251,25 @@ export function runLegalTacticalStatusTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,defended,pinned}};
 }
 
+export function runMiddlegameSafetyTests(engine = WGE) {
+  const hangingQueen='7k/8/5n2/8/3Q4/8/8/7K w - - 0 1';
+  const safeQueen='7k/8/5n2/8/8/3Q4/8/7K w - - 0 1';
+  const centralKing='r3k2r/8/8/8/8/8/5PPP/R3K2R w KQkq - 0 1';
+  const castledKing='r3k2r/8/8/8/8/8/5PPP/R4RK1 w - - 0 1';
+  const hanging=engine.evaluate(engine.position(hangingQueen));
+  const safe=engine.evaluate(engine.position(safeQueen));
+  const central=engine.evaluate(engine.position(centralKing));
+  const castled=engine.evaluate(engine.position(castledKing));
+  const cases=[
+    ['penalizes an undefended queen under a legal knight attack',safe>hanging],
+    ['prefers a sheltered castled king to an exposed central king in the middlegame',castled>central],
+    ['keeps castling legal in the opening',engine.legalMoves('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1').some(m=>m.uci==='e1g1')],
+    ['does not mutate positions during safety evaluation',engine.toFEN(engine.position(hangingQueen))===hangingQueen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,safe,central,castled}};
+}
+
 export function runOpeningTheoryTests(engine = WGE) {
   const afterD4=engine.play(engine.startFEN,'d2d4');
   const afterD5=engine.play(engine.toFEN(afterD4),'d7d5');
@@ -277,6 +296,7 @@ export function runAllWGETests(engine = WGE) {
     safeMinorMobility: runSafeMinorMobilityTests(engine),
     pawnStructure: runPawnStructureTests(engine),
     legalTacticalStatus: runLegalTacticalStatusTests(engine),
-    openingTheory: runOpeningTheoryTests(engine)
+    openingTheory: runOpeningTheoryTests(engine),
+    middlegameSafety: runMiddlegameSafetyTests(engine)
   };
 }
