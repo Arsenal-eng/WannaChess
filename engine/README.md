@@ -1,3 +1,11 @@
+## WGE 0.25.0: Positional Exchange Intelligence (PEI)
+
+- Added a bounded positional signal to capture move ordering. It estimates the activity of the captured piece and the capturing piece, distinguishing a trade involving a highly active enemy unit from one involving a passive unit.
+- Added a small pawn-structure delta for doubled and isolated pawns. Captures that worsen the mover's pawn structure are demoted; improvements are nudged forward.
+- The diagnostic API `WGE.analyzeExchangeStrategy(fen, move)` now exposes activity, pawn-structure change, phase change, and the combined positional ordering adjustment.
+- PEI only changes move ordering. It does not alter static evaluation, force exchanges, suppress candidate moves, or replace search/SEE. Activity is approximate: it does not yet model pins, safe mobility, bishop pair, outposts, king attack, fortress risk, or full endgame transition quality.
+- Regression tests cover activity sensitivity, returned diagnostics, and bounded ordering impact. Run the full suite with `runAllWGETests()`.
+
 ## WGE 0.24.0: Material Advantage Strategy (MAS)
 
 - Added material-aware capture ordering. With a clear material lead, WGE searches sound exchanges earlier and demotes speculative losing exchanges. When materially behind, it demotes neutral exchanges to preserve pieces and prioritizes captures that win clear material. Equal material receives no artificial exchange bias.
