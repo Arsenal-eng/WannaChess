@@ -1,7 +1,7 @@
 import { WGE } from './wge.js';
 import { trainingGameSetup } from './training-game-setup.js';
 import { createTrainingCandidate, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
-import { addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
+import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -440,31 +440,36 @@ export function runTrainingCandidateMutationTests() {
 
 export function runTrainingMemoryTests() {
   const positions=[
-    {id:'g1-p0',fen:WGE.startFEN,move:'e2e4',side:'w',actor:'candidate',gameNo:1,ply:0},
-    {id:'g1-p1',fen:WGE.startFEN,move:'d2d4',side:'w',actor:'champion',gameNo:1,ply:1}
+    {id:'g1-p0',fen:WGE.startFEN,move:'e2e4',side:'w',actor:'candidate',candidateId:'candidate-test',gameNo:1,ply:0},
+    {id:'g1-p1',fen:WGE.startFEN,move:'d2d4',side:'w',actor:'champion',candidateId:'candidate-test',gameNo:1,ply:1}
   ];
   let memory=addLearningPositions(null,positions);
   memory=addLearningPositions(memory,[positions[0]]);
   const batch=getLearningBatch(memory,1);
   const applied=applyLearningReviews(memory,[
-    {id:'g1-p0',bestMove:'d2d4',lossCp:275,reviewDepth:3,category:'blunder'},
+    {id:'g1-p0',bestMove:'d2d4',lossCp:275,reviewDepth:3,category:'blunder',motifs:['hanging-major-piece','king-zone-pressure'],positionPhase:'middlegame'},
     {id:'unknown',category:'mistake'}
   ]);
   const summary=summarizeLearningMemory(applied.memory);
   const capped=addLearningPositions(null,Array.from({length:520},(_,i)=>({
     id:'cap-'+i,fen:WGE.startFEN,move:'e2e4',side:'w',gameNo:1,ply:i
   })));
+  const legacy=createLearningMemory({
+    pending:[{id:'undefined-g3-p91',fen:WGE.startFEN,move:'e2e4',side:'w',gameNo:3,ply:91,candidateId:null}],
+    reviewed:[]
+  });
   const cases=[
     ['records valid positions and deduplicates stable IDs',memory.pending.length===2&&memory.totals.recorded===2],
     ['returns a bounded FIFO review batch',batch.length===1&&batch[0].id==='g1-p0'],
     ['moves only reviewed positions out of the pending queue',applied.applied===1&&applied.memory.pending.length===1],
     ['persists reviewed move loss and category counters',summary.blunders===1&&summary.totalReviewed===1&&summary.reviewed===1],
-    ['caps pending memory to prevent unbounded state growth',capped.pending.length===500]
+    ['aggregates recurring defensive-context patterns from errors',summary.topErrorPatterns.some(x=>x.motif==='hanging-major-piece'&&x.count===1)],
+    ['caps pending memory to prevent unbounded state growth',capped.pending.length===500],
+    ['repairs legacy undefined IDs without losing positions',legacy.pending.length===1&&!legacy.pending[0].id.startsWith('undefined-')&&legacy.pending[0].candidateId==='legacy-unknown']
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name),summary};
+  return {passed:true,checks:cases.map(([name])=>name),summary,legacyId:legacy.pending[0].id};
 }
-
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
