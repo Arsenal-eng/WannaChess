@@ -7,6 +7,7 @@ import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-
 import { addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { StockfishTeacher, classifyTeacherLoss } from './stockfish-teacher.js';
 import { summarizeTeacherLibrary } from './teacher-library.js';
+import { sprtCandidateDecision } from './sprt.js';
 
 const STATE_PATH = new URL('./training/autonomous-state.json', import.meta.url);
 const REPORT_PATH = new URL('./training/latest-report.json', import.meta.url);
@@ -211,14 +212,7 @@ function writeParams(params){
     'export const WGE_TRAINED_PARAMS = Object.freeze('+JSON.stringify(params,null,2)+');\n';
   return fs.writeFile(PARAMS_PATH,body);
 }
-function decision(result){
-  if(result.games<10)return 'continue';
-  const pct=scorePct(result);
-  if(result.games===10)return pct<45?'reject':'continue';
-  if(result.games===30)return pct>=60?'promote':pct<45?'reject':'continue';
-  if(result.games>=50)return pct>=60?'promote':'reject';
-  return 'continue';
-}
+function decision(result){return sprtCandidateDecision(result,{elo0:-5,elo1:5,alpha:0.05,beta:0.05,minimumGames:20,maximumGames:200});}
 
 async function main(){
   const baseline=WGE.getEvaluationParameters();
@@ -266,7 +260,8 @@ async function main(){
     WGE,state.champion,candidate.parameters,tacticalCurriculum,
     {...REVIEW_SEARCH,maxPositions:12}
   );
-  const verdict=decision(candidate.result);
+  const sprt=decision(candidate.result);
+  const verdict=sprt.verdict;
   let promoted=false;
   if(verdict==='promote'){
     state.champion={...candidate.parameters};
@@ -284,7 +279,7 @@ async function main(){
   await writeJson(STATE_PATH,state);
   const report={
     createdAt:state.updatedAt,engineVersion:WGE.version,
-    candidateId:candidate.id,decision:verdict,promoted,
+    candidateId:candidate.id,decision:verdict,sprt,promoted,
     batch:{games:batch.length,wins:batch.filter(x=>x.outcome==='win').length,
       draws:batch.filter(x=>x.outcome==='draw').length,losses:batch.filter(x=>x.outcome==='loss').length,
       fallbackMoves:batch.reduce((sum,x)=>sum+(x.fallbackMoves||0),0),
