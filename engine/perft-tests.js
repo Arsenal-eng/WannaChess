@@ -252,10 +252,10 @@ export function runLegalTacticalStatusTests(engine = WGE) {
 }
 
 export function runMiddlegameSafetyTests(engine = WGE) {
-  const hangingQueen='7k/8/5n2/8/3Q4/8/8/7K w - - 0 1';
-  const safeQueen='7k/8/5n2/8/8/3Q4/8/7K w - - 0 1';
-  const centralKing='r3k2r/8/8/8/8/8/5PPP/R3K2R w KQkq - 0 1';
-  const castledKing='r3k2r/8/8/8/8/8/5PPP/R4RK1 w - - 0 1';
+  const hangingQueen='7k/8/8/5n2/3Q4/8/8/7K w - - 0 1';
+  const safeQueen='7k/8/8/5n2/8/3Q4/8/7K w - - 0 1';
+  const centralKing='r2qk2r/8/8/8/8/8/5PPP/R2QK2R w KQkq - 0 1';
+  const castledKing='r2qk2r/8/8/8/8/8/5PPP/R2Q1RK1 w - - 0 1';
   const hanging=engine.evaluate(engine.position(hangingQueen));
   const safe=engine.evaluate(engine.position(safeQueen));
   const central=engine.evaluate(engine.position(centralKing));
