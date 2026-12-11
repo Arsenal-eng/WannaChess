@@ -1,4 +1,4 @@
-const CACHE_NAME = "wannachess-offline-v59";
+const CACHE_NAME = "wannachess-offline-v60";
 const APP_FILES = ["./index.html", "./manifest.webmanifest", "./icon.svg", "./assets/weyt.svg", "./engine/wge.js", "./engine/wge-worker.js", "./engine/black-openings.js"];
 
 self.addEventListener("install", event => {
