@@ -454,6 +454,27 @@ function repetitionKey(p) {
   }
   return p.board.join('')+' '+p.turn+' '+p.castle+' '+ep;
 }
+function gameStatus(fen, history=[]) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const moves=legal(p), checked=inCheck(p);
+  if(!moves.length) {
+    if(checked)return {status:'checkmate',terminal:true,winner:enemy(p.turn),reason:'checkmate',claimableDraws:[],repetitionCount:1,halfmoveClock:p.half};
+    return {status:'stalemate',terminal:true,winner:null,reason:'stalemate',claimableDraws:[],repetitionCount:1,halfmoveClock:p.half};
+  }
+  if(insufficientMaterial(p))return {status:'draw',terminal:true,winner:null,reason:'insufficient-material',claimableDraws:[],repetitionCount:1,halfmoveClock:p.half};
+  const key=repetitionKey(p);
+  let repetitions=1;
+  for(const previousFen of history) {
+    const previous=typeof previousFen==='string'?position(previousFen):clone(previousFen);
+    if(repetitionKey(previous)===key)repetitions++;
+  }
+  if(repetitions>=5)return {status:'draw',terminal:true,winner:null,reason:'fivefold-repetition',claimableDraws:[],repetitionCount:repetitions,halfmoveClock:p.half};
+  if(p.half>=150)return {status:'draw',terminal:true,winner:null,reason:'seventy-five-move-rule',claimableDraws:[],repetitionCount:repetitions,halfmoveClock:p.half};
+  const claimableDraws=[];
+  if(repetitions>=3)claimableDraws.push('threefold-repetition');
+  if(p.half>=100)claimableDraws.push('fifty-move-rule');
+  return {status:'ongoing',terminal:false,winner:null,reason:null,claimableDraws,repetitionCount:repetitions,halfmoveClock:p.half};
+}
 function withRepetitionGuard(p,ctx,run) {
   const key=repetitionKey(p), count=ctx.pathCounts.get(key)||0;
   // A second occurrence on the current search path is treated as a draw
@@ -1265,11 +1286,12 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.22.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.23.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
+  gameStatus:(fen,history=[])=>gameStatus(fen,history),
   endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p),insufficientMaterial:insufficientMaterial(p)};},
   analyzeCCT:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
