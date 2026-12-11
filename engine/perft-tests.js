@@ -418,6 +418,28 @@ export function runTwoPlySafetyAuditTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),audit};
 }
 
+export function runProphylacticThreatForecastTests(engine = WGE) {
+  const fen='8/7k/8/2n5/8/8/1Q6/P6K w - - 0 1';
+  const before=engine.toFEN(engine.position(fen));
+  const allowThreat=engine.analyzeProphylaxis(fen,'a2a3');
+  const preventThreat=engine.analyzeProphylaxis(fen,'b2b1');
+  const baseline=engine.analyzeProphylaxis(fen);
+  const targetThreat=allowThreat&&allowThreat.threats.find(x=>
+    x.reply==='c5d3'&&x.newlyAttacked.some(y=>y.square==='b2'&&y.piece==='q'));
+  const cases=[
+    ['scans legal opponent replies after our candidate move',!!allowThreat&&allowThreat.replyCount>0&&allowThreat.examinedReplies>0],
+    ['finds a quiet knight move that newly attacks our queen',!!targetThreat],
+    ['validates the attacking knight with legal attack detection',!!targetThreat&&targetThreat.newlyAttacked.find(x=>x.square==='b2').attackers.some(x=>x.square==='d3')],
+    ['recognizes prophylaxis when the queen leaves the threatened square',!!preventThreat&&preventThreat.risk<allowThreat.risk],
+    ['provides a hypothetical-pass forecast for the side to move',!!baseline&&Number.isFinite(baseline.risk)],
+    ['reports whether detailed threat candidates were truncated',typeof allowThreat.truncated==='boolean'],
+    ['does not mutate the source position',engine.toFEN(engine.position(fen))===before],
+    ['rejects an illegal candidate move',engine.analyzeProphylaxis(fen,'a2a5')===null]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),allowThreat,preventThreat};
+}
+
 export function runEvaluationParameterTests(engine = WGE) {
   const tacticalFen='7k/8/8/5n2/3Q4/8/8/7K w - - 0 1';
   const original=engine.getEvaluationParameters();
@@ -673,6 +695,7 @@ export function runAllWGETests(engine = WGE) {
     middlegamePlans: runMiddlegamePlanTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
+    prophylacticThreatForecast: runProphylacticThreatForecastTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
