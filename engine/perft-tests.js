@@ -402,11 +402,15 @@ export function runTrainingCandidateMutationTests() {
   const edgeBase={...base,kingShelter:1.34};
   const edgeValues=[0.99,0.9,0.99];
   const edge=createTrainingCandidate(edgeBase,()=>edgeValues.shift());
+  const floorBase={...base,tacticalSafety:0.65};
+  const floorValues=[0.79,0.1,0.9];
+  const floor=createTrainingCandidate(floorBase,()=>floorValues.shift());
   const cases=[
     ['changes exactly one evaluation parameter',changed.length===1],
     ['records which parameter changed and by how much',candidate.mutation.parameter===changed[0]&&candidate.mutation.delta!==0],
     ['keeps every untouched parameter identical',TRAINABLE_PARAMETER_KEYS.filter(key=>key!==changed[0]).every(key=>candidate.parameters[key]===base[key])],
     ['clamps a candidate at the supported upper bound',edge.parameters.kingShelter===1.35],
+    ['avoids a no-op mutation at the lower bound',floor.parameters.tacticalSafety>0.65&&floor.mutation.delta>0],
     ['does not mutate the Champion parameter object',Object.values(base).every(value=>value===1)]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
