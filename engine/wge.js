@@ -933,6 +933,65 @@ function exchangeStrategy(p,m,knownSee=null) {
   }
   return {materialBalance:balance,see:gain,mode,orderBonus};
 }
+
+function pieceActivity(p,sq) {
+  const pc=p.board[sq];
+  if(pc==='.'||pc.toLowerCase()==='p'||pc.toLowerCase()==='k')return 0;
+  const type=pc.toLowerCase(), side=colorOf(pc), file=sq&7;
+  const center=7-(Math.abs(3.5-file)+Math.abs(3.5-(3.5-(sq>>4))));
+  let mobility=0;
+  const dirs=type==='n'?KNIGHT:type==='b'?BISHOP:type==='r'?ROOK:[...BISHOP,...ROOK];
+  for(const d of dirs) {
+    let target=sq+d;
+    while(inside(target)) {
+      const occupant=p.board[target];
+      if(occupant==='.'||colorOf(occupant)!==side)mobility++;
+      if(occupant!=='.'||type==='n')break;
+      target+=d;
+    }
+  }
+  let role=0;
+  if(type==='r') {
+    let ownPawn=false,enemyPawn=false;
+    for(let r=0;r<8;r++) {
+      const occupant=p.board[r*16+file];
+      if(occupant===(side==='w'?'P':'p'))ownPawn=true;
+      if(occupant===(side==='w'?'p':'P'))enemyPawn=true;
+    }
+    if(!ownPawn)role+=enemyPawn?2:4;
+  }
+  if((type==='n'||type==='b')&&attacked(p,sq,side)&&!attacked(p,sq,enemy(side)))role-=2;
+  return Math.max(0,Math.min(16,Math.round(center*0.7+Math.min(10,mobility)*0.45+role)));
+}
+function pawnStructureScore(p,side) {
+  const files=Array(8).fill(0);
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    if(p.board[sq]===(side==='w'?'P':'p'))files[sq&7]++;
+  }
+  let score=0;
+  for(let file=0;file<8;file++) {
+    if(files[file]>1)score-=14*(files[file]-1);
+    if(files[file]&&!((file>0&&files[file-1])||(file<7&&files[file+1])))score-=10;
+  }
+  return score;
+}
+function positionalExchangeIntel(p,m,knownSee=null) {
+  const gain=knownSee===null?see(p,m):knownSee;
+  const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to];
+  const child=make(p,m), side=p.turn;
+  const victimActivity=victim==='.'?0:pieceActivity(p,m.to);
+  const attackerActivity=pieceActivity(p,m.from);
+  const structureBefore=pawnStructureScore(p,side);
+  const structureAfter=pawnStructureScore(child,side);
+  const pawnStructureDelta=structureAfter-structureBefore;
+  const activityDelta=victimActivity*18-(gain<=0?attackerActivity*14:0);
+  const structureBonus=Math.max(-900,Math.min(900,pawnStructureDelta*32));
+  const positionalDelta=Math.max(-2200,Math.min(2200,activityDelta*35+structureBonus));
+  const phaseBefore=gamePhase(p).phase, phaseAfter=gamePhase(child).phase;
+  return {victimActivity,attackerActivity,pawnStructureDelta,phaseBefore,phaseAfter,
+    phaseChange:phaseBefore-phaseAfter,positionalDelta};
+}
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m);
   if(ttMove && id===moveId(ttMove)) return 2000000000;
@@ -941,7 +1000,8 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+tactical;
+    const positional=positionalExchangeIntel(p,m,exchange);
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical;
   }
   const checkBonus=inCheck(child,child.turn)?25000:0;
   const cctBonus=ctx&&ctx.fastMode?0:cctMoveOrderBonus(p,child,p.turn);
@@ -1331,7 +1391,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.24.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.25.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
@@ -1342,7 +1402,9 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.24.0', startFEN
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const candidate=legal(pos).find(item=>uci(item)===move);
     if(!candidate)return null;
-    return {move,...exchangeStrategy(pos,candidate)};
+    const mas=exchangeStrategy(pos,candidate);
+    const positional=positionalExchangeIntel(pos,candidate,mas.see);
+    return {move,...mas,...positional};
   },
   analyzeCCT:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
