@@ -239,7 +239,7 @@ function arenaSfWaitFor(predicate,timeoutMs=30000){
 }
 function arenaSfHandleMessage(event){
  const raw=event.data;
- const line=typeof raw==='string'?raw:(raw&&typeof raw.line==='string'?raw.line:'');
+ const line=typeof raw==='string'?raw:(raw&&raw.type==='loader-ready'?'__loader-ready__':(raw&&typeof raw.line==='string'?raw.line:''));
  if(!line)return;
  if(line.startsWith('Stockfish download failed:')||line.startsWith('Stockfish loader failed:')){arenaSfFail(new Error(line));return;}
  if(line.startsWith('info ')){
@@ -265,7 +265,8 @@ async function arenaSfEnsure(){
   arenaSfWorker=worker;
   worker.onmessage=arenaSfHandleMessage;
   worker.onerror=event=>arenaSfFail(new Error(event.message||'Ошибка загрузки Stockfish'));
-  let response=arenaSfWaitFor(line=>line==='uciok',45000);worker.postMessage('uci');await response;
+  let response=arenaSfWaitFor(line=>line==='__loader-ready__',60000);await response;
+  response=arenaSfWaitFor(line=>line==='uciok',45000);worker.postMessage('uci');await response;
   response=arenaSfWaitFor(line=>line==='readyok',30000);worker.postMessage('isready');await response;
   arenaSfReady=true;
  })();
