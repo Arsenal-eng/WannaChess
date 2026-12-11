@@ -179,6 +179,10 @@ function evaluate(p) {
       positional=12-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*2;
       const home=c==='w'?(t==='n'?[113,118]:[114,117]):(t==='n'?[1,6]:[2,5]);
       if(!home.includes(s)) { positional+=t==='n'?5:7; developed[c]++; }
+      // In the opening, knights on the a/h files are usually misplaced.
+      // Scale the penalty out as the position enters the endgame.
+      if(t==='n' && (file===0 || file===7))
+        positional-=24*phase/24;
       // A developed knight is especially useful when it directly protects a
       // threatened central pawn. This is a functional bonus, not a generic
       // preference for knights over bishops.
@@ -1094,7 +1098,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.5', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.6', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
