@@ -1571,7 +1571,7 @@ const OPENING_LINES = [
   {priority:2,name:"Alien Gambit",moves:['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3']},
   {priority:2,name:"Alien Gambit",moves:['e2e4','c7c6','d2d4','d7d5','b1c3','d5e4','c3e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3']},
   {priority:2,name:"Alien Gambit · Bf5 attack",moves:['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3','c8f5','f3e5','f7g8','f1c4','e7e6','g2g4']},
-  {priority:2,name:"Alien Gambit · ...c5 solid defense",moves:['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3','c7c5','c2c3']},
+  {priority:2,name:"Alien Gambit · ...c5 solid defense",moves:['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3','c6c5','c2c3']},
   {priority:2,name:"Alien Gambit · ...e6 solid defense",moves:['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3','e7e6','f1d3','f8d6']},
 
 
