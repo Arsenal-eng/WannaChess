@@ -25,7 +25,7 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 5. Validation: perft suite, tactical tests, endgame/draw tests, engine-vs-engine matches.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version 0.13.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics, passed-pawn evaluation, open-file activity, king-zone pressure and deeper sacrifice analysis. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
+`wge.js` is an ES module and exposes `WGE` (version 0.14.0). The search uses Principal Variation Search, aspiration windows, static exchange evaluation, transposition-table move ordering, killer moves, history heuristic, Late Move Reductions, guarded Null Move Pruning, bounded transposition storage, check extensions, tactical quiescence search, and search-backed sacrifice diagnostics, passed-pawn evaluation, open-file activity, king-zone pressure and deeper sacrifice analysis. It remains an experimental engine, not a measured 2000-Elo engine. The evaluation and search are intentionally conservative starting points and require deeper testing/tuning.
 
 Example:
 ```js
@@ -41,6 +41,17 @@ console.log(result.move, result.score, result.nodes);
 - All legal evasions remain available to search. Double check is handled by the legal move generator, which naturally rejects non-king responses when they do not resolve every check.
 - This is not a hard-coded preference for blocking. In a test where a bishop could block a rook check but would then be lost, WGE preferred a king move; in a separate test it chose to capture the checking rook.
 - Validation: start-position perft depth 3 remained 8902; test FENs confirmed a bishop interposition and capture of the checking rook are legal; search smoke tests completed at depth 4–5; mate-in-one remained found. These are focused regression checks, not a complete tactical suite or Elo measurement.
+
+## Search 0.14 checks, captures and threats (CCT)
+
+- Added a dedicated CCT move-ordering pass. Every searched position is considered from the side-to-move perspective; because the search alternates sides, both players' checks, captures and threats are examined throughout the tree.
+- Checks receive an explicit forcing-move signal; captures continue to use SEE; newly created attacks on enemy queens, rooks and minor pieces receive threat-ordering bonuses.
+- Added a safety scan for friendly valuable pieces left attacked after a candidate move. Newly exposed, undefended pieces receive a move-ordering penalty; defended pieces attacked by a cheaper unit receive a smaller penalty.
+- Moves that relieve pressure on valuable friendly pieces receive a modest bonus.
+- Exposed `WGE.analyzeCCT(fen)` for diagnostics. It reports legal checks, captures with SEE estimates, newly created threats and candidate moves that do not leave a valuable friendly piece newly exposed.
+- CCT signals only order candidates. They do not declare a threat winning: full legal search decides whether the opponent can capture, defend, exchange or counterattack.
+- Validation: six stored perft fixtures matched their current known baselines through depth 3; start-position search completed at depth 4; CCT diagnostic found checking moves and a newly attacked queen in a tactical test.
+- This is not a tactical-proof system. Pin, x-ray, overloaded-defender and quiet-move threat detection still need broader curated test suites.
 
 ## Search 0.12 mate-distance verification
 
