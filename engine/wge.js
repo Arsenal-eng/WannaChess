@@ -1476,7 +1476,8 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.28.0', startFEN
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const threats=defensiveCounterThreats(pos,pos.turn);
     return {side:pos.turn,threats,extensionEligible:threats.length>0};
-  },\n  analyzeCCT:fen=>{
+  },
+  analyzeCCT:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const side=pos.turn, checks=[],captures=[],threats=[],counterattacks=[],safeReplies=[];
     for(const move of legal(pos)) {
