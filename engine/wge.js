@@ -1086,10 +1086,7 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
     return {move,index,score};
   }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
 }
-function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
-  return withRepetitionGuard(p,ctx,()=>searchNode(p,depth,alpha,beta,tt,ctx,ply,pvNode,allowNull));
-}
-function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
+function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {\n  return withRepetitionGuard(p,ctx,()=>searchNode(p,depth,alpha,beta,tt,ctx,ply,pvNode,allowNull,extensionBudget));\n}\nfunction searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {
   const repetitionSnapshot=ctx.repetitionHits;
   searchTick(ctx);
   if(insufficientMaterial(p))return 0;
@@ -1457,7 +1454,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.27.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.28.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
