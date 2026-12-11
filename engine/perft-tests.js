@@ -215,6 +215,9 @@ export function runPawnStructureTests(engine = WGE) {
     ['detects doubled pawns on the same file',doubled.doubled===1&&doubled.score===-38],
     ['detects isolated pawns without adjacent-file support',isolated.isolated===2&&isolated.score===-24],
     ['rewards a connected pawn chain',connected.connected===2&&connected.score===14],
+    ['evaluation prefers the connected structure to doubled and isolated pawns',
+      engine.evaluate(engine.position(connectedFen))>engine.evaluate(engine.position(doubledFen))&&
+      engine.evaluate(engine.position(connectedFen))>engine.evaluate(engine.position(isolatedFen))],
     ['pawn-structure diagnostics do not mutate the source position',before===after],
     ['returns independent white and black structure profiles',
       engine.analyzePawnStructure(connectedFen).white.color==='w'&&
