@@ -150,6 +150,8 @@ function evaluate(p) {
   let score=0;
   const phaseInfo=gamePhase(p), phase=phaseInfo.phase, endgameWeight=(24-phase)/24;
   const developed={w:0,b:0};
+  const minorActivity={w:0,b:0};
+  const centralInfluence={w:0,b:0};
   const centralPawns={w:[],b:[]};
   const pawns={w:[],b:[]};
   let closedCenter=false;
@@ -201,6 +203,33 @@ function evaluate(p) {
     if(t==='r') positional=advance;
     if(t==='q') positional=5-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*1.5;
     score+=sign*(VALUES[t]+positional);
+
+    // Minor-piece activity: count reachable squares and central influence,
+    // but discount squares controlled by the opponent unless defended.
+    // This rewards useful development rather than simply leaving the home rank.
+    if(t==='n'||t==='b') {
+      const dirs=t==='n'?KNIGHT:BISHOP;
+      let mobility=0;
+      for(const d of dirs) {
+        let target=s+d;
+        while(inside(target)) {
+          const occupant=p.board[target];
+          if(occupant==='.' || colorOf(occupant)!==c) {
+            const safe=!attacked(p,target,enemy(c))||attacked(p,target,c);
+            if(safe) mobility++;
+            const tf=target&7, tr=target>>4;
+            const df=Math.abs(tf-3.5), dr=Math.abs(tr-3.5);
+            if(df<=1.5&&dr<=1.5) {
+              const core=(df<=0.5&&dr<=0.5)?3:1.5;
+              centralInfluence[c]+=core*(safe?1:0.45);
+            }
+          }
+          if(occupant!=='.'||t==='n') break;
+          target+=d;
+        }
+      }
+      minorActivity[c]+=Math.min(10,mobility);
+    }
   }
   // Reward a central pawn that is under attack but adequately defended.
   // This helps the search value real support rather than random piece shuffling.
@@ -211,6 +240,10 @@ function evaluate(p) {
     }
     if(centralPawns[c].length>=2) score+=sign*12;
     score+=sign*Math.min(20,developed[c]*4);
+    // Useful minor-piece mobility and control of the four central squares.
+    // The effect is phase-scaled so it does not distort simplified endings.
+    const activityScale=0.35+0.65*phase/24;
+    score+=sign*(minorActivity[c]*1.35+centralInfluence[c]*2.1)*activityScale;
     for(const q of pawns[c]) if((q.file===0||q.file===7)&&q.advance>=3) {
       if(!pawns[c].some(x=>Math.abs(x.file-q.file)===1)) score-=sign*4;
     }
@@ -1098,7 +1131,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.6', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.18.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
