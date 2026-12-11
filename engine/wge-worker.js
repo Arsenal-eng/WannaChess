@@ -7,7 +7,10 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   if(!best.depth||!played.depth) return {kind:'pending',lossCp:0,detail:'Недостаточно данных поиска'};
   // Scores are from the side-to-move perspective in each position.
   const lossCp=Math.max(0,Math.min(30000,best.score+played.score));
+  const depth=Math.min(best.depth,played.depth);
   const isBest=best.move===uci;
+  if(depth<4) return {kind:'unclear',lossCp,bestMove:best.move,playedMove:uci,depth,
+    detail:'Недостаточная глубина поиска ('+depth+'). Предварительную оценку не превращаю в Excellent или Brilliant.'};
   let kind;
   if(isBest) kind='best';
   else if(lossCp<=20) kind='excellent';
@@ -27,7 +30,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
       detail='Brilliant: реальная жертва не менее лёгкой фигуры, лучший ответ соперника принимает её, а поиск подтверждает компенсацию. Лучший вариант WGE: '+best.move+'.';
     }
   }
-  return {kind,lossCp,bestMove:best.move,playedMove:uci,detail,depth:Math.min(best.depth,played.depth)};
+  return {kind,lossCp,bestMove:best.move,playedMove:uci,detail,depth};
 }
 
 self.onmessage = event => {
