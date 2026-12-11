@@ -5,6 +5,7 @@ import { createTrainingCandidate, focusParametersForPatterns } from './training-
 import { analyzeTacticalLine } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
 import { addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
+import { StockfishTeacher, classifyTeacherLoss } from './stockfish-teacher.js';
 
 const STATE_PATH = new URL('./training/autonomous-state.json', import.meta.url);
 const REPORT_PATH = new URL('./training/latest-report.json', import.meta.url);
@@ -14,6 +15,8 @@ const MAX_PLIES = 100;
 const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true };
 const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 18000, timeMs: 180, useBook: false, fastMode: true };
 const LEARNING_REVIEWS_PER_RUN = 24;
+const STOCKFISH_REVIEWS_PER_RUN = 12;
+const STOCKFISH_DEPTH = 13;
 
 const OPENINGS = [
   ['e2e4','e7e5','g1f3','b8c6'],
@@ -133,6 +136,40 @@ function reviewLearningPositions(memory,champion){
   }
   return reviews;
 }
+async function reviewWithStockfish(positions,champion){
+  if(!process.env.STOCKFISH_PATH)return {available:false,engineName:null,reviews:[],errors:['STOCKFISH_PATH is not configured']};
+  const teacher=new StockfishTeacher({binaryPath:process.env.STOCKFISH_PATH,depth:STOCKFISH_DEPTH,hashMb:128,timeoutMs:45000});
+  const reviews=[],errors=[];
+  try{
+    const started=await teacher.start();
+    WGE.setEvaluationParameters(champion);
+    for(const item of positions){
+      try{
+        const result=await teacher.analyzePosition(item.fen,item.move);
+        const bestLine=analyzeTacticalLine(WGE,item.fen,result.bestPv);
+        const bestLineMotifs=[...new Set(bestLine.flatMap(step=>step.motifs))];
+        reviews.push({
+          id:item.id,source:'Stockfish 19',bestMove:result.bestMove,
+          bestScoreCp:result.bestScoreCp,playedScoreCp:result.playedScoreCp,
+          lossCp:result.lossCp,depth:result.depth,bestPv:result.bestPv,
+          playedPv:result.playedPv,category:classifyTeacherLoss(result.lossCp),
+          bestLineMotifs,reviewedAt:new Date().toISOString()
+        });
+      }catch(error){
+        const message=String(error?.message||error);
+        errors.push({id:item.id,error:message});
+        reviews.push({id:item.id,source:'Stockfish 19',category:'inconclusive',
+          lossCp:null,depth:0,bestLineMotifs:[],error:message,
+          reviewedAt:new Date().toISOString()});
+      }
+    }
+    return {available:true,engineName:started.engineName,reviews,errors};
+  }catch(error){
+    return {available:false,engineName:teacher.engineName||null,reviews:[],
+      errors:[{error:String(error?.message||error)}]};
+  }finally{teacher.close();}
+}
+
 function summarizePairs(games){
   const pairs=new Map();
   for(const game of games){
@@ -191,7 +228,7 @@ async function main(){
   state.champion=baseline;
   if(!state.candidate){
     const priorLearning=summarizeLearningMemory(state.learningMemory);
-    const focusParameters=focusParametersForPatterns(priorLearning.topErrorPatterns);
+    const focusParameters=focusParametersForPatterns(priorLearning.teacherErrorPatterns?.length?priorLearning.teacherErrorPatterns:priorLearning.topErrorPatterns);
     const proposal=createTrainingCandidate(state.champion,Math.random,focusParameters);
     state.candidate={id:'candidate-'+Date.now(),parameters:proposal.parameters,mutation:proposal.mutation,
       focusParameters,focusPatterns:priorLearning.topErrorPatterns.slice(0,5),
@@ -209,7 +246,14 @@ async function main(){
     newPositions.push(...positions);
   }
   state.learningMemory=addLearningPositions(state.learningMemory,newPositions);
+  const teacherBatch=getLearningBatch(state.learningMemory,STOCKFISH_REVIEWS_PER_RUN);
+  const teacherResult=await reviewWithStockfish(teacherBatch,state.champion);
+  const teacherById=new Map(teacherResult.reviews.map(item=>[item.id,item]));
   const learningReviews=reviewLearningPositions(state.learningMemory,state.champion);
+  for(const review of learningReviews){
+    const teacherReview=teacherById.get(review.id);
+    if(teacherReview)review.teacher=teacherReview;
+  }
   const learningResult=applyLearningReviews(state.learningMemory,learningReviews);
   state.learningMemory=learningResult.memory;
   const learningSummary=summarizeLearningMemory(state.learningMemory);
@@ -247,12 +291,14 @@ async function main(){
     mutation:candidate.mutation||null,mutationFocus:{parameters:candidate.focusParameters||[],
       patterns:candidate.focusPatterns||[]},pairedMatches:summarizePairs(candidate.games),
     learning:{...learningSummary,reviewsThisRun:learningResult.applied,
+      teacher:{available:teacherResult.available,engineName:teacherResult.engineName,
+        reviewedThisRun:teacherResult.reviews.length,errors:teacherResult.errors},
       tacticalDrillCount:learningSummary.tacticalDrills.length,
       tacticalDrills:learningSummary.tacticalDrills.slice(0,8),reviewBatch:learningReviews,
       adaptiveCurriculum:{selected:tacticalCurriculum.length,positions:tacticalCurriculum},
       candidateTacticalExam:tacticalExam},
     champion:state.champion,candidate:state.candidate?.parameters||null,
-    note:'A bounded learning memory samples up to two positions per game and reviews up to 24 per run against the current Champion at equal depth 3. Searches receive the actual game repetition history, so a third occurrence can be recognized before choosing a move. Game reports count repetition-search hits and draw reasons. Reviews trace principal variations, build capped tactical drills from significant mistakes, select an adaptive curriculum weighted toward recurring motifs and underrepresented phases, and test candidate moves against Champion-weighted scores at matched depth. The tactical exam is diagnostic and does not automatically alter evaluation parameters or override tournament promotion. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
+    note:'A bounded learning memory samples up to two positions per game. WGE reviews up to 24 positions per run against the Champion at equal depth 3, preserving actual game repetition history. When available, official Stockfish 19 independently reviews up to 12 pending positions per run at depth 13, comparing the played move with the unrestricted best move using separate fresh UCI searches. Stockfish reviews are the external reference for teacher-confirmed tactical drills and parameter-focus patterns; the Stockfish FEN review does not include full repetition history. Principal variations are traced for tactical motifs, and an adaptive curriculum selects recurring motifs and underrepresented phases. Candidate tactical exams remain diagnostic and cannot override tournament promotion. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
   await writeJson(REPORT_PATH,report);
   WGE.setEvaluationParameters(state.champion);
