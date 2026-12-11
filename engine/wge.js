@@ -523,15 +523,18 @@ function materialFor(p,side) {
   }
   return total;
 }
-function classifySacrifice(exposure,score,baseline) {
-  if(!exposure) return {label:'normal',sacrificeCp:0,compensationCp:null};
+function classifySacrifice(exposure,score,baseline,actualLoss=0) {
+  if(!exposure) return {label:'normal',sacrificeCp:0,compensationCp:null,materialLossCp:actualLoss};
   const compensation=score-baseline+exposure.gain;
-  const preserved=score>=baseline-25;
+  const preserved=score>=baseline-20;
   let label='dubious-sacrifice';
-  if(exposure.gain>=300 && preserved) label='brilliant-candidate';
-  else if(exposure.gain>=200 && score<baseline-150) label='blunder';
+  // Brilliant is reserved for an actually accepted material sacrifice:
+  // the opponent's best reply must take at least a minor piece, and the
+  // follow-up search must retain essentially all of the pre-move evaluation.
+  if(exposure.gain>=300 && actualLoss>=300 && preserved) label='brilliant-candidate';
+  else if(actualLoss>=200 && score<baseline-150) label='blunder';
   else if(score>=baseline-60) label='sound-sacrifice';
-  return {label,sacrificeCp:exposure.gain,compensationCp:compensation,
+  return {label,sacrificeCp:exposure.gain,materialLossCp:actualLoss,compensationCp:compensation,
     exposedPiece:exposure.piece,opponentCapture:exposure.reply,
     searchVsBaselineCp:score-baseline};
 }
@@ -1089,7 +1092,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.15.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.16.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
@@ -1131,19 +1134,18 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.15.0', startFEN
     const afterReply=make(child,replyMove);
     const loss=Math.max(0,materialFor(pos,side)-materialFor(afterReply,side));
     if(loss<100) {
+      // A merely available capture is not proof of a sacrifice. If the
+      // opponent's best reply declines it, do not award a brilliant label.
       const exposure=sacrificeExposure(pos,m);
-      if(!exposure)return {label:'normal',sacrificeCp:0,compensationCp:null,
+      return {label:'normal',sacrificeCp:exposure?exposure.gain:0,
+        materialLossCp:0,unacceptedExposure:!!exposure,
+        exposedPiece:exposure?exposure.piece:null,
         continuationDepth:opponent.depth};
-      const continuation=bestMove(afterReply,{depth:options.depth||6,
-        timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000});
-      if(continuation.depth===0)return {label:'analysis-incomplete',
-        sacrificeCp:exposure.gain,exposedPiece:exposure.piece};
-      return classifySacrifice(exposure,continuation.score,evaluate(pos));
     }
     const continuation=bestMove(afterReply,{depth:options.depth||6,
       timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000});
     if(continuation.depth===0)return {label:'analysis-incomplete',
       sacrificeCp:loss,opponentCapture:opponent.move};
     return classifySacrifice({gain:loss,piece:'material',reply:opponent.move},
-      continuation.score,evaluate(pos));
+      continuation.score,evaluate(pos),loss);
   } };
