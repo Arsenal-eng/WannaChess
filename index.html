@@ -79,7 +79,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <input id="learningEmail" class="control" type="email" autocomplete="email" placeholder="Твой email для облачного входа" style="min-width:220px;flex:1">
 <button class="control" id="learningLogin">Войти в облако</button>
 <button class="control" id="learningLogout" disabled>Выйти</button>
-<button class="control" id="learningBackup" disabled>Создать архив</button>
+<button class="control" id="learningBackup" disabled>Создать облачный архив</button><button class="control" id="learningDownload">Скачать копию</button>
 </div>
 <div class="note" id="learningCloudStatus" aria-live="polite">Облако: подключаем клиент…</div>
 <div class="note" id="learningStatus" aria-live="polite">Проверяем сохранённые сессии…</div>
@@ -470,6 +470,7 @@ const learningEmailEl=document.getElementById('learningEmail');
 const learningLoginEl=document.getElementById('learningLogin');
 const learningLogoutEl=document.getElementById('learningLogout');
 const learningBackupEl=document.getElementById('learningBackup');
+const learningDownloadEl=document.getElementById('learningDownload');
 const learningCloudStatusEl=document.getElementById('learningCloudStatus');
 const learningDBName='WGE-Learning-DB',learningStoreName='games',learningMetaStore='meta';
 const learningSupabaseUrl='https://ggcajbvdpwjbykiluxnm.supabase.co';
@@ -663,6 +664,21 @@ async function learningCloudSetSessionStatus(status){
   if(error)throw error;
  }catch(error){learningCloudError(error);}
 }
+async function learningDownloadArchive(){
+ try{
+  const records=await learningAll();
+  const payload={format:'WGE-Learning-Archive-v1',createdAt:new Date().toISOString(),sessionId:await learningGetSessionId(),games:records};
+  const source=new Blob([JSON.stringify(payload)],{type:'application/json'});
+  let body=source,extension='.json';
+  if(typeof CompressionStream!=='undefined'){
+   body=await new Response(source.stream().pipeThrough(new CompressionStream('gzip'))).blob();extension='.json.gz';
+  }
+  const url=URL.createObjectURL(body),link=document.createElement('a');
+  link.href=url;link.download='wannachess-learning-'+new Date().toISOString().replace(/[:.]/g,'-')+extension;
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  learningStatusEl.textContent='Локальная копия подготовлена для сохранения в Files.';
+ }catch(error){learningStatusEl.textContent='Не удалось создать локальную копию: '+error.message;}
+}
 async function learningCreateCloudArchive(silent=false){
  if(!learningSupabase||!learningCloudUser||learningArchiveBusy)return;
  learningArchiveBusy=true;learningBackupEl.disabled=true;
@@ -752,6 +768,7 @@ learningStopEl.addEventListener('click',learningStop);
 learningLoginEl.addEventListener('click',()=>learningCloudLogin().catch(learningCloudError));
 learningLogoutEl.addEventListener('click',async()=>{if(!learningSupabase)return;const {error}=await learningSupabase.auth.signOut();if(error)learningCloudError(error);});
 learningBackupEl.addEventListener('click',learningCreateCloudArchive);
+learningDownloadEl.addEventListener('click',learningDownloadArchive);
 learningRefresh();
 learningLoadCloudClient().catch(error=>{learningCloudStatusEl.textContent='Облако пока недоступно: '+error.message+'. Локальное обучение работает.';});
 init();
