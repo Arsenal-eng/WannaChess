@@ -1094,7 +1094,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.4', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.5', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
@@ -1128,7 +1128,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.4', startFEN
     const m=legal(pos).find(x=>uci(x)===move);
     if(!m)return null;
     const side=pos.turn, child=make(pos,m);
-    const opponent=bestMove(child,{depth:options.depth||6,timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000,useBook:options.useBook!==false});
+    const opponent=bestMove(child,{depth:options.depth||6,timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000,useBook:options.useBook!==false,fastMode:options.fastMode===true});
     if(opponent.depth===0)return {label:'analysis-incomplete',sacrificeCp:0};
     if(!opponent.move)return {label:'winning-tactic',sacrificeCp:0,compensationCp:null};
     const replyMove=legal(child).find(x=>uci(x)===opponent.move);
@@ -1145,7 +1145,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.4', startFEN
         continuationDepth:opponent.depth};
     }
     const continuation=bestMove(afterReply,{depth:options.depth||6,
-      timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000,useBook:options.useBook!==false});
+      timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000,useBook:options.useBook!==false,fastMode:options.fastMode===true});
     if(continuation.depth===0)return {label:'analysis-incomplete',
       sacrificeCp:loss,opponentCapture:opponent.move};
     return classifySacrifice({gain:loss,piece:'material',reply:opponent.move},
