@@ -45,13 +45,14 @@ export function runTacticalCurriculumExam(engine, championParams, candidateParam
     for(const drill of (Array.isArray(curriculum)?curriculum:[]).slice(0,maxPositions)) {
       if(!drill || typeof drill.fen!=='string')continue;
       engine.setEvaluationParameters(championParams);
-      const championBest=engine.bestMove(drill.fen,limits);
+      const history=Array.isArray(drill.history)?drill.history:[];
+      const championBest=engine.bestMove(drill.fen,{...limits,history});
       if(!championBest.move || championBest.depth<limits.depth) {
         results.push({id:drill.id,category:'inconclusive',reason:'champion-search-incomplete'});
         continue;
       }
       engine.setEvaluationParameters(candidateParams);
-      const candidateBest=engine.bestMove(drill.fen,limits);
+      const candidateBest=engine.bestMove(drill.fen,{...limits,history});
       if(!candidateBest.move || candidateBest.depth!==championBest.depth) {
         results.push({id:drill.id,category:'inconclusive',candidateMove:candidateBest.move||null,
           championDepth:championBest.depth,candidateDepth:candidateBest.depth||0,
@@ -63,7 +64,7 @@ export function runTacticalCurriculumExam(engine, championParams, candidateParam
       engine.setEvaluationParameters(championParams);
       const candidateUnderChampion=engine.bestMove(drill.fen,{
         ...limits,depth:championBest.depth,maxDepth:championBest.depth,
-        searchMoves:[candidateBest.move]
+        history,searchMoves:[candidateBest.move]
       });
       if(!candidateUnderChampion.move || candidateUnderChampion.depth!==championBest.depth) {
         results.push({id:drill.id,category:'inconclusive',candidateMove:candidateBest.move,
