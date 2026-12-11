@@ -400,7 +400,7 @@ export function runTrainingCandidateMutationTests() {
   const candidate=createTrainingCandidate(base,()=>values.shift());
   const changed=TRAINABLE_PARAMETER_KEYS.filter(key=>candidate.parameters[key]!==base[key]);
   const edgeBase={...base,kingShelter:1.34};
-  const edgeValues=[0.99,0.1,0.99];
+  const edgeValues=[0.99,0.9,0.99];
   const edge=createTrainingCandidate(edgeBase,()=>edgeValues.shift());
   const cases=[
     ['changes exactly one evaluation parameter',changed.length===1],
