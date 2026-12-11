@@ -21,7 +21,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check autonomous trainer syntax
-        run: node --check engine/autonomous-trainer.js
+      - name: Check autonomous trainer and Stockfish teacher syntax
+        run: |
+          node --check engine/autonomous-trainer.js
+          node --check engine/stockfish-teacher.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
