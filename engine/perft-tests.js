@@ -5,6 +5,7 @@ import { createLearningMemory, addLearningPositions, getLearningBatch, applyLear
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
 import { scoreToCentipawns, parseStockfishInfo, classifyTeacherLoss, calculateTeacherLoss } from './stockfish-teacher.js';
+import { parseTeacherPgn, addTeacherGames, summarizeTeacherLibrary } from './teacher-library.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -572,6 +573,25 @@ export function runRepetitionAwareSearchTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),repetitionHits:{withoutHistory:before.repetitionHits,withHistory:after.repetitionHits}};
 }
 
+export function runTeacherLibraryTests(engine = WGE) {
+  const mittensPgn='[Event "Mittens training sample"]\n[White "Mittens"]\n[Black "Human"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4 5. c3 Ba5 *';
+  const torchPgn='[Event "Torch training sample"]\n[White "Human"]\n[Black "Torch"]\n[Result "*"]\n\n1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 *';
+  const mittens=parseTeacherPgn(engine,mittensPgn);
+  const torch=parseTeacherPgn(engine,torchPgn);
+  const invalid=parseTeacherPgn(engine,'[Event "Unknown"]\n[White "Human"]\n[Black "Opponent"]\n\n1. e4 e5 *');
+  const library=addTeacherGames(addTeacherGames(null,mittens.games),torch.games);
+  const duplicate=addTeacherGames(library,mittens.games);
+  const summary=summarizeTeacherLibrary(duplicate);
+  const cases=[
+    ['imports Mittens PGN and resolves SAN to legal UCI moves',mittens.games.length===1&&mittens.games[0].source==='Mittens'&&mittens.positions.length===5&&mittens.positions[0].move==='e2e4'],
+    ['imports Torch as Black without confusing the opponent side',torch.games.length===1&&torch.games[0].source==='Torch'&&torch.positions.length===3&&torch.positions[0].move==='g8f6'],
+    ['rejects games with no identifiable teacher rather than guessing',invalid.games.length===0&&invalid.errors.length===1],
+    ['deduplicates teacher games and keeps source-separated style summaries',duplicate.games.length===2&&summary.sources.Mittens.games===1&&summary.sources.Torch.games===1&&summary.positions===8],
+    ['records phase metadata for every imported teacher move',mittens.positions.every(item=>['opening','middlegame','endgame'].includes(item.phase))&&summary.sources.Mittens.phases.opening===5]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),summary};
+}
 export function runStockfishTeacherTests() {
   const info=parseStockfishInfo('info depth 13 seldepth 18 score cp -42 nodes 123456 pv e2e4 e7e5 g1f3');
   const mate=parseStockfishInfo('info depth 10 score mate -3 nodes 100 pv e1e2');
@@ -619,6 +639,7 @@ export function runAllWGETests(engine = WGE) {
     tacticalTraining: runTacticalTrainingTests(engine),
     adaptiveCurriculum: runAdaptiveCurriculumTests(engine),
     stockfishTeacher: runStockfishTeacherTests(),
+    teacherLibrary: runTeacherLibraryTests(engine),
     repetitionAwareSearch: runRepetitionAwareSearchTests(engine)
   };
 }
