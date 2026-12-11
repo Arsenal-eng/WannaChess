@@ -68,7 +68,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 </main>
 <section id="wgeLearning" style="grid-column:1/-1;background:#202731;border:1px solid #394452;border-radius:12px;padding:16px;margin-top:8px">
 <h3 style="margin:0 0 8px">WGE Learning Center</h3>
-<p class="note">Самоигра сохраняется локально и синхронизируется с облачной базой. Для облака войди по ссылке из письма. Локальная тренировка работает и без интернета.</p>
+<p class="note">Самоигра сохраняется локально и синхронизируется с облачной базой. Для облака войди по ссылке из письма. Локальная тренировка работает и без интернета. 3–4 потока могут сильно нагрузить телефон.</p>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0">
 <label for="learningWorkers">Потоков:</label>
 <select id="learningWorkers" class="control"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select>
@@ -78,7 +78,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0">
 <input id="learningEmail" class="control" type="email" autocomplete="email" placeholder="Твой email для облачного входа" style="min-width:220px;flex:1">
 <button class="control" id="learningLogin">Войти в облако</button>
-<button class="control" id="learningLogout" disabled>Выйти</button>
+<button class="control" id="learningLogout" disabled>Выйти</button><button class="control" id="learningSync" disabled>Синхронизировать сейчас</button>
 <button class="control" id="learningBackup" disabled>Создать облачный архив</button><button class="control" id="learningDownload">Скачать копию</button>
 </div>
 <div class="note" id="learningCloudStatus" aria-live="polite">Облако: подключаем клиент…</div>
@@ -469,6 +469,7 @@ const learningStatsEl=document.getElementById('learningStats');
 const learningEmailEl=document.getElementById('learningEmail');
 const learningLoginEl=document.getElementById('learningLogin');
 const learningLogoutEl=document.getElementById('learningLogout');
+const learningSyncEl=document.getElementById('learningSync');
 const learningBackupEl=document.getElementById('learningBackup');
 const learningDownloadEl=document.getElementById('learningDownload');
 const learningCloudStatusEl=document.getElementById('learningCloudStatus');
@@ -534,6 +535,7 @@ function learningCloudRender(){
  learningLoginEl.disabled=!learningSupabase||signed;
  learningEmailEl.disabled=!learningSupabase||signed;
  learningLogoutEl.disabled=!signed;
+ learningSyncEl.disabled=!signed;
  learningBackupEl.disabled=!signed;
  if(signed)learningCloudStatusEl.textContent='Облако подключено: '+(learningCloudUser.email||'аккаунт Supabase')+'. Синхронизация включена.';
  else if(learningSupabase)learningCloudStatusEl.textContent='Облако готово. Введи email и получи одноразовую ссылку для входа.';
@@ -784,6 +786,7 @@ learningStartEl.addEventListener('click',learningStart);
 learningStopEl.addEventListener('click',learningStop);
 learningLoginEl.addEventListener('click',()=>learningCloudLogin().catch(learningCloudError));
 learningLogoutEl.addEventListener('click',async()=>{if(!learningSupabase)return;const {error}=await learningSupabase.auth.signOut();if(error)learningCloudError(error);});
+learningSyncEl.addEventListener('click',async()=>{if(!learningCloudUser)return;await learningCloudRestoreToLocal();await learningCloudSyncAll();});
 learningBackupEl.addEventListener('click',()=>learningCreateCloudArchive(false));
 learningDownloadEl.addEventListener('click',learningDownloadArchive);
 learningRefresh();
