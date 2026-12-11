@@ -510,6 +510,8 @@ async function learningGetSessionId(){
  if(!id){id=crypto.randomUUID();await learningMetaSet('activeSessionId',id);}
  const records=await learningAll();
  for(const record of records){
+  const needsMigration=!record.sessionId||!record.clientGameId||!record.updatedAt||record.id!==record.clientGameId;
+  if(!needsMigration)continue;
   const oldId=record.id;
   if(!record.sessionId)record.sessionId=id;
   if(!record.clientGameId)record.clientGameId=record.sessionId+':worker-'+record.workerId+':game-'+record.gameNo;
@@ -612,33 +614,46 @@ async function learningCloudRestoreToLocal(){
   if(!(await learningMetaGet('activeSessionId')))await learningMetaSet('activeSessionId',sessions[0].client_session_id);
   await learningGetSessionId();
   const localRecords=await learningAll(),localById=new Map(localRecords.map(r=>[r.id,r]));
-  let restored=0;
+  const sessionById=new Map(sessions.map(s=>[s.id,s.client_session_id]));
+  const allGames=[];
   for(const session of sessions){
-   let offset=0,cloudGames=[];
+   let offset=0;
    while(true){
     const {data,error}=await learningSupabase.from('wge_training_games')
-     .select('id,client_game_id,worker_id,game_no,status,current_fen,plies,terminal,positions_count,updated_at,completed_at')
+     .select('id,session_id,client_game_id,worker_id,game_no,status,current_fen,plies,terminal,positions_count,updated_at,completed_at')
      .eq('session_id',session.id).order('game_no',{ascending:true}).range(offset,offset+499);
     if(error)throw error;
-    cloudGames.push(...(data||[]));if(!data||data.length<500)break;offset+=500;
+    allGames.push(...(data||[]));if(!data||data.length<500)break;offset+=500;
    }
-   for(const game of cloudGames){
-    const local=localById.get(game.client_game_id);
-    const remoteUpdated=Date.parse(game.updated_at||game.completed_at||session.updated_at||'')||0;
-    if(local&&(local.updatedAt||0)>remoteUpdated)continue;
-    const {data:cloudPositions,error:positionError}=await learningSupabase.from('wge_training_positions')
-     .select('ply,fen,move_uci,score_cp,depth,nodes').eq('game_id',game.id).order('ply',{ascending:true}).limit(1000);
-    if(positionError)throw positionError;
-    const positions=(cloudPositions||[]).map(p=>({ply:p.ply,fen:p.fen,move:p.move_uci,score:p.score_cp,depth:p.depth,nodes:p.nodes}));
-    const updatedAt=remoteUpdated||Date.now();
-    const record={
-     id:game.client_game_id,sessionId:session.client_session_id,clientGameId:game.client_game_id,
-     workerId:game.worker_id,gameNo:game.game_no,fen:game.current_fen,plies:game.plies,
-     positions,status:game.status==='complete'?'complete':game.status==='error'?'error':'paused',
-     terminal:game.terminal,updatedAt,cloudSyncedAt:updatedAt,completedAt:game.completed_at||null
-    };
-    await learningSave(record);localById.set(record.id,record);restored++;
+  }
+  const positionsByGame=new Map();
+  for(let offset=0;offset<allGames.length;offset+=40){
+   const batch=allGames.slice(offset,offset+40),ids=batch.map(g=>g.id);
+   let posOffset=0;
+   while(true){
+    const {data,error}=await learningSupabase.from('wge_training_positions')
+     .select('game_id,ply,fen,move_uci,score_cp,depth,nodes').in('game_id',ids)
+     .order('game_id',{ascending:true}).order('ply',{ascending:true}).range(posOffset,posOffset+999);
+    if(error)throw error;
+    for(const p of data||[]){
+     if(!positionsByGame.has(p.game_id))positionsByGame.set(p.game_id,[]);
+     positionsByGame.get(p.game_id).push({ply:p.ply,fen:p.fen,move:p.move_uci,score:p.score_cp,depth:p.depth,nodes:p.nodes});
+    }
+    if(!data||data.length<1000)break;posOffset+=1000;
    }
+  }
+  let restored=0;
+  for(const game of allGames){
+   const clientGameId=game.client_game_id,local=localById.get(clientGameId);
+   const remoteUpdated=Date.parse(game.updated_at||game.completed_at||'')||0;
+   if(local&&(local.updatedAt||0)>remoteUpdated)continue;
+   const record={
+    id:clientGameId,sessionId:sessionById.get(game.session_id)||sessions[0].client_session_id,clientGameId,
+    workerId:game.worker_id,gameNo:game.game_no,fen:game.current_fen,plies:game.plies,
+    positions:positionsByGame.get(game.id)||[],status:game.status==='complete'?'complete':game.status==='error'?'error':'paused',
+    terminal:game.terminal,updatedAt:remoteUpdated||Date.now(),cloudSyncedAt:remoteUpdated||Date.now(),completedAt:game.completed_at||null
+   };
+   await learningSave(record);localById.set(record.id,record);restored++;
   }
   await learningRefresh();
   learningCloudStatusEl.textContent='Облачная история проверена. Восстановлено / обновлено локально партий: '+restored+'.';
