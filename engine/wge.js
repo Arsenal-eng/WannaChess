@@ -808,6 +808,67 @@ function cctMoveOrderBonus(before,after,side) {
   bonus+=Math.min(2,relieved)*4500;
   return bonus-cctExposurePenalty(before,after,side);
 }
+// Count only attacks that survive a king-safety legality test. The target
+// is temporarily removed so the attacking piece can be tested as a capture.
+function legalAttackersTo(p,target,side) {
+  const attackers=[];
+  const victim=p.board[target];
+  if(victim==='.'||colorOf(victim)===side)return attackers;
+  for(let from=0;from<128;from++) {
+    if(!inside(from)){from+=7;continue;}
+    const pc=p.board[from];
+    if(pc==='.'||colorOf(pc)!==side||!pieceAttacksSquare(p.board,from,target,pc))continue;
+    const test=clone(p);
+    test.board[target]='.';
+    test.board[from]='.';
+    test.board[target]=pc;
+    test.turn=side;
+    if(!inCheck(test,side))attackers.push({square:sqName(from),piece:pc.toLowerCase()});
+  }
+  return attackers;
+}
+function legalDefendersOf(p,target,side) {
+  const defenders=[];
+  const victim=p.board[target];
+  if(victim==='.'||colorOf(victim)!==side)return defenders;
+  for(let from=0;from<128;from++) {
+    if(!inside(from)){from+=7;continue;}
+    const pc=p.board[from];
+    if(pc==='.'||colorOf(pc)!==side||!pieceAttacksSquare(p.board,from,target,pc))continue;
+    const test=clone(p);
+    test.board[target]='.';
+    test.board[from]='.';
+    test.board[target]=pc;
+    test.turn=side;
+    if(!inCheck(test,side))defenders.push({square:sqName(from),piece:pc.toLowerCase()});
+  }
+  return defenders;
+}
+function analyzeTacticalStatus(fen) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const pressured=[];
+  for(let target=0;target<128;target++) {
+    if(!inside(target)){target+=7;continue;}
+    const pc=p.board[target];
+    if(pc==='.'||pc.toLowerCase()==='p'||pc.toLowerCase()==='k')continue;
+    const side=colorOf(pc), foe=enemy(side);
+    const attackers=legalAttackersTo(p,target,foe);
+    if(!attackers.length)continue;
+    const defenders=legalDefendersOf(p,target,side);
+    const seeValues=attackers.map(attacker=>{
+      const from=parseSq(attacker.square);
+      const capture={from,to:target,flags:'',promo:null};
+      return {attacker:attacker.square,see:see(p,{...capture,flags:''})};
+    });
+    pressured.push({square:sqName(target),piece:pc.toLowerCase(),side,
+      attackers,defenders,attackerCount:attackers.length,defenderCount:defenders.length,
+      balance:attackers.length-defenders.length,
+      status:attackers.length>defenders.length?'overloaded-defense':
+        attackers.length===defenders.length?'contested':'supported',
+      captureEstimates:seeValues});
+  }
+  return {sideToMove:p.turn,pressured};
+}
 function tacticalMotifReport(before,after,move) {
   const side=before.turn, foe=enemy(side), moved=after.board[move.to];
   const direct=[],discovered=[];
@@ -1520,11 +1581,11 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.30.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.31.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
-   analyzeMinorActivity, analyzePawnStructure,
+   analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus,
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
   endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p),insufficientMaterial:insufficientMaterial(p)};},
