@@ -310,14 +310,18 @@ function evaluate(p) {
       if(!pawns[c].some(x=>Math.abs(x.file-q.file)===1)) score-=sign*4;
     }
   }
-  // Tactical awareness: modest penalty for attacked, undefended pieces.
+  // A genuinely undefended minor/major piece is a serious middlegame liability.
+  // Keep the penalty below its full material value: search and quiescence still
+  // decide whether a forcing counter-threat or tactical sequence compensates.
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=p.board[sq];
     if(pc==='.' || pc.toLowerCase()==='p' || pc.toLowerCase()==='k') continue;
     const c=colorOf(pc), sign=c==='w'?1:-1, type=pc.toLowerCase();
-    if(attacked(p,sq,enemy(c)) && !attacked(p,sq,c))
-      score-=sign*Math.min(55,Math.round(VALUES[type]*0.11));
+    if(attacked(p,sq,enemy(c)) && !attacked(p,sq,c)) {
+      const penalty=Math.min(300,Math.round(VALUES[type]*0.30));
+      score-=sign*penalty;
+    }
   }
   // Reward knights that create a real multi-piece fork threat.
   for(let sq=0;sq<128;sq++) {
@@ -432,6 +436,35 @@ function evaluate(p) {
     }
     if(!ownPawn) score+=sign*(type==='r'?(enemyPawn?12:22):(enemyPawn?3:6));
     if(type==='r' && (c==='w'?row===1:row===6)) score+=sign*10;
+  }
+  // Middlegame king safety: an exposed king on the central home files is
+  // a liability once the centre opens and the opponent retains heavy pieces.
+  // This is a graduated penalty, not a forced-castling rule.
+  for(const c of ['w','b']) {
+    const sign=c==='w'?1:-1, ksq=kingSquare(p,c);
+    if(ksq<0)continue;
+    const row=ksq>>4, file=ksq&7;
+    const homeBand=c==='w'?row>=6:row<=1;
+    if(!homeBand || file<3 || file>5 || phase<9)continue;
+    let openCentralFiles=0;
+    for(const f of [3,4]) {
+      let ownPawn=false, enemyPawn=false;
+      for(let r=0;r<8;r++) {
+        const piece=p.board[r*16+f];
+        if(piece===(c==='w'?'P':'p'))ownPawn=true;
+        if(piece===(c==='w'?'p':'P'))enemyPawn=true;
+      }
+      if(!ownPawn&&!enemyPawn)openCentralFiles++;
+      else if(!ownPawn||!enemyPawn)openCentralFiles+=0.5;
+    }
+    const enemyHeavy=phaseInfo.queens*(c==='w'?1:1)+phaseInfo.rooks*0.35;
+    let exposure=phase>=18?18:phase>=13?12:6;
+    exposure+=Math.round(openCentralFiles*18);
+    exposure+=Math.round(enemyHeavy*5);
+    const rights=c==='w'?(p.castle.includes('K')||p.castle.includes('Q')):
+      (p.castle.includes('k')||p.castle.includes('q'));
+    if(rights)exposure+=8;
+    score-=sign*Math.min(90,exposure);
   }
   // King-zone pressure: count distinct attacking pieces, weighted by type.
   for(const c of ['w','b']) {
@@ -1191,7 +1224,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
     return history+checkBonus+tactical+cctBonus;
   }
-  return (m.flags.startsWith('castle')?20:0)+checkBonus+tactical+cctBonus;
+  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
@@ -1576,7 +1609,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.32.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.33.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
