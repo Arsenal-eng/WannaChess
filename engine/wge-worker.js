@@ -1,48 +1,53 @@
 import { WGE } from './wge.js';
 
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
-  // Review is deliberately independent of the playing repertoire: a book
-  // move must never hide a stronger legal alternative from move classification.
+  // Compare both candidates from the SAME root position and side-to-move.
+  // This avoids mixing evaluations from opposite perspectives or different
+  // post-move positions, which made small search-depth differences misleading.
+  if(!WGE.legalMoves(beforeFen).some(move=>move.uci===uci))
+    return {kind:'unclear',lossCp:0,detail:'Ход для анализа не найден среди легальных ходов.'};
+
   const tiers=[
-    {depth:5,maxNodes:160000,timeMs:2800},
-    {depth:5,maxNodes:320000,timeMs:4600}
+    {depth:4,maxDepth:4,maxNodes:180000,timeMs:3200},
+    {depth:5,maxDepth:5,maxNodes:320000,timeMs:4800}
   ];
   let best=null, played=null, tierUsed=0;
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
     const limits=tiers[tier];
-    if(!best || best.depth<3) best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
-    if(!played || played.depth<3) played=WGE.bestMove(afterFen,{...limits,useBook:false,fastMode:true});
+    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
+    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true,searchMoves:[uci]});
 
-    // A depth-3 result with a large apparent loss is not merely "good
-    // enough": it is exactly where selective search can mis-rank an unusual
-    // opening move. Spend the stronger tier on BOTH positions so the scores
-    // remain comparable, rather than immediately returning Unclear.
-    const currentDepth=best&&played?Math.min(best.depth,played.depth):0;
-    const currentLoss=best&&played?Math.max(0,Math.min(30000,best.score+played.score)):0;
-    const unstablePreliminary=currentDepth===3 && best.move!==uci && currentLoss>80;
-    if(unstablePreliminary && tier+1<tiers.length) {
-      const strongerLimits=tiers[tier+1];
-      best=WGE.bestMove(beforeFen,{...strongerLimits,useBook:false,fastMode:true});
-      played=WGE.bestMove(afterFen,{...strongerLimits,useBook:false,fastMode:true});
+    // Never compare scores from different completed depths. If either search
+    // stopped early, retry both at the same completed depth with the stronger
+    // budget; otherwise keep the result explicitly uncertain.
+    const commonDepth=Math.min(best.depth,played.depth);
+    if(commonDepth>=3 && best.depth!==played.depth) {
+      const matched={...limits,depth:commonDepth,maxDepth:commonDepth};
+      best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:true});
+      played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:true,searchMoves:[uci]});
     }
-    if(best.depth>=3 && played.depth>=3 && !unstablePreliminary) break;
+    if(best.depth>=3 && best.depth===played.depth) break;
   }
   if(!best || !played || !best.depth || !played.depth)
-    return {kind:'pending',lossCp:0,detail:'Недостаточно данных поиска'};
-  // Scores are from the side-to-move perspective in each position.
-  const lossCp=Math.max(0,Math.min(30000,best.score+played.score));
+    return {kind:'unclear',lossCp:0,detail:'Недостаточно данных поиска.'};
+
   const depth=Math.min(best.depth,played.depth);
   const diagnostics={bestMove:best.move,playedMove:uci,depth,
     depthBefore:best.depth,depthAfter:played.depth,
     nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed};
-  if(depth<3) return {kind:'unclear',lossCp,...diagnostics,
-    detail:'После расширенного поиска не достигнута глубина 3 (до хода: '+best.depth+', после: '+played.depth+'). Узлы: '+best.nodes+'/'+played.nodes+'. Оценка оставлена неопределённой.'};
-  const isPreliminary=depth===3;
-  if(isPreliminary && best.move!==uci && lossCp>80)
-    return {kind:'unclear',lossCp,...diagnostics,
-      detail:'Предварительная оценка на глубине 3 слишком нестабильна для вердикта. Потеря: '+(lossCp/100).toFixed(2)+' пешки; узлы: '+best.nodes+'/'+played.nodes+'.'};
+  if(best.depth!==played.depth || depth<3)
+    return {kind:'unclear',lossCp:0,...diagnostics,
+      detail:'Поиск не смог сравнить варианты на одинаковой глубине (до: '+best.depth+', сыгранный ход: '+played.depth+'). Оценка не выставлена.'};
+
+  // Both scores are now from the mover's perspective at the same root.
+  const lossCp=Math.max(0,Math.min(30000,best.score-played.score));
   const isBest=best.move===uci;
+  const isPreliminary=depth===3;
+  if(isPreliminary && !isBest && lossCp>80)
+    return {kind:'unclear',lossCp,...diagnostics,
+      detail:'Предварительная оценка на глубине 3 слишком нестабильна для вердикта. Потеря: '+(lossCp/100).toFixed(2)+' пешки.'};
+
   let kind;
   if(isBest) kind='best';
   else if(isPreliminary && lossCp<=35) kind='excellent';
@@ -52,10 +57,9 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   else if(lossCp<=100) kind='inaccuracy';
   else if(lossCp<=250) kind='mistake';
   else kind='blunder';
+
   let detail='Потеря относительно лучшего найденного хода: '+(lossCp/100).toFixed(2)+' пешки. Лучший вариант WGE: '+best.move+'.';
   detail+=(isPreliminary?' Предварительная оценка.':'')+' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
-  // Brilliant is a rare, evidence-based label, never a reward for an unusual
-  // developing move. Require a real accepted sacrifice and deeper confirmation.
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
       {depth:5,timeMs:2600,maxNodes:140000,useBook:false,fastMode:true});
