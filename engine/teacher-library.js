@@ -158,6 +158,7 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
 }
 
 export function createTeacherLibrary(input={}) {
+  input=input&&typeof input==='object'?input:{};
   const games=Array.isArray(input.games)?input.games.slice(-500):[];
   const known=new Set();
   const clean=[];
