@@ -3,6 +3,7 @@ import { trainingGameSetup } from './training-game-setup.js';
 import { createTrainingCandidate, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
+import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -495,6 +496,31 @@ export function runTacticalTrainingTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),sample:line};
 }
 
+
+export function runAdaptiveCurriculumTests(engine = WGE) {
+  const drills=[
+    {id:'fork-a',fen:'4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1',solution:'f5d6',motifs:['fork'],phase:'middlegame',lossCp:250},
+    {id:'fork-b',fen:'4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1',solution:'f5d6',motifs:['fork'],phase:'middlegame',lossCp:180},
+    {id:'pin-c',fen:'4k3/8/8/8/8/8/4R3/4K2r w - - 0 1',solution:'e2e8',motifs:['pin'],phase:'endgame',lossCp:120},
+    {id:'fork-a',fen:'4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1',solution:'f5d6',motifs:['fork'],phase:'middlegame',lossCp:250}
+  ];
+  const curriculum=selectAdaptiveCurriculum(drills,3);
+  const params=engine.getEvaluationParameters();
+  const exam=runTacticalCurriculumExam(engine,params,params,[{
+    id:'exam-fork',fen:'4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1',
+    solution:'f5d6',motifs:['fork'],phase:'middlegame'
+  }],{depth:1,maxDepth:1,maxNodes:10000,timeMs:1000,useBook:false,fastMode:true});
+  const restored=JSON.stringify(engine.getEvaluationParameters())===JSON.stringify(params);
+  const cases=[
+    ['selects a bounded curriculum with unique drill IDs',curriculum.length===3&&new Set(curriculum.map(x=>x.id)).size===3],
+    ['prioritizes severe mistakes in the adaptive curriculum',curriculum[0].id==='fork-a'&&curriculum[0].curriculumPriority>0],
+    ['runs a candidate tactical exam at matched Champion depth',exam.completed===1&&exam.positions===1&&exam.solved===1],
+    ['restores Champion parameters after the tactical exam',restored]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),curriculum:curriculum.map(x=>x.id),exam};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -516,6 +542,7 @@ export function runAllWGETests(engine = WGE) {
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
-    tacticalTraining: runTacticalTrainingTests(engine)
+    tacticalTraining: runTacticalTrainingTests(engine),
+    adaptiveCurriculum: runAdaptiveCurriculumTests(engine)
   };
 }
