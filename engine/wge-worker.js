@@ -38,9 +38,15 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     return {kind:'unclear',lossCp:0,detail:'Недостаточно данных поиска.'};
 
   const depth=Math.min(best.depth,played.depth);
+  const mover=beforeFen.split(' ')[1]==='b'?'b':'w';
+  const defenseBefore=WGE.analyzeDefensiveIntegrity(beforeFen)[mover];
+  const defenseAfter=WGE.analyzeDefensiveIntegrity(afterFen)[mover];
+  const newlyHanging=(defenseAfter?.vulnerable||[]).filter(piece=>
+    piece.risk==='hanging'&&!(defenseBefore?.vulnerable||[]).some(old=>old.square===piece.square&&old.risk==='hanging'));
   const diagnostics={bestMove:best.move,playedMove:uci,depth,
     depthBefore:best.depth,depthAfter:played.depth,
-    nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed};
+    nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed,
+    defensiveIntegrity:{before: defenseBefore,after:defenseAfter,newlyHanging}};
   if(best.depth!==played.depth || depth<3)
     return {kind:'unclear',lossCp:0,...diagnostics,
       detail:'Поиск не смог сравнить варианты на одинаковой глубине (до: '+best.depth+', сыгранный ход: '+played.depth+'). Оценка не выставлена.'};
@@ -64,6 +70,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   else kind='blunder';
 
   let detail='Потеря относительно лучшего найденного хода: '+(lossCp/100).toFixed(2)+' пешки. Лучший вариант WGE: '+best.move+'.';
+  if(newlyHanging.length)detail+=' DIS: ход оставляет под легальным ударом новые фигуры: '+newlyHanging.map(piece=>piece.piece.toUpperCase()+' на '+piece.square).join(', ')+'.';
   detail+=(isPreliminary?' Предварительная оценка.':'')+' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
