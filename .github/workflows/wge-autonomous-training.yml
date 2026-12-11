@@ -1,0 +1,40 @@
+name: WGE Autonomous Training
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wge-autonomous-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - name: Check out Champion and training state
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run one autonomous training batch
+        run: node engine/autonomous-trainer.js
+      - name: Save Champion, candidate checkpoint and report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add engine/wge-trained-params.js engine/training/autonomous-state.json engine/training/latest-report.json
+          if git diff --cached --quiet; then
+            echo "No training state changes."
+          else
+            git commit -m "WGE autonomous training checkpoint"
+            git push
+          fi
