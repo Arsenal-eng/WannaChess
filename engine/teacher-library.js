@@ -211,16 +211,22 @@ export function summarizeTeacherLibrary(libraryInput) {
   const library=createTeacherLibrary(libraryInput);
   const sources={};
   for(const game of library.games) {
-    const stats=sources[game.source]||={games:0,positions:0,phases:{opening:0,middlegame:0,endgame:0},motifs:{},materialCommitments:0};
+    const stats=sources[game.source]||={games:0,positions:0,phases:{opening:0,middlegame:0,endgame:0},motifs:{},exposedPieces:0,positionalImprovements:0,kingwardManeuvers:0,centralPawnBreaks:0,planDeltaTotal:0,planDeltaCount:0};
     stats.games++;
     for(const item of game.positions||[]) {
       stats.positions++;
       if(Object.hasOwn(stats.phases,item.phase))stats.phases[item.phase]++;
       for(const motif of item.motifs||[])stats.motifs[motif]=(stats.motifs[motif]||0)+1;
-      if((item.motifs||[]).includes('material-commitment'))stats.materialCommitments++;
+      if((item.motifs||[]).includes('exposed-piece'))stats.exposedPieces++;
+      if((item.motifs||[]).includes('positional-improvement'))stats.positionalImprovements++;
+      if((item.motifs||[]).includes('kingward-maneuver'))stats.kingwardManeuvers++;
+      if((item.motifs||[]).includes('central-pawn-break'))stats.centralPawnBreaks++;
+      if(Number.isFinite(item.planDelta)){stats.planDeltaTotal+=item.planDelta;stats.planDeltaCount++;}
     }
   }
   for(const stats of Object.values(sources)) {
+    stats.averagePlanDelta=stats.planDeltaCount?Number((stats.planDeltaTotal/stats.planDeltaCount).toFixed(2)):null;
+    delete stats.planDeltaTotal;delete stats.planDeltaCount;
     stats.topMotifs=Object.entries(stats.motifs).map(([motif,count])=>({motif,count}))
       .sort((a,b)=>b.count-a.count||a.motif.localeCompare(b.motif)).slice(0,8);
   }
