@@ -4,7 +4,7 @@ import { createTrainingCandidate, focusParametersForPatterns, TRAINABLE_PARAMETE
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
-import { scoreToCentipawns, parseStockfishInfo, classifyTeacherLoss } from './stockfish-teacher.js';
+import { scoreToCentipawns, parseStockfishInfo, classifyTeacherLoss, calculateTeacherLoss } from './stockfish-teacher.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -577,6 +577,10 @@ export function runStockfishTeacherTests() {
   const cases=[
     ['parses Stockfish depth, centipawn score and PV',!!info&&info.depth===13&&info.scoreCp===-42&&info.pv[0]==='e2e4'],
     ['converts mate scores into ordered decisive centipawn bands',scoreToCentipawns('mate',3)===29997&&scoreToCentipawns('mate',-3)===-29997],
+    ['does not mistake mate-distance changes for ordinary centipawn loss',
+      calculateTeacherLoss({scoreType:'mate',scoreCp:-29995},{scoreType:'mate',scoreCp:-29997})===30000&&
+      calculateTeacherLoss({scoreType:'mate',scoreCp:-29995},{scoreType:'mate',scoreCp:-29993})===0&&
+      calculateTeacherLoss({scoreType:'mate',scoreCp:29997},{scoreType:'mate',scoreCp:29995})===0],
     ['parses forced-mate info lines',!!mate&&mate.scoreType==='mate'&&mate.scoreCp===-29997],
     ['classifies external move loss using bounded thresholds',
       classifyTeacherLoss(20)==='sound'&&classifyTeacherLoss(75)==='inaccuracy'&&
