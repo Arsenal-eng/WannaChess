@@ -158,7 +158,7 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
           signals.push('central-pawn-break');
         positions.push({id:source.toLowerCase().replace(/\s+/g,'-')+'-g'+(gameIndex+1)+'-p'+plies,
           source,sourceSide,fen,move,phase:classifyPhase(engine,fen),
-          motifs:signals,materialBefore,materialAfter,planDelta,
+          motifs:signals,materialBefore:beforeMaterial,materialAfter:afterMaterial,planDelta,
           history:history.slice(-150)});
         fen=after;
       } else {
