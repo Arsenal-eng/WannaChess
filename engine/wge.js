@@ -196,6 +196,29 @@ function analyzeMinorActivity(fen) {
   return {side:p.turn,pieces};
 }
 
+function pawnStructureProfile(p,color) {
+  const own=color==='w'?'P':'p';
+  const squares=[];
+  const files=Array(8).fill(0);
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    if(p.board[sq]===own) { squares.push(sq); files[sq&7]++; }
+  }
+  let doubled=0,isolated=0,connected=0;
+  for(const sq of squares) {
+    const file=sq&7,row=sq>>4;
+    if(files[file]>1 && !squares.some(other=>other<sq && (other&7)===file)) doubled+=files[file]-1;
+    const hasNeighborFile=(file>0&&files[file-1]>0)||(file<7&&files[file+1]>0);
+    if(!hasNeighborFile) isolated++;
+    if(squares.some(other=>other!==sq && Math.abs((other&7)-file)===1 && Math.abs((other>>4)-row)<=1)) connected++;
+  }
+  const score=-14*doubled-12*isolated+7*connected;
+  return {color,pawns:squares.length,fileCounts:files,doubled,isolated,connected,score,squares:squares.map(sqName)};
+}
+function analyzePawnStructure(fen) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  return {white:pawnStructureProfile(p,'w'),black:pawnStructureProfile(p,'b')};
+}
 function evaluate(p) {
   if(insufficientMaterial(p))return 0;
   let score=0;
@@ -263,6 +286,8 @@ function evaluate(p) {
       centralInfluence[c]+=activity.central;
     }
   }
+  // Penalize durable pawn-structure weaknesses and reward connected chains.
+  for(const c of ['w','b']) score+=(c==='w'?1:-1)*pawnStructureProfile(p,c).score;
   // Reward a central pawn that is under attack but adequately defended.
   // This helps the search value real support rather than random piece shuffling.
   for(const c of ['w','b']) {
@@ -1490,11 +1515,11 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.29.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.30.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
-   analyzeMinorActivity,
+   analyzeMinorActivity, analyzePawnStructure,
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
   endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p),insufficientMaterial:insufficientMaterial(p)};},
