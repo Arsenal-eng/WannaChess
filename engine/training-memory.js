@@ -175,6 +175,7 @@ export function summarizeLearningMemory(memoryInput) {
     }
   }
   const tacticalDrills = buildTacticalDrills(memory.reviewed, 200);
+  const teacherDrillCount = tacticalDrills.filter(item => item.sourceEngine === 'Stockfish 19').length;
   const topErrorPatterns = rankPatterns(patterns);
   const topSuccessfulPatterns = rankPatterns(successfulPatterns);
   const topErrorPatternsByPhase = Object.fromEntries(
@@ -200,6 +201,7 @@ export function summarizeLearningMemory(memoryInput) {
     teacherCategories,
     teacherByActor,
     teacherErrorPatterns: rankPatterns(teacherPatterns),
+    teacherDrillCount,
     tacticalDrills
   };
 }
