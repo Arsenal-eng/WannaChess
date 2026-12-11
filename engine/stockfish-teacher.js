@@ -20,9 +20,19 @@ export function parseStockfishInfo(line) {
     depth: Number(depthMatch[1]),
     scoreCp: scoreToCentipawns(scoreMatch[1], scoreMatch[2]),
     scoreType: scoreMatch[1],
+    mateIn: scoreMatch[1] === 'mate' ? Number(scoreMatch[2]) : null,
     pv: pvMatch ? pvMatch[1].trim().split(/\s+/).slice(0, 16) : [],
     bound: /\b(lowerbound|upperbound)\b/.test(line)
   };
+}
+
+export function calculateTeacherLoss(best, played) {
+  if (!best || !played || !Number.isFinite(best.scoreCp) || !Number.isFinite(played.scoreCp)) return null;
+  if (best.scoreType === 'mate' && best.scoreCp > 0 &&
+      played.scoreType === 'mate' && played.scoreCp > 0) return 0;
+  if (best.scoreType === 'mate' && best.scoreCp < 0 &&
+      played.scoreType === 'mate' && played.scoreCp < best.scoreCp) return 30000;
+  return Math.max(0, best.scoreCp - played.scoreCp);
 }
 
 export function classifyTeacherLoss(lossCp) {
@@ -180,7 +190,7 @@ export class StockfishTeacher {
     }
     const best=await this.search(fen);
     const played=playedMove===best.bestMove?best:await this.search(fen,playedMove);
-    const lossCp=Math.max(0,best.scoreCp-played.scoreCp);
+    const lossCp=calculateTeacherLoss(best,played);
     return {
       source:'Stockfish 19',
       depth:Math.min(best.depth,played.depth),
