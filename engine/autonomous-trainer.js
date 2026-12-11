@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import { WGE } from './wge.js';
 import { trainingGameSetup } from './training-game-setup.js';
-import { createTrainingCandidate } from './training-candidate.js';
+import { createTrainingCandidate, focusParametersForPatterns } from './training-candidate.js';
 import { analyzeTacticalLine } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
 import { addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
@@ -188,8 +188,12 @@ async function main(){
   // The committed parameter module is the source of truth for the active Champion.
   state.champion=baseline;
   if(!state.candidate){
-    const proposal=createTrainingCandidate(state.champion);
-    state.candidate={id:'candidate-'+Date.now(),parameters:proposal.parameters,mutation:proposal.mutation,result:blankResult(),games:[]};
+    const priorLearning=summarizeLearningMemory(state.learningMemory);
+    const focusParameters=focusParametersForPatterns(priorLearning.topErrorPatterns);
+    const proposal=createTrainingCandidate(state.champion,Math.random,focusParameters);
+    state.candidate={id:'candidate-'+Date.now(),parameters:proposal.parameters,mutation:proposal.mutation,
+      focusParameters,focusPatterns:priorLearning.topErrorPatterns.slice(0,5),
+      result:blankResult(),games:[]};
   }
   const candidate=state.candidate;
   const batch=[],newPositions=[];
@@ -235,7 +239,8 @@ async function main(){
       draws:batch.filter(x=>x.outcome==='draw').length,losses:batch.filter(x=>x.outcome==='loss').length,
       fallbackMoves:batch.reduce((sum,x)=>sum+(x.fallbackMoves||0),0)},
     cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
-    mutation:candidate.mutation||null,pairedMatches:summarizePairs(candidate.games),
+    mutation:candidate.mutation||null,mutationFocus:{parameters:candidate.focusParameters||[],
+      patterns:candidate.focusPatterns||[]},pairedMatches:summarizePairs(candidate.games),
     learning:{...learningSummary,reviewsThisRun:learningResult.applied,
       tacticalDrillCount:learningSummary.tacticalDrills.length,
       tacticalDrills:learningSummary.tacticalDrills.slice(0,8),reviewBatch:learningReviews,
