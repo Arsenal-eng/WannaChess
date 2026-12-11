@@ -1,3 +1,11 @@
+## WGE 0.27.0: Active Defensive Counterattacks
+
+- Extended counter-threat ordering for positions where a valuable friendly piece is already attacked. A candidate move receives an ordering bonus when it creates a new attack on one of the enemy pieces applying that pressure.
+- Counterattacks against queens and rooks receive larger ordering bonuses; a counterattack that also gives check receives an additional forcing bonus.
+- The bonus is capped and remains a move-ordering heuristic. It does not declare the counterattack sound, override exposure penalties, or remove passive defenses from search. Alpha-beta search still evaluates the opponent's legal replies and resulting position.
+- WGE.analyzeCCT(fen) now reports candidate counterattacks separately, including the move, number of enemy attackers hit, and ordering bonus. This is diagnostic information, not a tactical proof.
+- This is not yet a full mate-threat solver or a general defense planner. Search depth, quiescence and tactical validation still determine whether the counterattack works.
+
 ## WGE 0.26.0: Counterattack Defense (CAD)
 
 - When WGE is in check, legal evasions that also give check are now searched ahead of routine interpositions and king retreats. Capturing the checking piece remains the first ordering priority.
