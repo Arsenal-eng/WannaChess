@@ -100,7 +100,17 @@ function reviewLearningPositions(memory,champion){
     if((integrity?.hangingValue||0)>0)motifs.push('hanging-valuable-piece');
     if((integrity?.overloadedValue||0)>0)motifs.push('overloaded-defense');
     if((integrity?.kingZoneAttacks||0)>=4)motifs.push('king-zone-pressure');
-    if(!motifs.length)motifs.push('no-obvious-defensive-motif');
+
+    // Record tactical motifs created by the actual played move, not just
+    // static vulnerabilities that happen to exist in the root position.
+    const tactical=WGE.analyzeTactics(item.fen,item.move);
+    const tacticalMotifs=tactical?.motifs;
+    if((tacticalMotifs?.fork||[]).length)motifs.push('fork');
+    if((tacticalMotifs?.discoveredAttacks||[]).length)motifs.push('discovered-attack');
+    if((tacticalMotifs?.pins||[]).length)motifs.push('pin');
+    if((tacticalMotifs?.deflections||[]).length)motifs.push('deflection');
+    if(tacticalMotifs?.givesCheck)motifs.push('forcing-check');
+    if(!motifs.length)motifs.push('no-obvious-tactical-motif');
     const fullmove=Number(item.fen.split(' ')[5])||1;
     const phaseInfo=WGE.endgameInfo(item.fen);
     const positionPhase=phaseInfo.phase<=8?'endgame':fullmove<=10?'opening':'middlegame';
