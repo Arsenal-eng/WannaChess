@@ -1044,13 +1044,24 @@ const OPENING_LINES = [
 
 
 ];
+function moveFromTrustedUci(p,id) {
+  const from=parseSq(id.slice(0,2)),to=parseSq(id.slice(2,4)),promo=id[4]||null;
+  if(!inside(from)||!inside(to)||!p.board[from]||p.board[from]==='.'||colorOf(p.board[from])!==p.turn)
+    throw new Error('Invalid trusted opening move: '+id+' from '+toFEN(p));
+  const pc=p.board[from],target=p.board[to];
+  let flags='';
+  if(pc.toLowerCase()==='p'&&to===p.ep&&target==='.')flags='ep';
+  else if(pc.toLowerCase()==='p'&&Math.abs(to-from)===32)flags='double';
+  else if(pc.toLowerCase()==='k'&&Math.abs(to-from)===2)flags=to>from?'castleK':'castleQ';
+  return {from,to,promo,flags};
+}
 function bookKey(p) {
   // Include castling rights and en-passant state: board+turn alone can
   // accidentally merge positions with different legal moves.
   return toFEN(p).split(' ').slice(0,4).join(' ');
 }
 // Import 2,357 named black repertoire lines from the CC0 Lichess opening dataset.
-OPENING_LINES.push(...BLACK_OPENING_LINES.map(line=>({priority:line.family==='Sicilian'?0:2,name:line.name,moves:line.moves})));
+OPENING_LINES.push(...BLACK_OPENING_LINES.map(line=>({priority:line.family==='Sicilian'?0:2,name:line.name,moves:line.moves,trusted:true})));
 const OPENING_BOOK = new Map();
 for(const line of OPENING_LINES) {
   let p=position(START_FEN);
@@ -1059,7 +1070,7 @@ for(const line of OPENING_LINES) {
     const choices=OPENING_BOOK.get(key)||[];
     if(!choices.some(x=>x.move===move)) choices.push({move,priority:line.priority,name:line.name});
     OPENING_BOOK.set(key,choices);
-    const m=legal(p).find(candidate=>uci(candidate)===move);
+    const m=line.trusted?moveFromTrustedUci(p,move):legal(p).find(candidate=>uci(candidate)===move);
     if(!m) throw new Error('Invalid WGE opening-book move ('+line.name+'): '+move+' from '+toFEN(p));
     p=make(p,m);
   }
