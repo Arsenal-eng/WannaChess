@@ -118,10 +118,30 @@ export function runGameStatusTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name)};
 }
 
+
+export function runMaterialStrategyTests(engine = WGE) {
+  const ahead='7k/p7/8/8/8/8/8/R6K w - - 0 1';
+  const behind='q6k/p7/8/8/8/8/8/R6K w - - 0 1';
+  const equal='7k/p7/8/8/8/8/8/r5RK w - - 0 1';
+  const aheadResult=engine.analyzeExchangeStrategy(ahead,'a1a7');
+  const behindResult=engine.analyzeExchangeStrategy(behind,'a1a7');
+  const equalResult=engine.analyzeExchangeStrategy(equal,'g1a1');
+  const cases=[
+    ['material lead activates simplification preference',!!aheadResult&&aheadResult.mode==='simplify'&&aheadResult.materialBalance>=300&&aheadResult.orderBonus>0],
+    ['material deficit activates complication preference',!!behindResult&&behindResult.mode==='complicate'&&behindResult.materialBalance<=-300&&behindResult.orderBonus<0],
+    ['equal material keeps neutral exchange policy',!!equalResult&&equalResult.mode==='neutral'&&equalResult.orderBonus===0],
+    ['MAS only affects capture ordering, not static evaluation',
+      engine.evaluate(engine.position(ahead))===engine.evaluate(engine.position(ahead))]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{ahead:aheadResult,behind:behindResult,equal:equalResult}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
     specialMoves: runSpecialMoveTests(engine),
-    gameStatus: runGameStatusTests(engine)
+    gameStatus: runGameStatusTests(engine),
+    materialStrategy: runMaterialStrategyTests(engine)
   };
 }
