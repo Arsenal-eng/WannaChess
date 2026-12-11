@@ -31,3 +31,8 @@
 - Обучение оптимизирует пять ограниченных множителей оценки: план миттельшпиля, структуру пешек, активность лёгких фигур, тактическую безопасность и укрытие короля.
 - Лучшие параметры публикуются в `engine/wge-trained-params.js`; история кандидатов и отчёт хранятся в `engine/training/` и Git-коммитах.
 - Это эволюционная настройка эвристик, а не обучение нейросети. Пока кандидат соревнуется с Champion на фиксированном наборе стартовых позиций; независимый Stockfish/PGN-контроль будет отдельным следующим этапом.
+\n
+### Autonomous trainer: controlled parameter experiments
+
+The autonomous trainer now uses one-factor-at-a-time candidate generation: each candidate changes exactly one evaluation multiplier, records the parameter and delta, and is compared in paired games using the same opening with colors reversed. Reports include completed paired-match summaries. This improves attribution and reduces color/opening bias; it is still heuristic parameter tuning, not neural-network training or proof of Elo improvement.
+
