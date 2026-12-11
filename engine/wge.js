@@ -957,6 +957,46 @@ function analyzeTacticalStatus(fen) {
   }
   return {sideToMove:p.turn,pressured};
 }
+
+function analyzeDefensiveIntegrity(fen,color=null) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const sides=color?[color]:['w','b'];
+  const reports={};
+  for(const side of sides) {
+    const foe=enemy(side),vulnerable=[],kingSq=kingSquare(p,side);
+    let hangingValue=0,overloadedValue=0,kingZoneAttacks=0,kingZoneChecks=0;
+    for(let target=0;target<128;target++) {
+      if(!inside(target)){target+=7;continue;}
+      const pc=p.board[target];
+      if(pc==='.'||colorOf(pc)!==side)continue;
+      const type=pc.toLowerCase(),value=VALUES[type]||0;
+      if(type==='p'||type==='k'||value<300)continue;
+      const attackers=legalAttackersTo(p,target,foe);
+      if(!attackers.length)continue;
+      const defenders=legalDefendersOf(p,target,side);
+      const leastAttacker=Math.min(...attackers.map(a=>VALUES[a.piece]));
+      const risk=leastAttacker<value ? (defenders.length===0?'hanging':attackers.length>=defenders.length?'overloaded':'pressured') : 'contested';
+      if(risk==='hanging')hangingValue+=value;
+      else if(risk==='overloaded')overloadedValue+=value;
+      vulnerable.push({square:sqName(target),piece:type,value,attackers,defenders,
+        leastAttacker,risk});
+    }
+    if(kingSq>=0) {
+      const kr=kingSq>>4,kf=kingSq&7;
+      for(let dr=-1;dr<=1;dr++)for(let df=-1;df<=1;df++) {
+        const row=kr+dr,file=kf+df;
+        if(row<0||row>7||file<0||file>7)continue;
+        const sq=row*16+file;
+        if(attacked(p,sq,foe))kingZoneAttacks++;
+      }
+      if(inCheck(p,side))kingZoneChecks=1;
+    }
+    reports[side]={kingInCheck:!!kingZoneChecks,kingZoneAttacks,
+      hangingValue,overloadedValue,vulnerable};
+  }
+  return {sideToMove:p.turn,white:reports.w||null,black:reports.b||null};
+}
+
 function tacticalMotifReport(before,after,move) {
   const side=before.turn, foe=enemy(side), moved=after.board[move.to];
   const direct=[],discovered=[];
@@ -1669,11 +1709,11 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.35.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.36.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
-   analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus,
+   analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
