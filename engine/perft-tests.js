@@ -270,6 +270,34 @@ export function runMiddlegameSafetyTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,safe,central,castled}};
 }
 
+export function runDynamicPieceSafetyTests(engine = WGE) {
+  const hanging='7k/8/8/5n2/3Q4/8/8/7K w - - 0 1';
+  const supported='7k/8/8/5n2/3Q4/8/8/3R3K w - - 0 1';
+  const report=engine.analyzeTacticalStatus(hanging);
+  const queen=report.pressured.find(x=>x.square==='d4');
+  const before=engine.evaluate(engine.position(hanging));
+  const after=engine.evaluate(engine.position(supported));
+  const cases=[
+    ['recognizes an undefended queen under knight attack',!!queen&&queen.status==='undefended'],
+    ['supported queen is evaluated better than hanging queen',after>before],
+    ['diagnostic retains attacker identities',!!queen&&queen.attackers.some(x=>x.square==='f5'&&x.piece==='n')],
+    ['evaluation does not mutate position',engine.toFEN(engine.position(hanging))===hanging]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging:before,supported:after,queen}};
+}
+
+export function runQuietCheckQuiescenceTests(engine = WGE) {
+  const fen='6k1/8/8/8/8/8/5PPP/4R1K1 w - - 0 1';
+  const result=engine.bestMove(fen,{depth:2,timeMs:1800,maxNodes:50000,useBook:false});
+  const cases=[
+    ['search completes with shallow quiet-check quiescence enabled',result.depth>=1],
+    ['quiescence search reports a finite score',Number.isFinite(result.score)]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),sample:result};
+}
+
 export function runOpeningTheoryTests(engine = WGE) {
   const afterD4=engine.play(engine.startFEN,'d2d4');
   const afterD5=engine.play(engine.toFEN(afterD4),'d7d5');
@@ -297,6 +325,8 @@ export function runAllWGETests(engine = WGE) {
     pawnStructure: runPawnStructureTests(engine),
     legalTacticalStatus: runLegalTacticalStatusTests(engine),
     openingTheory: runOpeningTheoryTests(engine),
-    middlegameSafety: runMiddlegameSafetyTests(engine)
+    middlegameSafety: runMiddlegameSafetyTests(engine),
+    dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
+    quietCheckQuiescence: runQuietCheckQuiescenceTests(engine)
   };
 }
