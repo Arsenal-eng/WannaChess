@@ -3,6 +3,7 @@ import { WGE } from './wge.js';
 import { trainingGameSetup } from './training-game-setup.js';
 import { createTrainingCandidate } from './training-candidate.js';
 import { analyzeTacticalLine } from './tactical-training.js';
+import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
 import { addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 
 const STATE_PATH = new URL('./training/autonomous-state.json', import.meta.url);
@@ -206,6 +207,11 @@ async function main(){
   const learningResult=applyLearningReviews(state.learningMemory,learningReviews);
   state.learningMemory=learningResult.memory;
   const learningSummary=summarizeLearningMemory(state.learningMemory);
+  const tacticalCurriculum=selectAdaptiveCurriculum(learningSummary.tacticalDrills,12);
+  const tacticalExam=runTacticalCurriculumExam(
+    WGE,state.champion,candidate.parameters,tacticalCurriculum,
+    {...REVIEW_SEARCH,maxPositions:12}
+  );
   const verdict=decision(candidate.result);
   let promoted=false;
   if(verdict==='promote'){
@@ -232,9 +238,11 @@ async function main(){
     mutation:candidate.mutation||null,pairedMatches:summarizePairs(candidate.games),
     learning:{...learningSummary,reviewsThisRun:learningResult.applied,
       tacticalDrillCount:learningSummary.tacticalDrills.length,
-      tacticalDrills:learningSummary.tacticalDrills.slice(0,8),reviewBatch:learningReviews},
+      tacticalDrills:learningSummary.tacticalDrills.slice(0,8),reviewBatch:learningReviews,
+      adaptiveCurriculum:{selected:tacticalCurriculum.length,positions:tacticalCurriculum},
+      candidateTacticalExam:tacticalExam},
     champion:state.champion,candidate:state.candidate?.parameters||null,
-    note:'A bounded learning memory samples up to two positions per game and reviews up to 24 per run against the current Champion at equal depth 3. Reviews trace principal variations up to the searched depth, attach tactical motifs to each ply, and build capped drills from positions where the played move lost at least 100 centipawns; these drills are diagnostic and do not automatically alter evaluation parameters. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
+    note:'A bounded learning memory samples up to two positions per game and reviews up to 24 per run against the current Champion at equal depth 3. Reviews trace principal variations, build capped tactical drills from significant mistakes, select an adaptive curriculum weighted toward recurring motifs and underrepresented phases, and test candidate moves against Champion-weighted scores at matched depth. The tactical exam is diagnostic and does not automatically alter evaluation parameters or override tournament promotion. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
   await writeJson(REPORT_PATH,report);
   WGE.setEvaluationParameters(state.champion);
