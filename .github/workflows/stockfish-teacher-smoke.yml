@@ -1,0 +1,50 @@
+name: Stockfish 19 teacher smoke test
+
+on:
+  push:
+    paths:
+      - "engine/stockfish-teacher.js"
+      - ".github/workflows/stockfish-teacher-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stockfish-teacher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore Stockfish 19 binary cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/stockfish-19
+          key: stockfish-19-linux-x86-64-universal
+      - name: Download official Stockfish 19 when not cached
+        run: |
+          CACHE_DIR="$HOME/.cache/stockfish-19"
+          mkdir -p "$CACHE_DIR"
+          SF_BIN="$(find "$CACHE_DIR" -type f -name stockfish-linux-x86-64-universal -print -quit)"
+          if [ -z "$SF_BIN" ]; then
+            curl -L --fail --retry 3 \
+              "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz" \
+              -o /tmp/stockfish-19.tar.gz
+            tar -xzf /tmp/stockfish-19.tar.gz -C "$CACHE_DIR"
+            SF_BIN="$(find "$CACHE_DIR" -type f -name stockfish-linux-x86-64-universal -print -quit)"
+          fi
+          if [ -z "$SF_BIN" ]; then
+            echo "Could not locate the Stockfish 19 executable."
+            exit 1
+          fi
+          chmod +x "$SF_BIN"
+          echo "STOCKFISH_PATH=$SF_BIN" >> "$GITHUB_ENV"
+      - name: Check teacher syntax
+        run: node --check engine/stockfish-teacher.js
+      - name: Verify Stockfish 19 and restricted root-move analysis
+        run: node engine/stockfish-teacher.js --smoke-test
