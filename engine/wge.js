@@ -1028,8 +1028,11 @@ function twoPlySafetyAudit(p,m,child,side) {
           priority:safetyReplyPriority(responsePosition,position,followup,side)};
       }).filter(item=>item.priority>0)
         .sort((a,b)=>b.priority-a.priority);
-      let responseWorst=positionSafetyProfile(responsePosition,side).risk;
+      const ownLost=Math.max(0,materialFor(child,side)-materialFor(responsePosition,side));
+      const enemyLost=Math.max(0,materialFor(child,enemy(side))-materialFor(responsePosition,enemy(side)));
+      const responseMaterialLoss=Math.max(0,ownLost-enemyLost);
       let responseWorstProfile=positionSafetyProfile(responsePosition,side);
+      let responseWorst=responseMaterialLoss+responseWorstProfile.risk;
       let responseWorstMove=null,responseFollowups=[];
       if(responseGivesMate)responseWorst=-50000;
       else {
@@ -1051,10 +1054,7 @@ function twoPlySafetyAudit(p,m,child,side) {
           }
         }
       }
-      const ownLost=Math.max(0,materialFor(child,side)-materialFor(responsePosition,side));
-      const enemyLost=Math.max(0,materialFor(child,enemy(side))-materialFor(responsePosition,enemy(side)));
-      const responseMaterialLoss=Math.max(0,ownLost-enemyLost);
-      const responseScore=responseWorst<0?-50000:responseMaterialLoss+responseWorst;
+      const responseScore=responseWorst<0?-50000:responseWorst;
       examinedResponses++;
       if(responseScore<branchBest) {
         branchBest=responseScore;branchBestMove=uci(response);
@@ -1068,7 +1068,8 @@ function twoPlySafetyAudit(p,m,child,side) {
       worstFollowup:branchWorstFollowup,materialLost:branchMaterialLost,
       residualRisk:branchBestProfile?.risk||0,responseCount:responses.length,
       responsesTruncated:responses.length>MAX_RESPONSE_BRANCHES,
-      followupBranches:branchBestFollowups,branchScore:branchBest});
+      followupBranches:branchBestFollowups,followupCount:branchBestFollowups.length,
+      branchScore:branchBest});
     if(branchBest>worstBranchRisk) {
       worstBranchRisk=branchBest;worstReply=uci(reply);
       bestResponse=branchBestMove;worstFollowup=branchWorstFollowup;
