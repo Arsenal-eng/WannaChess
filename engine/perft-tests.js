@@ -6,6 +6,7 @@ import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
 import { scoreToCentipawns, parseStockfishInfo, classifyTeacherLoss, calculateTeacherLoss } from './stockfish-teacher.js';
 import { parseTeacherPgn, addTeacherGames, summarizeTeacherLibrary } from './teacher-library.js';
+import { calculateSprt, sprtCandidateDecision } from './sprt.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -617,6 +618,7 @@ export function runStockfishTeacherTests() {
   return {passed:true,checks:cases.map(([name])=>name)};
 }
 
+export function runSprtTests(){const neutral=calculateSprt({wins:10,draws:80,losses:10}),good=calculateSprt({wins:30,draws:30,losses:0}),bad=calculateSprt({wins:0,draws:30,losses:30}),cases=[['balanced WDL stays inside bounds',neutral.decision==='continue'],['strong evidence increases LLR',good.llr>neutral.llr],['weak evidence decreases LLR',bad.llr<neutral.llr],['uses observed draw rate',neutral.games===100&&neutral.drawRate===.8],['does not decide before minimum games',sprtCandidateDecision({wins:2,draws:18,losses:0}).verdict==='continue'],['promotes only after upper bound',sprtCandidateDecision({wins:30,draws:30,losses:0}).verdict==='promote'],['rejects after lower bound',sprtCandidateDecision({wins:0,draws:30,losses:30}).verdict==='reject']];for(const[n,p]of cases)requireTest(p,n);return{passed:true,checks:cases.map(x=>x[0]),samples:{neutral,good,bad}};}
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -642,6 +644,7 @@ export function runAllWGETests(engine = WGE) {
     adaptiveCurriculum: runAdaptiveCurriculumTests(engine),
     stockfishTeacher: runStockfishTeacherTests(),
     teacherLibrary: runTeacherLibraryTests(engine),
+    sprt: runSprtTests(),
     repetitionAwareSearch: runRepetitionAwareSearchTests(engine)
   };
 }
