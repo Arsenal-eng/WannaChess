@@ -1,3 +1,10 @@
+## WGE 0.23.0: played-game termination rules
+
+- Added `WGE.gameStatus(fen, history)` for checkmate, stalemate, insufficient material, automatic fivefold repetition, and the automatic 75-move draw.
+- Threefold repetition and the 50-move rule are reported as claimable draws, not automatic endings. Checkmate and stalemate are checked before the 75-move rule.
+- `history` is an array of prior FEN positions and excludes the current position. Repetition identity ignores move counters and only includes en-passant when a pawn could potentially capture.
+- Added regression cases for each result and threshold. The insufficient-material detector remains conservative and does not claim to recognize every theoretically dead position.
+
 ## 0.22.x: move-generation regression suite
 
 - Added `engine/perft-tests.js`, a reusable ES-module test runner for the six canonical Chess Programming Wiki perft positions.
