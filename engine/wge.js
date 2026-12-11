@@ -1029,6 +1029,67 @@ function compareDefensiveStructures(before,after) {
   return {departedKeyDefenders,lostMutualSupport,newlyOpenedLines,
     riskDelta:Math.max(0,after.structuralRisk-before.structuralRisk)};
 }
+function prophylacticThreatForecast(p,side) {
+  // p.turn must be the opponent: forecast their next move before it happens.
+  if(p.turn!==enemy(side))return {side,replyCount:0,examinedReplies:0,
+    risk:0,worstReply:null,threats:[],truncated:false};
+  const replies=legal(p),baselineSafety=positionSafetyProfile(p,side);
+  const baselineStructure=defensiveStructureProfile(p,side);
+  const candidates=[];
+  for(const move of replies) {
+    const after=make(p,move),newTargets=[];
+    for(let sq=0;sq<128;sq++) {
+      if(!inside(sq)){sq+=7;continue;}
+      const pc=after.board[sq];
+      if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='k')continue;
+      if(!attacked(p,sq,enemy(side))&&attacked(after,sq,enemy(side)))
+        newTargets.push({square:sqName(sq),piece:pc.toLowerCase(),
+          value:VALUES[pc.toLowerCase()]||0});
+    }
+    const pins=newlyCreatedPins(p,after,enemy(side));
+    const givesCheck=inCheck(after,side);
+    const quickScore=newTargets.reduce((sum,x)=>sum+x.value,0)+pins*180+(givesCheck?12000:0);
+    if(quickScore>0)candidates.push({move,after,newTargets,pins,givesCheck,quickScore});
+  }
+  candidates.sort((a,b)=>b.quickScore-a.quickScore);
+  const MAX_DETAILED_THREATS=5, threats=[];
+  for(const candidate of candidates.slice(0,MAX_DETAILED_THREATS)) {
+    const validatedTargets=[];
+    for(const target of candidate.newTargets) {
+      const square=target.square.charCodeAt(0)-97+((8-Number(target.square[1]))<<4);
+      const attackers=legalAttackersTo(candidate.after,square,enemy(side));
+      if(!attackers.length)continue;
+      const defenders=legalDefendersOf(candidate.after,square,side);
+      const leastAttacker=Math.min(...attackers.map(x=>VALUES[x.piece]||0));
+      const value=target.value;
+      let targetRisk=0;
+      if(defenders.length===0)targetRisk=Math.round(value*0.48);
+      else if(attackers.length>=defenders.length)targetRisk=Math.round(value*0.27);
+      else targetRisk=Math.round(value*0.08);
+      if(leastAttacker<value)targetRisk+=Math.round(value*0.10);
+      validatedTargets.push({...target,attackers,defenders,leastAttacker,risk:targetRisk});
+    }
+    const afterSafety=positionSafetyProfile(candidate.after,side);
+    const riskDelta=Math.max(0,afterSafety.risk-baselineSafety.risk);
+    const afterStructure=defensiveStructureProfile(candidate.after,side);
+    const structureChange=compareDefensiveStructures(baselineStructure,afterStructure);
+    const lineRisk=structureChange.newlyOpenedLines.reduce((sum,x)=>
+      sum+(x.targetPiece==='k'?280:Math.min(150,Math.round(x.targetValue*0.14))),0);
+    const pinRisk=Math.min(300,candidate.pins*95);
+    const targetRisk=validatedTargets.reduce((sum,x)=>sum+x.risk,0);
+    const risk=(candidate.givesCheck?5200:0)+
+      Math.max(riskDelta,targetRisk)+lineRisk+pinRisk;
+    if(risk>0)threats.push({reply:uci(candidate.move),risk,
+      givesCheck:candidate.givesCheck,pins:candidate.pins,
+      newlyAttacked:validatedTargets,newlyOpenedLines:structureChange.newlyOpenedLines,
+      safetyRiskDelta:riskDelta,lineRisk});
+  }
+  threats.sort((a,b)=>b.risk-a.risk);
+  return {side,replyCount:replies.length,examinedReplies:candidates.length,
+    detailedReplies:Math.min(candidates.length,MAX_DETAILED_THREATS),
+    risk:threats[0]?.risk||0,worstReply:threats[0]?.reply||null,
+    threats,truncated:candidates.length>MAX_DETAILED_THREATS};
+}
 function positionSafetyProfile(p,side) {
   const foe=enemy(side),items=[];
   let risk=0;
@@ -1069,6 +1130,7 @@ function fourPlySafetyAudit(p,m,child,side) {
   const structureBefore=defensiveStructureProfile(p,side);
   const structureAfter=defensiveStructureProfile(child,side);
   const structureChange=compareDefensiveStructures(structureBefore,structureAfter);
+  const prophylaxis=prophylacticThreatForecast(child,side);
   const allReplies=legal(child);
   const tacticalReplies=allReplies.map(move=>{
     const replyPosition=make(child,move);
@@ -1170,11 +1232,13 @@ function fourPlySafetyAudit(p,m,child,side) {
     structureChange.newlyOpenedLines.reduce((sum,x)=>sum+(x.targetPiece==='k'?260:Math.min(120,Math.round(x.targetValue*0.12))),0)+
     structureChange.departedKeyDefenders.length*35+
     structureChange.lostMutualSupport.length*18);
-  const penalty=Math.max(afterMove.risk,worstBranchRisk)+structuralPenalty;
+  const prophylacticPenalty=Math.min(1400,prophylaxis.risk);
+  const penalty=Math.max(afterMove.risk,worstBranchRisk)+structuralPenalty+prophylacticPenalty;
   const beforeSquares=new Set(before.items.map(x=>x.square+':'+x.piece));
   const newlyExposed=worst.items.filter(x=>!beforeSquares.has(x.square+':'+x.piece));
   return {move:uci(m),before,afterMove,worstAfterReply:worst,
     structureBefore,structureAfter,structureChange,structuralPenalty,
+    prophylaxis,prophylacticPenalty,
     worstReply,bestResponse,worstFollowup,replyCount,examinedReplies,
     examinedResponses,examinedFollowups,responseBranches,
     truncated:tacticalReplies.length>MAX_REPLY_BRANCHES||
@@ -2053,6 +2117,18 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.43.0', startFEN
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const sides=color?[color]:['w','b'];
     return Object.fromEntries(sides.map(side=>[side,defensiveStructureProfile(pos,side)]));
+  },
+  analyzeProphylaxis:(fen,move=null)=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const side=pos.turn;
+    if(move) {
+      const candidate=legal(pos).find(item=>uci(item)===move);
+      if(!candidate)return null;
+      return prophylacticThreatForecast(make(pos,candidate),side);
+    }
+    const forecastPosition=clone(pos);
+    forecastPosition.turn=enemy(side);
+    return prophylacticThreatForecast(forecastPosition,side);
   },
   analyzeDefenseThreats:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
