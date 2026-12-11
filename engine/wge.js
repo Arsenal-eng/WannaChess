@@ -876,6 +876,20 @@ function activeDefenseCounterThreatBonus(before,after,side) {
   if(counterattacked&&inCheck(after,foe))bonus+=9000;
   return {bonus:Math.min(36000,bonus),pressured,counterattacked};
 }
+
+function kingZoneAttackCount(p,side) {
+  const king=kingSquare(p,side);
+  if(king<0)return 0;
+  const foe=enemy(side),row=king>>4,file=king&7;
+  let count=0;
+  for(let dr=-1;dr<=1;dr++)for(let df=-1;df<=1;df++) {
+    const r=row+dr,f=file+df;
+    if(r<0||r>7||f<0||f>7)continue;
+    if(attacked(p,r*16+f,foe))count++;
+  }
+  return count;
+}
+
 function cctMoveOrderBonus(before,after,side) {
   const threats=cctNewThreatTargets(before,after,side);
   let bonus=0;
@@ -899,7 +913,12 @@ function cctMoveOrderBonus(before,after,side) {
     if(attacked(before,sq,enemy(side))&&!attacked(after,sq,enemy(side)))relieved+=1;
   }
   bonus+=Math.min(2,relieved)*4500;
-  return bonus-cctExposurePenalty(before,after,side);
+  // Defensive Integrity System: order moves that do not worsen the king's
+  // immediate 3x3 danger zone. This is an ordering penalty, not a hard ban:
+  // the full search may still choose a forcing attack or sound sacrifice.
+  const kingPressureDelta=kingZoneAttackCount(after,side)-kingZoneAttackCount(before,side);
+  const kingRisk=Math.max(0,kingPressureDelta)*1800;
+  return bonus-cctExposurePenalty(before,after,side)-kingRisk;
 }
 // Count only attacks that survive a king-safety legality test. The target
 // is temporarily removed so the attacking piece can be tested as a capture.
