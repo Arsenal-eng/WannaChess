@@ -1,4 +1,4 @@
-## Search 0.17 adaptive review, book-independent analysis and Italian repertoire
+## Review 0.17.7: deeper confirmation for unstable opening grades
 
 - Brilliant classification is now restricted to a genuinely accepted material sacrifice: the opponent's best reply must take at least a minor piece, the sacrifice exposure must be at least 300 centipawns, and the continuation search must preserve the pre-move evaluation within 20 centipawns.
 - A piece merely being geometrically capturable is no longer enough. If the opponent's best reply declines the capture, the move cannot be labelled Brilliant by this detector.
@@ -10,10 +10,10 @@
 
 - Move review explicitly disables the opening book. The engine compares all legal root moves instead of allowing a repertoire shortlist to bias the verdict.
 - Review uses two bounded search tiers. It starts at depth 5 with 160,000 nodes / 2.8 seconds per position; if either side fails to reach depth 3, only the incomplete side is retried at 320,000 nodes / 4.6 seconds. Review uses a lean move-ordering path and capture-focused quiescence to keep analysis responsive. Depth-3 results are preliminary; larger swings remain Unclear.
-- Review results include depth before and after the played move, nodes searched in each position, and the tier used. Depth 3 can produce a cautious preliminary Best/Excellent/Good result; a shallow result with a larger evaluation swing remains Unclear. Brilliant still requires the deeper accepted-sacrifice confirmation.
+- Review results include depth before and after the played move, nodes searched in each position, and the tier used. Depth 3 can produce a cautious preliminary Best/Excellent/Good result. If a depth-3 comparison suggests a loss greater than 0.80 pawns, the worker now reruns BOTH the before- and after-move positions with the stronger tier before deciding; this avoids treating a fragile shallow ranking as a final Unclear. If the deeper comparison is still shallow or unstable, it remains Unclear. Brilliant still requires the deeper accepted-sacrifice confirmation.
 - Sacrifice confirmation in review also runs with the opening book disabled.
 - The opening repertoire now includes Giuoco Pianissimo, the classical Giuoco Piano centre, Evans Gambit, Two Knights Defense (including 4.d4), and Hungarian Defense branches, alongside the existing Fried Liver lines. All curated opening families can compete at the root instead of the previous global priority rule effectively locking the engine into only the highest-priority family.
-- Service-worker cache was bumped to wannachess-offline-v42.
+- Service-worker cache was bumped to wannachess-offline-v43.
 - These changes improve review coverage and opening familiarity; they do not establish an Elo rating. The engine's playing strength still requires match testing and independent move-generation regression tests.
 
 # WannaChess Gambit Engine (WGE)
