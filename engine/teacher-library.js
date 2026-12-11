@@ -11,6 +11,15 @@ export function normalizeTeacherSource(value) {
   return null;
 }
 
+function stableHash(text) {
+  let hash=2166136261;
+  for(let i=0;i<text.length;i++) {
+    hash^=text.charCodeAt(i);
+    hash=Math.imul(hash,16777619);
+  }
+  return (hash>>>0).toString(16).padStart(8,'0');
+}
+
 function stripMovetext(text) {
   return String(text||'')
     .replace(/\{[^}]*\}/gs,' ')
@@ -94,7 +103,7 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
   const games=[],errors=[];
   const maxGames=Math.max(1,Math.min(500,Number(options.maxGames)||100));
   for(let gameIndex=0;gameIndex<blocks.length&&games.length<maxGames;gameIndex++) {
-    const block=blocks[gameIndex],headers={};
+    const block=blocks[gameIndex],headers={},gameHash=stableHash(block);
     for(const match of block.matchAll(/\[([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\]/g))
       headers[match[1]]=match[2].replace(/\\(["\\])/g,'$1');
     const source=normalizeTeacherSource(sourceOverride)||normalizeTeacherSource(
