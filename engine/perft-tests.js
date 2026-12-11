@@ -494,6 +494,7 @@ export function runTrainingMemoryTests() {
     ['repairs legacy undefined IDs without losing positions',legacy.pending.length===1&&!legacy.pending[0].id.startsWith('undefined-')&&legacy.pending[0].candidateId==='legacy-unknown'],
     ['Stockfish teacher findings override self-review when building drills',
       teacherSummary.teacherReviewed===1&&teacherSummary.teacherCategories.mistake===1&&
+      teacherSummary.teacherAverageLossCp===220&&teacherSummary.teacherByActor.candidate.averageLossCp===220&&
       teacherSummary.tacticalDrills.some(x=>x.id==='stockfish-teacher-drill'&&
         x.solution==='f5d6'&&x.sourceEngine==='Stockfish 19'&&x.motifs.includes('fork'))]
   ];
