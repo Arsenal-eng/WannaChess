@@ -298,6 +298,27 @@ export function runQuietCheckQuiescenceTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),sample:result};
 }
 
+export function runMiddlegamePlanTests(engine = WGE) {
+  const pairFen='7k/8/8/8/8/8/8/2B1KB1R w - - 0 1';
+  const oneFen='7k/8/8/8/8/8/8/2B1K2R w - - 0 1';
+  const outpostFen='7k/8/8/3N4/2P5/8/8/7K w - - 0 1';
+  const exposedFen='7k/8/8/3N4/8/8/8/7K w - - 0 1';
+  const openFen='7k/8/8/8/8/8/8/R6K w - - 0 1';
+  const closedFen='7k/8/8/8/8/8/P7/R6K w - - 0 1';
+  const pair=engine.analyzeMiddlegamePlan(pairFen).white,one=engine.analyzeMiddlegamePlan(oneFen).white;
+  const post=engine.analyzeMiddlegamePlan(outpostFen).white,bare=engine.analyzeMiddlegamePlan(exposedFen).white;
+  const open=engine.analyzeMiddlegamePlan(openFen).white,closed=engine.analyzeMiddlegamePlan(closedFen).white;
+  const cases=[
+    ['recognizes the bishop pair',pair.bishopPair>0&&pair.bishops===2&&one.bishopPair===0],
+    ['recognizes a pawn-supported stable knight outpost',post.outposts>bare.outposts],
+    ['recognizes an open rook file',open.openRookFiles>closed.openRookFiles],
+    ['returns finite bounded strategic scores',Number.isFinite(pair.score)&&Math.abs(pair.score)<500],
+    ['does not mutate source position',engine.toFEN(engine.position(outpostFen))===outpostFen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{pair,post,open}};
+}
+
 export function runOpeningTheoryTests(engine = WGE) {
   const afterD4=engine.play(engine.startFEN,'d2d4');
   const afterD5=engine.play(engine.toFEN(afterD4),'d7d5');
@@ -327,6 +348,7 @@ export function runAllWGETests(engine = WGE) {
     openingTheory: runOpeningTheoryTests(engine),
     middlegameSafety: runMiddlegameSafetyTests(engine),
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
-    quietCheckQuiescence: runQuietCheckQuiescenceTests(engine)
+    quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
+    middlegamePlans: runMiddlegamePlanTests(engine)
   };
 }
