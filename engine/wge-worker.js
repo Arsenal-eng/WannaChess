@@ -13,7 +13,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     const limits=tiers[tier];
     if(!best || best.depth<4) best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
     if(!played || played.depth<4) played=WGE.bestMove(afterFen,{...limits,useBook:false,fastMode:true});
-    if(best.depth>=4 && played.depth>=4) break;
+    if(best.depth>=3 && played.depth>=3) break;
   }
   if(!best || !played || !best.depth || !played.depth)
     return {kind:'pending',lossCp:0,detail:'Недостаточно данных поиска'};
@@ -23,18 +23,24 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const diagnostics={bestMove:best.move,playedMove:uci,depth,
     depthBefore:best.depth,depthAfter:played.depth,
     nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed};
-  if(depth<4) return {kind:'unclear',lossCp,...diagnostics,
-    detail:'После расширенного поиска не достигнута глубина 4 (до хода: '+best.depth+', после: '+played.depth+'). Оценка оставлена неопределённой.'};
+  if(depth<3) return {kind:'unclear',lossCp,...diagnostics,
+    detail:'После расширенного поиска не достигнута глубина 3 (до хода: '+best.depth+', после: '+played.depth+'). Узлы: '+best.nodes+'/'+played.nodes+'. Оценка оставлена неопределённой.'};
+  const isPreliminary=depth===3;
+  if(isPreliminary && best.move!==uci && lossCp>80)
+    return {kind:'unclear',lossCp,...diagnostics,
+      detail:'Предварительная оценка на глубине 3 слишком нестабильна для вердикта. Потеря: '+(lossCp/100).toFixed(2)+' пешки; узлы: '+best.nodes+'/'+played.nodes+'.'};
   const isBest=best.move===uci;
   let kind;
   if(isBest) kind='best';
+  else if(isPreliminary && lossCp<=35) kind='excellent';
+  else if(isPreliminary) kind='good';
   else if(lossCp<=20) kind='excellent';
   else if(lossCp<=50) kind='good';
   else if(lossCp<=100) kind='inaccuracy';
   else if(lossCp<=250) kind='mistake';
   else kind='blunder';
   let detail='Потеря относительно лучшего найденного хода: '+(lossCp/100).toFixed(2)+' пешки. Лучший вариант WGE: '+best.move+'.';
-  detail+=' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
+  detail+=(isPreliminary?' Предварительная оценка.':'')+' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   // Brilliant is a rare, evidence-based label, never a reward for an unusual
   // developing move. Require a real accepted sacrifice and deeper confirmation.
   if(!isBest && lossCp<=15 && depth>=4) {
