@@ -32,6 +32,15 @@ jobs:
         run: node engine/autonomous-trainer.js
       - name: Save Champion, candidate checkpoint and report
         run: |
+          mkdir -p /tmp/wge-training-output
+          cp engine/wge-trained-params.js /tmp/wge-training-output/
+          cp engine/training/autonomous-state.json /tmp/wge-training-output/
+          cp engine/training/latest-report.json /tmp/wge-training-output/
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/wge-training-output/wge-trained-params.js engine/
+          cp /tmp/wge-training-output/autonomous-state.json engine/training/
+          cp /tmp/wge-training-output/latest-report.json engine/training/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add engine/wge-trained-params.js engine/training/autonomous-state.json engine/training/latest-report.json
