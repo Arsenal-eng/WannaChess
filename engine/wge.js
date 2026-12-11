@@ -310,18 +310,30 @@ function evaluate(p) {
       if(!pawns[c].some(x=>Math.abs(x.file-q.file)===1)) score-=sign*4;
     }
   }
-  // A genuinely undefended minor/major piece is a serious middlegame liability.
-  // Keep the penalty below its full material value: search and quiescence still
-  // decide whether a forcing counter-threat or tactical sequence compensates.
+  // Tactical safety: count pressure and support on every valuable piece.
+  // A defended piece can still be tactically overloaded; a single undefended
+  // attack is more urgent when the attacker is cheaper than the target.
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=p.board[sq];
     if(pc==='.' || pc.toLowerCase()==='p' || pc.toLowerCase()==='k') continue;
-    const c=colorOf(pc), sign=c==='w'?1:-1, type=pc.toLowerCase();
-    if(attacked(p,sq,enemy(c)) && !attacked(p,sq,c)) {
-      const penalty=Math.min(300,Math.round(VALUES[type]*0.30));
-      score-=sign*penalty;
+    const c=colorOf(pc), foe=enemy(c), sign=c==='w'?1:-1, value=VALUES[pc.toLowerCase()];
+    let attackers=0,defenders=0,leastEnemy=Infinity,leastFriend=Infinity;
+    for(let from=0;from<128;from++) {
+      if(!inside(from)){from+=7;continue;}
+      const unit=p.board[from];
+      if(unit==='.'||from===sq||!pieceAttacksSquare(p.board,from,sq,unit))continue;
+      if(colorOf(unit)===foe){attackers++;leastEnemy=Math.min(leastEnemy,VALUES[unit.toLowerCase()]);}
+      else {defenders++;leastFriend=Math.min(leastFriend,VALUES[unit.toLowerCase()]);}
     }
+    if(!attackers)continue;
+    let risk=0;
+    if(defenders===0) risk=value*0.30;
+    else if(attackers>defenders && leastEnemy<value) risk=value*0.17;
+    else if(attackers>=defenders && leastEnemy<value && leastFriend>leastEnemy)
+      risk=value*0.09;
+    if(leastEnemy<value)risk+=Math.min(35,(value-leastEnemy)*0.035);
+    score-=sign*Math.min(340,Math.round(risk));
   }
   // Reward knights that create a real multi-piece fork threat.
   for(let sq=0;sq<128;sq++) {
@@ -437,56 +449,48 @@ function evaluate(p) {
     if(!ownPawn) score+=sign*(type==='r'?(enemyPawn?12:22):(enemyPawn?3:6));
     if(type==='r' && (c==='w'?row===1:row===6)) score+=sign*10;
   }
-  // Middlegame king safety: an exposed king on the central home files is
-  // a liability once the centre opens and the opponent retains heavy pieces.
-  // This is a graduated penalty, not a forced-castling rule.
+  // King-zone danger: score attacks on the king's 3x3 zone, open
+  // approach files and missing pawn cover. Scale down as queens/rooks leave.
   for(const c of ['w','b']) {
     const sign=c==='w'?1:-1, ksq=kingSquare(p,c);
     if(ksq<0)continue;
-    const row=ksq>>4, file=ksq&7;
-    const homeBand=c==='w'?row>=6:row<=1;
-    if(!homeBand || file<3 || file>5 || phase<9)continue;
-    let openCentralFiles=0;
-    for(const f of [3,4]) {
-      let ownPawn=false, enemyPawn=false;
-      for(let r=0;r<8;r++) {
-        const piece=p.board[r*16+f];
-        if(piece===(c==='w'?'P':'p'))ownPawn=true;
-        if(piece===(c==='w'?'p':'P'))enemyPawn=true;
+    const kr=ksq>>4,kf=ksq&7,foe=enemy(c);
+    let zonePressure=0,zoneSquares=0,openApproaches=0;
+    for(let dr=-1;dr<=1;dr++)for(let df=-1;df<=1;df++) {
+      const target=(kr+dr)*16+(kf+df);
+      if(!inside(target))continue;
+      zoneSquares++;
+      let local=0;
+      for(let from=0;from<128;from++) {
+        if(!inside(from)){from+=7;continue;}
+        const unit=p.board[from];
+        if(unit!=='.'&&colorOf(unit)===foe&&pieceAttacksSquare(p.board,from,target,unit))
+          local+=unit.toLowerCase()==='q'?5:unit.toLowerCase()==='r'?4:
+            (unit.toLowerCase()==='b'||unit.toLowerCase()==='n')?3:1;
       }
-      if(!ownPawn&&!enemyPawn)openCentralFiles++;
-      else if(!ownPawn||!enemyPawn)openCentralFiles+=0.5;
+      zonePressure+=Math.min(7,local);
     }
-    const enemyHeavy=phaseInfo.queens*(c==='w'?1:1)+phaseInfo.rooks*0.35;
-    let exposure=phase>=18?18:phase>=13?12:6;
-    exposure+=Math.round(openCentralFiles*18);
-    exposure+=Math.round(enemyHeavy*5);
-    const rights=c==='w'?(p.castle.includes('K')||p.castle.includes('Q')):
-      (p.castle.includes('k')||p.castle.includes('q'));
-    if(rights)exposure+=8;
-    score-=sign*Math.min(90,exposure);
-  }
-  // King-zone pressure: count distinct attacking pieces, weighted by type.
-  for(const c of ['w','b']) {
-    const sign=c==='w'?1:-1, ksq=kingSquare(p,c);
-    if(ksq<0) continue;
-    let pressure=0, attackers=0;
-    for(let from=0;from<128;from++) {
-      if(!inside(from)){from+=7;continue;}
-      const pc=p.board[from];
-      if(pc==='.' || colorOf(pc)!==enemy(c)) continue;
-      let hits=false;
-      for(let df=-1;df<=1&&!hits;df++) for(let dr=-1;dr<=1&&!hits;dr++) {
-        const target=ksq+df+dr*16;
-        if(inside(target) && pieceAttacksSquare(p.board,from,target,pc)) hits=true;
+    for(const df of [-1,0,1]) {
+      const file=kf+df;
+      if(file<0||file>7)continue;
+      let ownPawn=false,enemyPawn=false;
+      for(let row=0;row<8;row++) {
+        const unit=p.board[row*16+file];
+        if(unit===(c==='w'?'P':'p'))ownPawn=true;
+        if(unit===(c==='w'?'p':'P'))enemyPawn=true;
       }
-      if(hits) {
-        attackers++;
-        const t=pc.toLowerCase();
-        pressure+=t==='q'?9:t==='r'?7:(t==='b'||t==='n')?5:2;
-      }
+      if(!ownPawn)openApproaches+=enemyPawn?1:0.65;
     }
-    if(attackers>=2) score-=sign*Math.min(42,pressure)*(0.35+0.65*phase/24);
+    let shelter=0;
+    const forward=c==='w'?-1:1;
+    for(let df=-1;df<=1;df++) {
+      const file=kf+df,row=kr+forward;
+      if(file<0||file>7||row<0||row>7)continue;
+      if(p.board[row*16+file]!== (c==='w'?'P':'p'))shelter++;
+    }
+    const phaseScale=phase/24;
+    const danger=(zonePressure*2.2+openApproaches*5+shelter*2.5)*phaseScale;
+    score-=sign*Math.min(105,Math.round(danger));
   }
   const side=p.turn, k=kingSquare(p,enemy(side));
   if(k>=0) {
@@ -612,9 +616,12 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   // Keep the horizon search focused: captures and promotions only when
   // not in check. Quiet checks and motif scans are handled by the main search
   // and move ordering; extending every quiet threat here made review too slow.
-  let candidates=checked ? allLegal : allLegal.filter(m=>
-    p.board[m.to]!=='.' || m.flags==='ep' || !!m.promo
-  );
+  let candidates=checked ? allLegal : allLegal.filter(m=>{
+    const capture=p.board[m.to]!=='.'||m.flags==='ep'||!!m.promo;
+    // Include a very shallow layer of quiet checks to avoid missing forcing
+    // checking moves just beyond the nominal search horizon.
+    return capture || (ply<2 && inCheck(make(p,m),enemy(p.turn)));
+  });
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
   for(const m of candidates) {
     const child=make(p,m);
@@ -1609,7 +1616,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.33.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.34.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
