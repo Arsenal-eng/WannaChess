@@ -578,6 +578,7 @@ export function runTeacherLibraryTests(engine = WGE) {
   const torchPgn='[Event "Torch training sample"]\n[White "Human"]\n[Black "Torch"]\n[Result "*"]\n\n1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 *';
   const mittens=parseTeacherPgn(engine,mittensPgn);
   const torch=parseTeacherPgn(engine,torchPgn);
+  const singleLine=parseTeacherPgn(engine,'[Event "Mittens one-line"] [White "Mittens"] [Black "Human"] [Result "*"] 1. e4 e5 2. Nf3 Nc6 *');
   const invalid=parseTeacherPgn(engine,'[Event "Unknown"]\n[White "Human"]\n[Black "Opponent"]\n\n1. e4 e5 *');
   const library=addTeacherGames(addTeacherGames(null,mittens.games),torch.games);
   const duplicate=addTeacherGames(library,mittens.games);
