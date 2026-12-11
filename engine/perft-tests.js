@@ -477,7 +477,7 @@ export function runTrainingMemoryTests() {
     id:'stockfish-teacher-drill',category:'sound',lossCp:0,bestMove:'f5g3',
     teacher:{source:'Stockfish 19',bestMove:'f5d6',bestScoreCp:220,playedScoreCp:0,
       lossCp:220,depth:13,bestPv:['f5d6','e8d7'],playedPv:['f5g3'],
-      category:'mistake',bestLineMotifs:['fork']}
+      category:'mistake',bestLineMotifs:[]}
   }]);
   const teacherSummary=summarizeLearningMemory(teacherApplied.memory);
   const legacy=createLearningMemory({
@@ -496,7 +496,8 @@ export function runTrainingMemoryTests() {
       teacherSummary.teacherReviewed===1&&teacherSummary.teacherCategories.mistake===1&&
       teacherSummary.teacherAverageLossCp===220&&teacherSummary.teacherByActor.candidate.averageLossCp===220&&
       teacherSummary.tacticalDrills.some(x=>x.id==='stockfish-teacher-drill'&&
-        x.solution==='f5d6'&&x.sourceEngine==='Stockfish 19'&&x.motifs.includes('fork'))]
+        x.solution==='f5d6'&&x.sourceEngine==='Stockfish 19'&&x.motifs.includes('positional-refutation'))&&
+      teacherSummary.teacherErrorPatterns.some(x=>x.motif==='positional-refutation'&&x.count===1)]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),summary,legacyId:legacy.pending[0].id};
