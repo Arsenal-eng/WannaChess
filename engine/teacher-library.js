@@ -1,0 +1,207 @@
+// PGN ingestion and source-specific style memory for WGE.
+// Imported moves are examples, not commands: they are never copied blindly
+// into the opening book or evaluation function.
+const SOURCES = new Set(['Stockfish 19','Mittens','Torch']);
+
+export function normalizeTeacherSource(value) {
+  const text=String(value||'').trim().toLowerCase();
+  if(text.includes('mittens'))return 'Mittens';
+  if(text.includes('torch'))return 'Torch';
+  if(text.includes('stockfish'))return 'Stockfish 19';
+  return null;
+}
+
+function stripMovetext(text) {
+  return String(text||'')
+    .replace(/\{[^}]*\}/gs,' ')
+    .replace(/;[^\r\n]*/g,' ')
+    .replace(/\([^()]*\)/g,' ')
+    .replace(/\$\d+/g,' ')
+    .replace(/\d+\.(\.\.)?/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+
+function sanToUci(engine,fen,rawSan) {
+  let san=String(rawSan||'').replace(/[!?]+/g,'').replace(/[+#]+$/,'');
+  san=san.replace(/e\.p\.?$/i,'').trim();
+  const legal=engine.legalMoves(fen);
+  if(/^O-O(-O)?$/i.test(san)||/^0-0(-0)?$/i.test(san)) {
+    const queen=san.toLowerCase().includes('-o-o')||san.toLowerCase().includes('0-0-0');
+    const move=legal.find(item=>item.flags===(queen?'castleQ':'castleK'));
+    return move?.uci||null;
+  }
+  const promotion=san.match(/=([QRBN])$/i)?.[1]?.toLowerCase()||null;
+  san=san.replace(/=[QRBN]$/i,'');
+  const match=san.match(/^([KQRBN])?([a-h]?[1-8]?)(x?)([a-h][1-8])$/);
+  if(!match)return null;
+  const [,piece='P',disambiguation,capture,destination]=match;
+  const targetFile='abcdefgh'.indexOf(destination[0]);
+  const targetRank=Number(destination[1]);
+  const isCapture=!!capture;
+  const position=engine.position(fen);
+  const candidates=legal.filter(move=>{
+    const fromPiece=position.board[move.from];
+    if(!fromPiece||fromPiece==='.'||fromPiece.toUpperCase()!==piece.toUpperCase())return false;
+    const file=move.to&7,rank=8-(move.to>>4);
+    if(file!==targetFile||rank!==targetRank)return false;
+    if((move.promo||null)!==promotion)return false;
+    const captured=position.board[move.to]!=='.'||move.flags==='ep';
+    if(captured!==isCapture)return false;
+    const fromFile='abcdefgh'[move.from&7],fromRank=8-(move.from>>4);
+    if(disambiguation.length===1&&/[a-h]/.test(disambiguation)&&fromFile!==disambiguation)return false;
+    if(disambiguation.length===1&&/[1-8]/.test(disambiguation)&&fromRank!==Number(disambiguation))return false;
+    if(disambiguation.length===2&&(fromFile+fromRank)!==disambiguation)return false;
+    return true;
+  });
+  return candidates.length===1?candidates[0].uci:null;
+}
+
+function materialBalance(engine,fen,color) {
+  const board=engine.position(fen).board;
+  const values={p:1,n:3.2,b:3.35,r:5,q:9,k:0};
+  let score=0;
+  for(let i=0;i<board.length;i++) {
+    if((i&0x88)!==0)continue;
+    const piece=board[i];
+    if(piece==='.')continue;
+    const value=values[piece.toLowerCase()]||0;
+    score+=(piece===piece.toUpperCase()?1:-1)*value;
+  }
+  return color==='w'?score:-score;
+}
+
+function classifyPhase(engine,fen) {
+  const phase=engine.endgameInfo(fen).phase;
+  const fullmove=Number(fen.split(' ')[5])||1;
+  return phase<=8?'endgame':fullmove<=10?'opening':'middlegame';
+}
+
+function inferPlayerSide(headers,source) {
+  const white=String(headers.White||'').toLowerCase();
+  const black=String(headers.Black||'').toLowerCase();
+  if(white.includes(source.toLowerCase()))return 'w';
+  if(black.includes(source.toLowerCase()))return 'b';
+  return null;
+}
+
+export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
+  if(!engine||typeof engine.legalMoves!=='function')throw new TypeError('A WGE-compatible engine is required');
+  const text=String(pgn||'').trim();
+  if(!text)throw new Error('PGN is empty');
+  const chunks=text.split(/(?=\s*\[Event\s+")/).map(x=>x.trim()).filter(Boolean);
+  const blocks=chunks.length?chunks:[text];
+  const games=[],errors=[];
+  const maxGames=Math.max(1,Math.min(500,Number(options.maxGames)||100));
+  for(let gameIndex=0;gameIndex<blocks.length&&games.length<maxGames;gameIndex++) {
+    const block=blocks[gameIndex],headers={};
+    for(const match of block.matchAll(/^\s*\[([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\]\s*$/gm))
+      headers[match[1]]=match[2].replace(/\\(["\\])/g,'$1');
+    const source=normalizeTeacherSource(sourceOverride)||normalizeTeacherSource(
+      [headers.White,headers.Black,headers.Event,headers.Site].filter(Boolean).join(' ')
+    );
+    if(!source||!SOURCES.has(source)) {
+      errors.push({game:gameIndex+1,error:'Unknown teacher source; choose Stockfish 19, Mittens or Torch.'});
+      continue;
+    }
+    const sourceSide=inferPlayerSide(headers,source);
+    if(!sourceSide) {
+      errors.push({game:gameIndex+1,error:'Could not identify which color belongs to '+source+'.'});
+      continue;
+    }
+    const movetext=block.replace(/^\s*\[[^\r\n]*\]\s*$/gm,' ');
+    const tokens=stripMovetext(movetext).split(' ').filter(Boolean);
+    let fen=engine.startFEN,plies=0;
+    const positions=[],history=[];
+    let failed=null;
+    for(const token of tokens) {
+      if(['1-0','0-1','1/2-1/2','*'].includes(token))break;
+      if(/^(1-0|0-1|1\/2-1\/2|\*)$/.test(token)||/^\.{3}$/.test(token))continue;
+      const side=fen.split(' ')[1];
+      const move=sanToUci(engine,fen,token);
+      if(!move){failed='Could not resolve SAN "'+token+'" at ply '+(plies+1);break;}
+      if(side===sourceSide) {
+        const tactical=engine.analyzeTactics(fen,move);
+        const motifs=tactical?.motifs||{};
+        const signals=[];
+        if((motifs.fork||[]).length)signals.push('fork');
+        if((motifs.discoveredAttacks||[]).length)signals.push('discovered-attack');
+        if((motifs.pins||[]).length)signals.push('pin');
+        if((motifs.deflections||[]).length)signals.push('deflection');
+        if(motifs.givesCheck)signals.push('forcing-check');
+        const next=engine.play(fen,move);
+        if(!next){failed='Engine rejected resolved move '+move;break;}
+        const after=engine.toFEN(next);
+        const beforeMaterial=materialBalance(engine,fen,sourceSide);
+        const afterMaterial=materialBalance(engine,after,sourceSide);
+        if(afterMaterial<beforeMaterial-0.01)signals.push('material-commitment');
+        positions.push({id:source.toLowerCase().replace(/\s+/g,'-')+'-g'+(gameIndex+1)+'-p'+plies,
+          source,sourceSide,fen,move,phase:classifyPhase(engine,fen),
+          motifs:signals,materialBefore:beforeMaterial,materialAfter:afterMaterial,
+          history:history.slice(-150)});
+        fen=after;
+      } else {
+        const next=engine.play(fen,move);
+        if(!next){failed='Engine rejected move '+move;break;}
+        fen=engine.toFEN(next);
+      }
+      history.push(fen);
+      plies++;
+    }
+    if(failed){errors.push({game:gameIndex+1,source,error:failed});continue;}
+    games.push({id:source.toLowerCase().replace(/\s+/g,'-')+'-game-'+(gameIndex+1),
+      source,white:headers.White||'?',black:headers.Black||'?',
+      event:headers.Event||'?',date:headers.Date||'?',result:headers.Result||'*',
+      plies,sourceSide,positions});
+  }
+  return {games,errors,positions:games.flatMap(game=>game.positions)};
+}
+
+export function createTeacherLibrary(input={}) {
+  const games=Array.isArray(input.games)?input.games.slice(-500):[];
+  const known=new Set();
+  const clean=[];
+  for(const game of games) {
+    const source=normalizeTeacherSource(game?.source);
+    if(!source||!Array.isArray(game.positions))continue;
+    const id=String(game.id||'');
+    if(!id||known.has(id))continue;
+    known.add(id);
+    clean.push({...game,source,positions:game.positions.slice(0,250)});
+  }
+  return {schemaVersion:1,updatedAt:input.updatedAt||null,games:clean};
+}
+
+export function addTeacherGames(libraryInput,games) {
+  const library=createTeacherLibrary(libraryInput);
+  const known=new Set(library.games.map(game=>game.id));
+  for(const game of games||[]) {
+    if(!game||!normalizeTeacherSource(game.source)||!Array.isArray(game.positions))continue;
+    if(!game.id||known.has(game.id))continue;
+    library.games.push(game);
+    known.add(game.id);
+  }
+  library.games=library.games.slice(-500);
+  library.updatedAt=new Date().toISOString();
+  return library;
+}
+
+export function summarizeTeacherLibrary(libraryInput) {
+  const library=createTeacherLibrary(libraryInput);
+  const sources={};
+  for(const game of library.games) {
+    const stats=sources[game.source]||={games:0,positions:0,phases:{opening:0,middlegame:0,endgame:0},motifs:{},materialCommitments:0};
+    stats.games++;
+    for(const item of game.positions||[]) {
+      stats.positions++;
+      if(Object.hasOwn(stats.phases,item.phase))stats.phases[item.phase]++;
+      for(const motif of item.motifs||[])stats.motifs[motif]=(stats.motifs[motif]||0)+1;
+      if((item.motifs||[]).includes('material-commitment'))stats.materialCommitments++;
+    }
+  }
+  for(const stats of Object.values(sources)) {
+    stats.topMotifs=Object.entries(stats.motifs).map(([motif,count])=>({motif,count}))
+      .sort((a,b)=>b.count-a.count||a.motif.localeCompare(b.motif)).slice(0,8);
+  }
+  return {games:library.games.length,positions:Object.values(sources).reduce((sum,item)=>sum+item.positions,0),sources};
+}
