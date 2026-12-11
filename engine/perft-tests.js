@@ -497,7 +497,7 @@ export function runTrainingMemoryTests() {
       teacherSummary.teacherAverageLossCp===220&&teacherSummary.teacherByActor.candidate.averageLossCp===220&&
       teacherSummary.tacticalDrills.some(x=>x.id==='stockfish-teacher-drill'&&
         x.solution==='f5d6'&&x.sourceEngine==='Stockfish 19'&&x.motifs.includes('positional-refutation'))&&
-      teacherSummary.teacherErrorPatterns.some(x=>x.motif==='positional-refutation'&&x.count===1)]
+      teacherSummary.teacherErrorPatterns.some(x=>x.motif==='positional-refutation'&&x.count===1)&&teacherSummary.teacherDrillCount===1]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),summary,legacyId:legacy.pending[0].id};
