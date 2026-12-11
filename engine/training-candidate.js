@@ -30,7 +30,8 @@ export function focusParametersForPatterns(patterns) {
     'weak-square':'middlegamePlan',
     'open-file':'middlegamePlan',
     'space-control':'middlegamePlan',
-    'center-control':'middlegamePlan'
+    'center-control':'middlegamePlan',
+    'positional-refutation':'middlegamePlan'
   };
   const scores = new Map();
   for (const item of Array.isArray(patterns) ? patterns : []) {
