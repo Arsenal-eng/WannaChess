@@ -146,10 +146,11 @@ export function runPositionalExchangeTests(engine = WGE) {
     ['PEI exposes activity, structure and phase diagnostics',
       !!centralIntel&&Number.isFinite(centralIntel.positionalDelta)&&
       Number.isFinite(centralIntel.pawnStructureDelta)&&Number.isFinite(centralIntel.phaseChange)],
-    ['a centrally placed queen is more active than an edge queen',
-      !!centralIntel&&!!cornerIntel&&centralIntel.victimActivity>cornerIntel.victimActivity],
+    ['a centrally placed queen receives a stronger exchange priority than an edge queen',
+      !!centralIntel&&!!cornerIntel&&centralIntel.victimActivity>cornerIntel.victimActivity&&
+      centralIntel.positionalDelta>cornerIntel.positionalDelta],
     ['PEI ordering adjustment stays within its documented bound',
-      !!centralIntel&&Math.abs(centralIntel.positionalDelta)<=2200]
+      !!centralIntel&&Math.abs(centralIntel.positionalDelta)<=1800]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),samples:{central:centralIntel,corner:cornerIntel}};
