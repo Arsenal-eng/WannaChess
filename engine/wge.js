@@ -204,7 +204,12 @@ function pawnStructureProfile(p,color) {
     if(!inside(sq)){sq+=7;continue;}
     if(p.board[sq]===own) { squares.push(sq); files[sq&7]++; }
   }
-  let doubled=0,isolated=0,connected=0;
+  let doubled=0,isolated=0,connected=0,islands=0;
+  let previousFile=-2;
+  for(let file=0;file<8;file++) if(files[file]) {
+    if(file!==previousFile+1)islands++;
+    previousFile=file;
+  }
   for(const sq of squares) {
     const file=sq&7,row=sq>>4;
     if(files[file]>1 && !squares.some(other=>other<sq && (other&7)===file)) doubled+=files[file]-1;
@@ -212,8 +217,8 @@ function pawnStructureProfile(p,color) {
     if(!hasNeighborFile) isolated++;
     if(squares.some(other=>other!==sq && Math.abs((other&7)-file)===1 && Math.abs((other>>4)-row)<=1)) connected++;
   }
-  const score=-14*doubled-12*isolated+7*connected;
-  return {color,pawns:squares.length,fileCounts:files,doubled,isolated,connected,score,squares:squares.map(sqName)};
+  const score=-14*doubled-12*isolated-4*Math.max(0,islands-1)+7*connected;
+  return {color,pawns:squares.length,fileCounts:files,doubled,isolated,connected,islands,score,squares:squares.map(sqName)};
 }
 function analyzePawnStructure(fen) {
   const p=typeof fen==='string'?position(fen):clone(fen);
