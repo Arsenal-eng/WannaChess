@@ -29,6 +29,33 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Restore Stockfish 19 binary cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/stockfish-19
+          key: stockfish-19-linux-x86-64-universal
+      - name: Download official Stockfish 19 when not cached
+        run: |
+          CACHE_DIR="$HOME/.cache/stockfish-19"
+          mkdir -p "$CACHE_DIR"
+          SF_BIN="$(find "$CACHE_DIR" -type f -name stockfish -print -quit)"
+          if [ -z "$SF_BIN" ]; then
+            curl -L --fail --retry 3 \
+              "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz" \
+              -o /tmp/stockfish-19.tar.gz
+            tar -xzf /tmp/stockfish-19.tar.gz -C "$CACHE_DIR"
+            SF_BIN="$(find "$CACHE_DIR" -type f -name stockfish -print -quit)"
+          fi
+          if [ -z "$SF_BIN" ]; then
+            echo "Could not locate the Stockfish 19 executable after extraction."
+            find "$CACHE_DIR" -maxdepth 4 -type f -print
+            exit 1
+          fi
+          chmod +x "$SF_BIN"
+          echo "STOCKFISH_PATH=$SF_BIN" >> "$GITHUB_ENV"
+          echo "Using $SF_BIN"
+      - name: Verify Stockfish 19 UCI and analysis
+        run: node engine/stockfish-teacher.js --smoke-test
       - name: Run one autonomous training batch
         run: node engine/autonomous-trainer.js
       - name: Save Champion, candidate checkpoint and report
