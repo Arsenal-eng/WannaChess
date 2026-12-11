@@ -11,8 +11,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
     const limits=tiers[tier];
-    if(!best || best.depth<4) best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
-    if(!played || played.depth<4) played=WGE.bestMove(afterFen,{...limits,useBook:false,fastMode:true});
+    if(!best || best.depth<3) best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
+    if(!played || played.depth<3) played=WGE.bestMove(afterFen,{...limits,useBook:false,fastMode:true});
     if(best.depth>=3 && played.depth>=3) break;
   }
   if(!best || !played || !best.depth || !played.depth)
