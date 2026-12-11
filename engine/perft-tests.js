@@ -2,6 +2,7 @@ import { WGE } from './wge.js';
 import { trainingGameSetup } from './training-game-setup.js';
 import { createTrainingCandidate, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
+import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -475,6 +476,25 @@ export function runTrainingMemoryTests() {
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),summary,legacyId:legacy.pending[0].id};
 }
+
+export function runTacticalTrainingTests(engine = WGE) {
+  const forkFen='4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1';
+  const line=analyzeTacticalLine(engine,forkFen,['f5d6']);
+  const drills=buildTacticalDrills([{
+    id:'fork-drill',fen:forkFen,bestMove:'f5d6',bestLine:['f5d6','e8d7'],
+    bestLineMotifs:['fork'],lossCp:180,category:'mistake',positionPhase:'middlegame',actor:'candidate'
+  }]);
+  const cases=[
+    ['traces tactical motifs along a legal principal variation',line.length===1&&line[0].move==='f5d6'&&line[0].motifs.includes('fork')],
+    ['stops a tactical line when a move is illegal',analyzeTacticalLine(engine,forkFen,['a1a8','e8d7']).length===0],
+    ['extracts a drill with FEN, solution and motif metadata',drills.length===1&&drills[0].solution==='f5d6'&&drills[0].motifs.includes('fork')],
+    ['does not turn sound positions into tactical drills',buildTacticalDrills([{...drills[0],category:'sound'}]).length===0],
+    ['honors a zero-sized drill limit',buildTacticalDrills([drills[0]],0).length===0]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),sample:line};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -495,6 +515,7 @@ export function runAllWGETests(engine = WGE) {
     evaluationParameters: runEvaluationParameterTests(engine),
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
-    trainingMemory: runTrainingMemoryTests()
+    trainingMemory: runTrainingMemoryTests(),
+    tacticalTraining: runTacticalTrainingTests(engine)
   };
 }
