@@ -152,6 +152,22 @@ export function summarizeLearningMemory(memoryInput) {
     return counts;
   }, {});
   const teacherPatterns = {};
+  const teacherByActor = {};
+  const teacherScored = teacherReviewed.filter(item => Number.isFinite(item.teacher.lossCp));
+  for (const item of teacherReviewed) {
+    const actor = item.actor === 'candidate' ? 'candidate' : 'champion';
+    const stats = teacherByActor[actor] ||= {reviewed:0,scored:0,lossTotal:0,blunders:0,mistakes:0,inaccuracies:0,sound:0};
+    stats.reviewed++;
+    if (Number.isFinite(item.teacher.lossCp)) {
+      stats.scored++;
+      stats.lossTotal += item.teacher.lossCp;
+    }
+    if (Object.hasOwn(stats,item.teacher.category)) stats[item.teacher.category]++;
+  }
+  for (const stats of Object.values(teacherByActor)) {
+    stats.averageLossCp = stats.scored ? Math.round(stats.lossTotal/stats.scored) : null;
+    delete stats.lossTotal;
+  }
   for (const item of teacherReviewed.filter(item => ['blunder','mistake','inaccuracy'].includes(item.teacher.category))) {
     for (const motif of item.teacher.bestLineMotifs || []) {
       teacherPatterns[motif] = (teacherPatterns[motif] || 0) + 1;
@@ -178,7 +194,10 @@ export function summarizeLearningMemory(memoryInput) {
     successfulPositions: successfulPositions.length,
     topSuccessfulPatterns,
     teacherReviewed: teacherReviewed.length,
+    teacherScored: teacherScored.length,
+    teacherAverageLossCp: teacherScored.length ? Math.round(teacherScored.reduce((sum,item)=>sum+item.teacher.lossCp,0)/teacherScored.length) : null,
     teacherCategories,
+    teacherByActor,
     teacherErrorPatterns: rankPatterns(teacherPatterns),
     tacticalDrills
   };
