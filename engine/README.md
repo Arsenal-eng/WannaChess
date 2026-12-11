@@ -6,14 +6,14 @@
 - Board review now places a compact symbol directly on the piece that made the move: ✦ Brilliant, ★ Best, ◆ Excellent, ✓ Good, ?! Inaccuracy, ! Mistake, × Blunder. The badge follows the annotated piece when it moves, disappears if it is captured, and can be inspected through its tooltip; it does not intercept board clicks.
 - This remains a depth-limited engine opinion, not an official Chess.com classification or an Elo claim.
 
-## Search 0.17 adaptive review and Italian opening repertoire
+## Search 0.17.4 adaptive review and Italian opening repertoire
 
 - Move review explicitly disables the opening book. The engine compares all legal root moves instead of allowing a repertoire shortlist to bias the verdict.
 - Review uses two bounded search tiers. It starts at depth 5 with 160,000 nodes / 2.8 seconds per position; if either side fails to reach depth 4, only the incomplete side is retried at 320,000 nodes / 4.6 seconds.
-- Review results include depth before and after the played move, nodes searched in each position, and the tier used. If depth 4 is still not reached, the verdict remains Unclear and the detail explains which side was incomplete.
+- Review results include depth before and after the played move, nodes searched in each position, and the tier used. Depth 3 can produce a cautious preliminary Best/Excellent/Good result; a shallow result with a larger evaluation swing remains Unclear. Brilliant still requires the deeper accepted-sacrifice confirmation.
 - Sacrifice confirmation in review also runs with the opening book disabled.
-- The opening repertoire now includes Giuoco Pianissimo, the classical Giuoco Piano centre, Evans Gambit, Two Knights Defense (including 4.d4), and Hungarian Defense branches, alongside the existing Fried Liver lines.
-- Service-worker cache was bumped to wannachess-offline-v39.
+- The opening repertoire now includes Giuoco Pianissimo, the classical Giuoco Piano centre, Evans Gambit, Two Knights Defense (including 4.d4), and Hungarian Defense branches, alongside the existing Fried Liver lines. All curated opening families can compete at the root instead of the previous global priority rule effectively locking the engine into only the highest-priority family.
+- Service-worker cache was bumped to wannachess-offline-v40.
 - These changes improve review coverage and opening familiarity; they do not establish an Elo rating. The engine's playing strength still requires match testing and independent move-generation regression tests.
 
 # WannaChess Gambit Engine (WGE)
@@ -21,7 +21,7 @@
 Independent classical-chess engine prototype, kept separate from the existing WannaChess variant/game code.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version `0.17.0`). The search includes PVS, aspiration windows, SEE, TT move ordering, killer/history heuristics, LMR, guarded null-move pruning, check extensions, tactical quiescence, CCT and tactical-motif diagnostics, plus endgame and sacrifice analysis. It remains experimental; playing strength has not been measured in a statistically meaningful match suite.
+`wge.js` is an ES module and exposes `WGE` (version `0.17.4`). The search includes PVS, aspiration windows, SEE, TT move ordering, killer/history heuristics, LMR, guarded null-move pruning, check extensions, tactical quiescence, CCT and tactical-motif diagnostics, plus endgame and sacrifice analysis. It remains experimental; playing strength has not been measured in a statistically meaningful match suite.
 
 ## Validation notes
 - Existing move-generation and search tests remain regression targets: start position perft depth 3 = 8902; Kiwipete depth 3 = 97862; mate-in-one must remain verified.
