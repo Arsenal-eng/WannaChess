@@ -180,7 +180,11 @@ export class StockfishTeacher {
     });
     this.write('position fen '+fen);
     this.write('go depth '+this.depth+(move?' searchmoves '+move:''));
-    return result;
+    const searchResult=await result;
+    if(move&&searchResult.bestMove!==move) {
+      throw new Error('Stockfish did not honor searchmoves '+move+' (returned '+searchResult.bestMove+')');
+    }
+    return searchResult;
   }
 
   async analyzePosition(fen, playedMove) {
