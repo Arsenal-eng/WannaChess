@@ -228,6 +228,29 @@ export function runPawnStructureTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{doubled,isolated,connected}};
 }
 
+export function runLegalTacticalStatusTests(engine = WGE) {
+  const hangingFen='k7/8/5n2/3Q4/8/8/8/7K w - - 0 1';
+  const defendedFen='k7/8/5n2/3Q4/8/8/8/3R3K w - - 0 1';
+  const pinnedFen='4k3/4b3/3Q4/8/8/8/8/4R2K w - - 0 1';
+  const findQueen=fen=>engine.analyzeTacticalStatus(fen).pressured.find(x=>x.square==='d5'||x.square==='d6');
+  const hanging=findQueen(hangingFen);
+  const defended=findQueen(defendedFen);
+  const pinned=findQueen(pinnedFen);
+  const before=engine.toFEN(engine.position(defendedFen));
+  engine.analyzeTacticalStatus(defendedFen);
+  const after=engine.toFEN(engine.position(defendedFen));
+  const cases=[
+    ['detects a legal knight capture against a queen',!!hanging&&hanging.attackers.some(x=>x.square==='f6')],
+    ['reports an undefended queen as outnumbered',!!hanging&&hanging.defenderCount===0&&hanging.balance>0],
+    ['recognizes a legal rook defender',!!defended&&defended.defenders.some(x=>x.square==='d1')],
+    ['does not count a pinned bishop as a legal attacker',!pinned||!pinned.attackers.some(x=>x.square==='e7')],
+    ['tactical diagnostics do not mutate the source position',before===after],
+    ['reports piece identity and pressure counts',!!defended&&defended.piece==='q'&&defended.attackerCount===1&&defended.defenderCount>=1]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,defended,pinned}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -237,6 +260,7 @@ export function runAllWGETests(engine = WGE) {
     positionalExchange: runPositionalExchangeTests(engine),
     defensiveTactics: runDefensiveTacticalTests(engine),
     safeMinorMobility: runSafeMinorMobilityTests(engine),
-    pawnStructure: runPawnStructureTests(engine)
+    pawnStructure: runPawnStructureTests(engine),
+    legalTacticalStatus: runLegalTacticalStatusTests(engine)
   };
 }
