@@ -2,7 +2,7 @@
 
 - Brilliant classification is now restricted to a genuinely accepted material sacrifice: the opponent's best reply must take at least a minor piece, the sacrifice exposure must be at least 300 centipawns, and the continuation search must preserve the pre-move evaluation within 20 centipawns.
 - A piece merely being geometrically capturable is no longer enough. If the opponent's best reply declines the capture, the move cannot be labelled Brilliant by this detector.
-- Review worker depth and node budget were increased; the sacrifice confirmation uses a deeper bounded search. Timeouts were lengthened to accommodate the extra analysis. Incomplete searches do not earn Brilliant.
+- Review worker depth and node budget were increased; the sacrifice confirmation uses a deeper bounded search. Timeouts were lengthened to accommodate the extra analysis. If either side's review search fails to reach depth 4, the move is labelled Unclear instead of receiving an overconfident quality label. Incomplete searches do not earn Brilliant.
 - Board review now places a compact symbol directly on the piece that made the move: ✦ Brilliant, ★ Best, ◆ Excellent, ✓ Good, ?! Inaccuracy, ! Mistake, × Blunder. The badge follows the annotated piece when it moves, disappears if it is captured, and can be inspected through its tooltip; it does not intercept board clicks.
 - This remains a depth-limited engine opinion, not an official Chess.com classification or an Elo claim.
 
