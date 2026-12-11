@@ -670,6 +670,9 @@ async function learningCloudSyncAll(){
   for(const record of records){
    if(!record.cloudSyncedAt||record.cloudSyncedAt<(record.updatedAt||0))await learningCloudSyncRecord(record);
   }
+  const activeId=await learningGetSessionId(),activeRecords=records.filter(r=>r.sessionId===activeId);
+  const state=learningWorkers.length?'running':activeRecords.some(r=>r.status!=='complete')?'paused':'complete';
+  await learningCloudSetSessionStatus(state);
   learningCloudStatusEl.textContent='Облако синхронизировано. Локальных партий: '+records.length+'.';
  }catch(error){learningCloudError(error);}
  finally{learningCloudBusy=false;}
