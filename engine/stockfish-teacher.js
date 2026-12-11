@@ -175,6 +175,7 @@ export class StockfishTeacher {
       bestScoreCp:best.scoreCp,
       bestPv:best.pv,
       playedMove,
+      restrictedSearch:playedMove!==best.bestMove,
       playedScoreCp:played.scoreCp,
       playedPv:played.pv,
       lossCp,
@@ -200,9 +201,10 @@ export async function runStockfishSmokeTest(binaryPath = process.env.STOCKFISH_P
     const started=await teacher.start();
     const result=await teacher.analyzePosition(
       'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-      'e2e4'
+      'a2a3'
     );
-    if(!result.bestMove||result.depth<8||!Number.isFinite(result.lossCp)) {
+    if(!result.bestMove||result.depth<8||!Number.isFinite(result.lossCp)||
+       !result.restrictedSearch||result.playedPv[0]!=='a2a3') {
       throw new Error('Stockfish smoke test returned incomplete analysis');
     }
     return {passed:true,engineName:started.engineName,depth:result.depth,bestMove:result.bestMove};
