@@ -236,6 +236,30 @@ export function runPawnStructureTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{doubled,isolated,connected}};
 }
 
+export function runEndgameIntelligenceTests(engine = WGE) {
+  const passerFen='7k/8/8/8/3PP3/8/8/4K3 w - - 0 1';
+  const oppositionFen='8/8/4k3/8/4K3/8/8/8 w - - 0 1';
+  const centralKingFen='7k/8/8/8/4K3/8/8/8 w - - 0 1';
+  const cornerKingFen='7k/8/8/8/8/8/8/K7 w - - 0 1';
+  const passers=engine.analyzeEndgamePlan(passerFen);
+  const opposition=engine.analyzeEndgamePlan(oppositionFen);
+  const central=engine.analyzeEndgamePlan(centralKingFen).white;
+  const corner=engine.analyzeEndgamePlan(cornerKingFen).white;
+  const before=engine.toFEN(engine.position(passerFen));
+  engine.analyzeEndgamePlan(passerFen);
+  const after=engine.toFEN(engine.position(passerFen));
+  const cases=[
+    ['detects two passed pawns in a connected pair',passers.white.passedPawns.length===2&&passers.white.connectedPassers>0],
+    ['recognizes the side not to move as holding direct opposition',opposition.black.opposition>0&&opposition.white.opposition<0],
+    ['rewards a centralized king over a corner king',central.kingActivity>corner.kingActivity],
+    ['reports pawn-ending phase correctly',passers.pawnEnding&&passers.phase.phase===0],
+    ['returns finite bounded endgame scores',Number.isFinite(passers.white.score)&&Math.abs(passers.white.score)<500],
+    ['does not mutate source position',before===after]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{passers:passers.white,opposition:opposition.black}};
+}
+
 export function runLegalTacticalStatusTests(engine = WGE) {
   const hangingFen='k7/8/5n2/3Q4/8/8/8/7K w - - 0 1';
   const defendedFen='k7/8/5n2/3Q4/8/8/8/3R3K w - - 0 1';
@@ -687,6 +711,7 @@ export function runAllWGETests(engine = WGE) {
     defensiveTactics: runDefensiveTacticalTests(engine),
     safeMinorMobility: runSafeMinorMobilityTests(engine),
     pawnStructure: runPawnStructureTests(engine),
+    endgameIntelligence: runEndgameIntelligenceTests(engine),
     legalTacticalStatus: runLegalTacticalStatusTests(engine),
     openingTheory: runOpeningTheoryTests(engine),
     middlegameSafety: runMiddlegameSafetyTests(engine),
