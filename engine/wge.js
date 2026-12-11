@@ -1,4 +1,5 @@
 import { BLACK_OPENING_LINES } from './black-openings.js';
+import { WGE_TRAINED_PARAMS } from './wge-trained-params.js';
 /*
  * WannaChess Gambit Engine (WGE) - independent classical chess core
  * Original implementation; no Stockfish source or NNUE weights used.
@@ -7,6 +8,25 @@ import { BLACK_OPENING_LINES } from './black-openings.js';
 const FILES = 'abcdefgh';
 const VALUES = { p:100, n:320, b:335, r:500, q:900, k:0 };
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+const EVALUATION_PARAMETER_DEFAULTS = Object.freeze({
+  middlegamePlan: 1, pawnStructure: 1, minorActivity: 1,
+  tacticalSafety: 1, kingShelter: 1
+});
+let EVALUATION_PARAMETERS = normalizeEvaluationParameters(WGE_TRAINED_PARAMS);
+function normalizeEvaluationParameters(input={}) {
+  const clean={};
+  for(const key of Object.keys(EVALUATION_PARAMETER_DEFAULTS)) {
+    const value=Number(input[key]);
+    clean[key]=Number.isFinite(value)?Math.max(0.65,Math.min(1.35,value)):EVALUATION_PARAMETER_DEFAULTS[key];
+  }
+  return clean;
+}
+function setEvaluationParameters(input={}) {
+  EVALUATION_PARAMETERS=normalizeEvaluationParameters(input);
+  return {...EVALUATION_PARAMETERS};
+}
+function getEvaluationParameters() { return {...EVALUATION_PARAMETERS}; }
 const KNIGHT = [-33,-31,-18,-14,14,18,31,33];
 const BISHOP = [-17,-15,15,17];
 const ROOK = [-16,-1,1,16];
@@ -343,9 +363,9 @@ function evaluate(p) {
   // Strategic middlegame plans: bishop pair, stable outposts, rook files,
   // seventh-rank activity, connected rooks, space and central coordination.
   const plans={w:middlegamePlanProfile(p,'w'),b:middlegamePlanProfile(p,'b')};
-  for(const c of ['w','b'])score+=(c==='w'?1:-1)*plans[c].score*(0.35+0.65*phase/24);
+  for(const c of ['w','b'])score+=(c==='w'?1:-1)*plans[c].score*(0.35+0.65*phase/24)*EVALUATION_PARAMETERS.middlegamePlan;
   // Penalize durable pawn-structure weaknesses and reward connected chains.
-  for(const c of ['w','b']) score+=(c==='w'?1:-1)*pawnStructureProfile(p,c).score;
+  for(const c of ['w','b']) score+=(c==='w'?1:-1)*pawnStructureProfile(p,c).score*EVALUATION_PARAMETERS.pawnStructure;
   // Reward a central pawn that is under attack but adequately defended.
   // This helps the search value real support rather than random piece shuffling.
   for(const c of ['w','b']) {
@@ -358,7 +378,7 @@ function evaluate(p) {
     // Useful minor-piece mobility and control of the four central squares.
     // The effect is phase-scaled so it does not distort simplified endings.
     const activityScale=0.35+0.65*phase/24;
-    score+=sign*(minorActivity[c]*1.35+centralInfluence[c]*2.1)*activityScale;
+    score+=sign*(minorActivity[c]*1.35+centralInfluence[c]*2.1)*activityScale*EVALUATION_PARAMETERS.minorActivity;
     for(const q of pawns[c]) if((q.file===0||q.file===7)&&q.advance>=3) {
       if(!pawns[c].some(x=>Math.abs(x.file-q.file)===1)) score-=sign*4;
     }
@@ -386,7 +406,7 @@ function evaluate(p) {
     else if(attackers>=defenders && leastEnemy<value && leastFriend>leastEnemy)
       risk=value*0.09;
     if(leastEnemy<value)risk+=Math.min(35,(value-leastEnemy)*0.035);
-    score-=sign*Math.min(340,Math.round(risk));
+    score-=sign*Math.min(340,Math.round(risk))*EVALUATION_PARAMETERS.tacticalSafety;
   }
   // Reward knights that create a real multi-piece fork threat.
   for(let sq=0;sq<128;sq++) {
@@ -438,7 +458,7 @@ function evaluate(p) {
       if(!first&&!second)shelterPenalty+=9;
       else if(!first)shelterPenalty+=3;
     }
-    score-=sign*shelterPenalty*phase/24;
+    score-=sign*shelterPenalty*phase/24*EVALUATION_PARAMETERS.kingShelter;
   }
   // Passed pawns: phase-scaled value, king support and rule of the square.
   const passedBonus=[0,0,5,10,20,36,60,75];
@@ -1728,10 +1748,11 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.36.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.37.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
+  getEvaluationParameters, setEvaluationParameters,
    analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
