@@ -493,17 +493,19 @@ function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
 function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   searchTick(ctx);
   const checked=inCheck(p);
-  // Quiescence must still recognize terminal positions. In particular,
-  // stalemate at the horizon is a draw, not a static evaluation.
+  // Terminal positions take precedence over move-count draws.
   const allLegal=legal(p);
   if(!allLegal.length)return checked?-MATE+absolutePly:0;
+  if(insufficientMaterial(p)||p.half>=150)return 0;
+  const canClaimFifty=p.half>=100;
   const stand=evaluate(p);
-  if(!checked){if(stand>=beta)return beta; if(stand>alpha)alpha=stand;}
+  if(canClaimFifty)alpha=Math.max(alpha,0);
+  if(!checked){const baseline=canClaimFifty?Math.max(0,stand):stand;if(baseline>=beta)return beta;if(baseline>alpha)alpha=baseline;}
   // Never stand pat while in check. At the hard q-search limit, resolve the
   // check with one legal evasion before returning a static leaf score.
   if(ply>=12) {
     if(!checked)return alpha;
-    let best=-Infinity;
+    let best=canClaimFifty?0:-Infinity;
     for(const m of allLegal) {
       const child=make(p,m), replies=legal(child);
       const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child);
@@ -944,7 +946,13 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
 function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
   const repetitionSnapshot=ctx.repetitionHits;
   searchTick(ctx);
-  if(p.half>=100||insufficientMaterial(p))return 0;
+  if(insufficientMaterial(p))return 0;
+  // Checkmate/stalemate must be recognized before the automatic 75-move draw.
+  if(p.half>=150) {
+    const terminalMoves=legal(p);
+    if(!terminalMoves.length)return inCheck(p)?-MATE+ply:0;
+    return 0;
+  }
   if(depth<=0)return quiescenceNode(p,alpha,beta,0,ctx,ply);
   // Mate-distance pruning: do not search scores that imply a longer mate
   // than the shortest mate already allowed by the current ply/window.
@@ -985,7 +993,12 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) 
   if(!legalMoves.length)return checked?-MATE+ply:0;
   const ttMove=cached&&cached.move;
   legalMoves=orderMoves(p,legalMoves,ctx,ply,ttMove);
-  let best=-Infinity,bestMove=null,moveIndex=0;
+  // At 100 half-moves a player may claim a draw, but may continue
+  // searching for a win. Treat the claim as an available zero-score option.
+  const canClaimFifty=p.half>=100;
+  let best=canClaimFifty?0:-Infinity,bestMove=null,moveIndex=0;
+  if(canClaimFifty)alpha=Math.max(alpha,0);
+  if(alpha>=beta)return alpha;
   for(const m of legalMoves) {
     const quiet=p.board[m.to]==='.' && m.flags!=='ep' && !m.promo;
     const child=make(p,m);
@@ -1028,7 +1041,11 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   const moves=(allowedMoves||legal(p)).slice();
   const orderedMoves=orderMoves(p,moves,ctx,0,cached&&cached.move);
   const alphaOriginal=alpha, betaOriginal=beta;
-  let best=-Infinity,bestMove=null,index=0;
+  // The root may claim the 50-move draw, but a searched win is preferable.
+  const canClaimFifty=p.half>=100;
+  let best=canClaimFifty?0:-Infinity,bestMove=null,index=0;
+  if(canClaimFifty)alpha=Math.max(alpha,0);
+  if(alpha>=beta)return {move:null,score:alpha};
   for(const m of orderedMoves) {
     searchTick(ctx);
     const child=make(p,m);
