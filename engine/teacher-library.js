@@ -137,8 +137,8 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
         const moveTo=move.slice(2,4);
         const pressure=engine.analyzeTacticalStatus(after).pressured.find(item=>item.square===moveTo&&item.side===sourceSide);
         if(pressure?.status==='undefended'||pressure?.status==='overloaded-defense')signals.push('exposed-piece');
-        const beforePlan=engine.analyzeMiddlegamePlan(fen)[sourceSide].score;
-        const afterPlan=engine.analyzeMiddlegamePlan(after)[sourceSide].score;
+        const beforePlan=engine.analyzeMiddlegamePlan(fen)[sourceSide==='w'?'white':'black'].score;
+        const afterPlan=engine.analyzeMiddlegamePlan(after)[sourceSide==='w'?'white':'black'].score;
         const planDelta=afterPlan-beforePlan;
         if(planDelta>=8)signals.push('positional-improvement');
         if(planDelta<=-8)signals.push('positional-concession');
