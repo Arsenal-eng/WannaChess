@@ -1,14 +1,29 @@
 // Bounded persistent memory for autonomous WGE learning.
-// This stores positions and reviewed lessons; it does not change Champion parameters.
+// Stores sampled positions, reviewed lessons and recurring error-context patterns.
 export const LEARNING_MEMORY_LIMIT = 500;
 export const LEARNING_REVIEW_LIMIT = 1000;
+
+function normalizeEntries(items, bucket, limit) {
+  return (Array.isArray(items) ? items.slice(-limit) : []).map((item, index) => {
+    if (!item || typeof item !== 'object') return item;
+    const id = typeof item.id === 'string' ? item.id : '';
+    if (!id || id.startsWith('undefined-')) {
+      return {
+        ...item,
+        id: `legacy-${bucket}-g${Number(item.gameNo) || 0}-p${Number(item.ply) || 0}-${index}`,
+        candidateId: item.candidateId || 'legacy-unknown'
+      };
+    }
+    return item;
+  });
+}
 
 export function createLearningMemory(input = {}) {
   input = input && typeof input === 'object' ? input : {};
   return {
     schemaVersion: 1,
-    pending: Array.isArray(input.pending) ? input.pending.slice(-LEARNING_MEMORY_LIMIT) : [],
-    reviewed: Array.isArray(input.reviewed) ? input.reviewed.slice(-LEARNING_REVIEW_LIMIT) : [],
+    pending: normalizeEntries(input.pending, 'pending', LEARNING_MEMORY_LIMIT),
+    reviewed: normalizeEntries(input.reviewed, 'reviewed', LEARNING_REVIEW_LIMIT),
     totals: {
       recorded: Number(input.totals?.recorded) || 0,
       reviewed: Number(input.totals?.reviewed) || 0,
@@ -65,6 +80,8 @@ export function applyLearningReviews(memoryInput, reviews) {
       lossCp: Number.isFinite(review.lossCp) ? Math.max(0, Math.round(review.lossCp)) : null,
       reviewDepth: Number.isFinite(review.reviewDepth) ? review.reviewDepth : 0,
       category,
+      motifs: Array.isArray(review.motifs) ? review.motifs.filter(x => typeof x === 'string').slice(0, 8) : [],
+      positionPhase: ['opening','middlegame','endgame'].includes(review.positionPhase) ? review.positionPhase : 'unknown',
       reviewedAt: review.reviewedAt || null
     };
     memory.reviewed.push(entry);
@@ -80,6 +97,23 @@ export function applyLearningReviews(memoryInput, reviews) {
 
 export function summarizeLearningMemory(memoryInput) {
   const memory = createLearningMemory(memoryInput);
+  const categories = memory.reviewed.reduce((counts, item) => {
+    counts[item.category] = (counts[item.category] || 0) + 1;
+    return counts;
+  }, {});
+  const patterns = {};
+  const errorPositions = memory.reviewed.filter(item =>
+    ['blunder','mistake','inaccuracy'].includes(item.category));
+  for (const item of errorPositions) {
+    for (const motif of item.motifs || []) {
+      if (motif === 'no-obvious-defensive-motif') continue;
+      patterns[motif] = (patterns[motif] || 0) + 1;
+    }
+  }
+  const topErrorPatterns = Object.entries(patterns)
+    .map(([motif, count]) => ({motif, count}))
+    .sort((a,b) => b.count-a.count || a.motif.localeCompare(b.motif))
+    .slice(0, 8);
   return {
     pending: memory.pending.length,
     reviewed: memory.reviewed.length,
@@ -88,9 +122,8 @@ export function summarizeLearningMemory(memoryInput) {
     blunders: memory.totals.blunders,
     mistakes: memory.totals.mistakes,
     inaccuracies: memory.totals.inaccuracies,
-    categories: memory.reviewed.reduce((counts, item) => {
-      counts[item.category] = (counts[item.category] || 0) + 1;
-      return counts;
-    }, {})
+    categories,
+    errorPositions: errorPositions.length,
+    topErrorPatterns
   };
 }
