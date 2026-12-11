@@ -4,6 +4,7 @@ export const LEARNING_MEMORY_LIMIT = 500;
 export const LEARNING_REVIEW_LIMIT = 1000;
 
 export function createLearningMemory(input = {}) {
+  input = input && typeof input === 'object' ? input : {};
   return {
     schemaVersion: 1,
     pending: Array.isArray(input.pending) ? input.pending.slice(-LEARNING_MEMORY_LIMIT) : [],
