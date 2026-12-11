@@ -1037,8 +1037,11 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) 
   return best;
 }
 function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
+  const legalRoot=legal(p);
+  if(!legalRoot.length)return {move:null,score:inCheck(p)?-MATE:0};
+  if(insufficientMaterial(p)||p.half>=150)return {move:null,score:0};
   const key=hash(p), cached=tt.get(key);
-  const moves=(allowedMoves||legal(p)).slice();
+  const moves=(allowedMoves||legalRoot).slice();
   const orderedMoves=orderMoves(p,moves,ctx,0,cached&&cached.move);
   const alphaOriginal=alpha, betaOriginal=beta;
   // The root may claim the 50-move draw, but a searched win is preferable.
