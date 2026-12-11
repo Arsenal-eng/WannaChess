@@ -825,13 +825,13 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m);
   if(ttMove && id===moveId(ttMove)) return 2000000000;
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
-  const child=make(p,m), tactical=tacticalMoveOrderBonus(p,m,child);
+  const child=make(p,m), tactical=ctx&&ctx.fastMode?0:tacticalMoveOrderBonus(p,m,child);
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+tactical;
   }
   const checkBonus=inCheck(child,child.turn)?25000:0;
-  const cctBonus=cctMoveOrderBonus(p,child,p.turn);
+  const cctBonus=ctx&&ctx.fastMode?0:cctMoveOrderBonus(p,child,p.turn);
   if(ctx && ctx.killers[ply]) {
     if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus;
     if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus;
@@ -1043,7 +1043,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map(); let best=null, score=0, completedDepth=0, previousScore=0;
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
@@ -1095,7 +1095,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.2', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.3', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
