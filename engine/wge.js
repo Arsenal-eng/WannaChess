@@ -293,6 +293,86 @@ function middlegamePlanProfile(p,color) {
   return {color,bishops,rooks,bishopPair,outposts,openRookFiles,seventhRankRooks,connectedRooks,space,centerControl,score,pieces};
 }
 
+function endgamePlanProfile(p,color) {
+  const sign=color==='w'?1:-1, own=color==='w'?'P':'p', foe=color==='w'?'p':'P';
+  const king=kingSquare(p,color), enemyKing=kingSquare(p,enemy(color));
+  const pawns=[], passed=[], files=Array(8).fill(0), enemyFiles=Array(8).fill(0);
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc===own){pawns.push(sq);files[sq&7]++;}
+    else if(pc===foe)enemyFiles[sq&7]++;
+  }
+  for(const sq of pawns) {
+    const row=sq>>4,file=sq&7;
+    let isPassed=true;
+    for(let other=0;other<128;other++) {
+      if(!inside(other)){other+=7;continue;}
+      if(p.board[other]!==foe)continue;
+      if(Math.abs((other&7)-file)<=1 && (color==='w'?(other>>4)<=row:(other>>4)>=row)){isPassed=false;break;}
+    }
+    if(isPassed)passed.push(sq);
+  }
+  let kingActivity=0, kingPawnDistance=0, opposition=0;
+  if(king>=0) {
+    const center=Math.abs((king&7)-3.5)+Math.abs((king>>4)-3.5);
+    kingActivity=Math.max(-2,4-center)*5;
+    if(passed.length) {
+      const nearest=Math.min(...passed.map(sq=>Math.max(Math.abs((king&7)-(sq&7)),Math.abs((king>>4)-(sq>>4)))));
+      kingPawnDistance=Math.max(0,5-nearest)*5;
+    }
+  }
+  if(king>=0&&enemyKing>=0) {
+    const df=Math.abs((king&7)-(enemyKing&7)),dr=Math.abs((king>>4)-(enemyKing>>4));
+    const distance=Math.max(df,dr);
+    const sameLine=df===0||dr===0;
+    // Direct/distant opposition: kings on the same rank/file with an even
+    // distance, leaving an odd number of squares between them.
+    if(sameLine&&distance>=2&&distance%2===0) {
+      const sideWithMove=p.turn;
+      opposition=(sideWithMove===color?-1:1)*Math.max(1,5-distance)*4;
+    }
+  }
+  let majority=0;
+  for(const [lo,hi] of [[0,3],[4,7]]) {
+    let ownCount=0,enemyCount=0;
+    for(let file=lo;file<=hi;file++){ownCount+=files[file];enemyCount+=enemyFiles[file];}
+    if(ownCount>enemyCount)majority+=Math.min(3,ownCount-enemyCount)*5;
+  }
+  let connectedPassers=0,outsidePasser=0,blockadePenalty=0,escort=0;
+  for(let i=0;i<passed.length;i++) {
+    const sq=passed[i],row=sq>>4,file=sq&7;
+    const advance=color==='w'?6-row:row-1;
+    for(let j=i+1;j<passed.length;j++) {
+      const other=passed[j];
+      if(Math.abs((other&7)-file)===1&&Math.abs((other>>4)-row)<=1)connectedPassers+=12;
+    }
+    const enemyDistance=enemyKing<0?99:Math.max(Math.abs((enemyKing&7)-file),Math.abs((enemyKing>>4)-(color==='w'?0:7)));
+    const movesToPromote=color==='w'?row:7-row;
+    const defenderMoves=p.turn===enemy(color)?movesToPromote-1:movesToPromote;
+    if(enemyDistance>defenderMoves)outsidePasser+=Math.min(28,10+advance*3);
+    if(enemyKing>=0&&Math.abs((enemyKing&7)-file)<=1) {
+      const front= sq+(color==='w'?-16:16);
+      if(inside(front)&&Math.max(Math.abs((enemyKing&7)-(front&7)),Math.abs((enemyKing>>4)-(front>>4)))<=1)
+        blockadePenalty+=Math.max(0,18-advance*3);
+    }
+    if(king>=0) {
+      const d=Math.max(Math.abs((king&7)-file),Math.abs((king>>4)-row));
+      if(d<=2)escort+=Math.max(0,12-d*4);
+    }
+  }
+  const score=kingActivity+kingPawnDistance+opposition+majority+connectedPassers+outsidePasser+escort-blockadePenalty;
+  return {color,king:king<0?null:sqName(king),enemyKing:enemyKing<0?null:sqName(enemyKing),
+    kingActivity,kingPawnDistance,opposition,majority,passedPawns:passed.map(sqName),
+    connectedPassers,outsidePasser,escort,blockadePenalty,score};
+}
+function analyzeEndgamePlan(fen) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const phase=gamePhase(p);
+  return {phase,white:endgamePlanProfile(p,'w'),black:endgamePlanProfile(p,'b'),
+    pawnEnding:phase.queens===0&&phase.rooks===0&&phase.minors===0};
+}
+
 function evaluate(p) {
   if(insufficientMaterial(p))return 0;
   let score=0;
@@ -491,22 +571,10 @@ function evaluate(p) {
       }
     }
   }
-  // In pawn endings the king is a fighting piece: centralize it and seek opposition.
-  for(const c of ['w','b']) {
-    const sign=c==='w'?1:-1, ksq=kingSquare(p,c);
-    if(ksq<0)continue;
-    const centerDistance=Math.abs(3.5-(ksq&7))+Math.abs(3.5-(ksq>>4));
-    score+=sign*(7-centerDistance)*5*endgameWeight;
-  }
-  const wk=kingSquare(p,'w'), bk=kingSquare(p,'b');
-  if(wk>=0&&bk>=0) {
-    const df=Math.abs((wk&7)-(bk&7)), dr=Math.abs((wk>>4)-(bk>>4));
-    const distance=Math.max(df,dr);
-    if((df===0||dr===0)&&(distance===2||distance===4)) {
-      const oppositionOwner=enemy(p.turn);
-      score+=(oppositionOwner==='w'?1:-1)*10*endgameWeight;
-    }
-  }
+  // Endgame plan: king activity, opposition, pawn majorities, connected
+  // passers, escort distance and king blockades. Scaled out in middlegames.
+  const endgamePlans={w:endgamePlanProfile(p,'w'),b:endgamePlanProfile(p,'b')};
+  for(const c of ['w','b']) score+=(c==='w'?1:-1)*endgamePlans[c].score*endgameWeight*0.8;
   // Rooks and queens gain value from files cleared of friendly pawns.
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
@@ -2075,12 +2143,12 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.44.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.45.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   getEvaluationParameters, setEvaluationParameters,
-   analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity,
+   analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity, analyzeEndgamePlan,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
