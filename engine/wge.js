@@ -944,6 +944,91 @@ function cctMoveOrderBonus(before,after,side) {
   return bonus-cctExposurePenalty(before,after,side)-kingRisk;
 }
 
+function defensiveStructureProfile(p,side) {
+  const foe=enemy(side),pieces=[],defendedBy=new Map(),soleDependencies=[];
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='k')continue;
+    const defenders=legalDefendersOf(p,sq,side);
+    const attackers=legalAttackersTo(p,sq,foe);
+    const item={square:sqName(sq),piece:pc.toLowerCase(),
+      value:VALUES[pc.toLowerCase()]||0,defenders,attackers,
+      attacked:attackers.length>0};
+    pieces.push(item);
+    for(const defender of defenders) {
+      if(!defendedBy.has(defender.square))
+        defendedBy.set(defender.square,{square:defender.square,piece:defender.piece,targets:[],criticalTargets:[]});
+      const node=defendedBy.get(defender.square);
+      node.targets.push(item.square);
+      if(attackers.length&&defenders.length===1)node.criticalTargets.push({
+        square:item.square,piece:item.piece,value:item.value
+      });
+    }
+    if(attackers.length&&defenders.length===1)
+      soleDependencies.push({target:item.square,piece:item.piece,
+        value:item.value,defender:defenders[0].square,defenderPiece:defenders[0].piece,
+        attackers});
+  }
+  const overloadedDefenders=[...defendedBy.values()]
+    .filter(item=>item.criticalTargets.length>=2)
+    .map(item=>({...item,load:item.criticalTargets.reduce((sum,x)=>sum+x.value,0)}))
+    .sort((a,b)=>b.load-a.load);
+  const mutualSupportPairs=[];
+  for(let i=0;i<pieces.length;i++)for(let j=i+1;j<pieces.length;j++) {
+    const a=pieces[i],b=pieces[j];
+    if(a.defenders.some(x=>x.square===b.square)&&
+       b.defenders.some(x=>x.square===a.square))
+      mutualSupportPairs.push({a:a.square,b:b.square,aPiece:a.piece,bPiece:b.piece});
+  }
+  const latentLineThreats=[];
+  const sliderDirs={r:ROOK,b:BISHOP,q:[...ROOK,...BISHOP]};
+  for(let from=0;from<128;from++) {
+    if(!inside(from)){from+=7;continue;}
+    const slider=p.board[from];
+    if(slider==='.'||colorOf(slider)!==foe||!sliderDirs[slider.toLowerCase()])continue;
+    for(const dir of sliderDirs[slider.toLowerCase()]) {
+      let blocker=null;
+      for(let sq=from+dir;inside(sq);sq+=dir) {
+        const pc=p.board[sq];
+        if(pc==='.')continue;
+        if(!blocker) {
+          if(colorOf(pc)!==side)break;
+          blocker={square:sqName(sq),piece:pc.toLowerCase()};
+          continue;
+        }
+        if(colorOf(pc)===side&&(pc.toLowerCase()==='k'||(VALUES[pc.toLowerCase()]||0)>=300)) {
+          latentLineThreats.push({attacker:sqName(from),attackerPiece:slider.toLowerCase(),
+            blocker,target:sqName(sq),targetPiece:pc.toLowerCase(),
+            targetValue:VALUES[pc.toLowerCase()]||0});
+        }
+        break;
+      }
+    }
+  }
+  const overloadedRisk=overloadedDefenders.reduce((sum,item)=>
+    sum+Math.min(180,Math.round(item.load*0.18)),0);
+  const lineRisk=latentLineThreats.reduce((sum,item)=>
+    sum+(item.targetPiece==='k'?450:Math.min(220,Math.round(item.targetValue*0.22))),0);
+  const supportCredit=mutualSupportPairs.length*14;
+  return {side,overloadedDefenders,soleDependencies,mutualSupportPairs,
+    latentLineThreats,overloadedRisk,lineRisk,supportCredit,
+    structuralRisk:Math.max(0,overloadedRisk+lineRisk-supportCredit)};
+}
+function compareDefensiveStructures(before,after) {
+  const afterKeys=new Set(after.overloadedDefenders.map(x=>x.square+':'+x.piece));
+  const departedKeyDefenders=before.overloadedDefenders.filter(x=>
+    !afterKeys.has(x.square+':'+x.piece));
+  const beforePairs=new Set(before.mutualSupportPairs.map(x=>[x.a,x.b].sort().join(':')));
+  const lostMutualSupport=before.mutualSupportPairs.filter(x=>
+    !after.mutualSupportPairs.some(y=>[y.a,y.b].sort().join(':')===[x.a,x.b].sort().join(':')));
+  const beforeLines=new Set(before.latentLineThreats.map(x=>
+    [x.attacker,x.blocker.square,x.target].join(':')));
+  const newlyOpenedLines=after.latentLineThreats.filter(x=>
+    !beforeLines.has([x.attacker,x.blocker.square,x.target].join(':')));
+  return {departedKeyDefenders,lostMutualSupport,newlyOpenedLines,
+    riskDelta:Math.max(0,after.structuralRisk-before.structuralRisk)};
+}
 function positionSafetyProfile(p,side) {
   const foe=enemy(side),items=[];
   let risk=0;
@@ -981,6 +1066,9 @@ function safetyReplyPriority(before,after,move,side) {
 function fourPlySafetyAudit(p,m,child,side) {
   const before=positionSafetyProfile(p,side);
   const afterMove=positionSafetyProfile(child,side);
+  const structureBefore=defensiveStructureProfile(p,side);
+  const structureAfter=defensiveStructureProfile(child,side);
+  const structureChange=compareDefensiveStructures(structureBefore,structureAfter);
   const allReplies=legal(child);
   const tacticalReplies=allReplies.map(move=>{
     const replyPosition=make(child,move);
@@ -1078,10 +1166,15 @@ function fourPlySafetyAudit(p,m,child,side) {
       worst=branchBestProfile||{risk:branchBest,items:[]};
     }
   }
-  const penalty=Math.max(afterMove.risk,worstBranchRisk);
+  const structuralPenalty=Math.min(900,structureChange.riskDelta+
+    structureChange.newlyOpenedLines.reduce((sum,x)=>sum+(x.targetPiece==='k'?260:Math.min(120,Math.round(x.targetValue*0.12))),0)+
+    structureChange.departedKeyDefenders.length*35+
+    structureChange.lostMutualSupport.length*18);
+  const penalty=Math.max(afterMove.risk,worstBranchRisk)+structuralPenalty;
   const beforeSquares=new Set(before.items.map(x=>x.square+':'+x.piece));
   const newlyExposed=worst.items.filter(x=>!beforeSquares.has(x.square+':'+x.piece));
   return {move:uci(m),before,afterMove,worstAfterReply:worst,
+    structureBefore,structureAfter,structureChange,structuralPenalty,
     worstReply,bestResponse,worstFollowup,replyCount,examinedReplies,
     examinedResponses,examinedFollowups,responseBranches,
     truncated:tacticalReplies.length>MAX_REPLY_BRANCHES||
