@@ -1010,8 +1010,13 @@ function twoPlySafetyAudit(p,m,child,side) {
       continue;
     }
     let branchBest=Infinity,branchBestMove=null,branchBestProfile=null,branchMaterialLost=0;
-    for(const response of responses.slice(0,MAX_RESPONSE_BRANCHES)) {
+    const rankedResponses=responses.map(response=>{
       const responsePosition=make(replyPosition,response);
+      return {move:response,position:responsePosition,
+        priority:safetyReplyPriority(replyPosition,responsePosition,response,enemy(side))};
+    }).sort((a,b)=>b.priority-a.priority);
+    for(const candidate of rankedResponses.slice(0,MAX_RESPONSE_BRANCHES)) {
+      const response=candidate.move,responsePosition=candidate.position;
       const ownMaterialLost=Math.max(0,materialFor(child,side)-materialFor(responsePosition,side));
       const enemyMaterialLost=Math.max(0,materialFor(child,enemy(side))-materialFor(responsePosition,enemy(side)));
       const remainingMaterial=Math.max(0,ownMaterialLost-enemyMaterialLost);
