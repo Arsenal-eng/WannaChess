@@ -163,6 +163,8 @@ export function runPositionalExchangeTests(engine = WGE) {
 export function runDefensiveTacticalTests(engine = WGE) {
   const counterThreat='q6k/8/8/8/8/1n6/8/R6K w - - 0 1';
   const noPressure='7k/8/8/8/8/8/8/R6K w - - 0 1';
+  const extensionFen='r6k/8/8/8/4B3/8/8/Q6K w - - 0 1';
+  const extensionSearch=engine.bestMove(extensionFen,{depth:2,timeMs:1500,maxNodes:50000,useBook:false,searchMoves:['e4c6']});
   const report=engine.analyzeDefenseThreats(counterThreat);
   const quiet=engine.analyzeDefenseThreats(noPressure);
   const hasRookQueenThreat=report.threats.some(item=>
@@ -172,6 +174,7 @@ export function runDefensiveTacticalTests(engine = WGE) {
     ['detects a pressured rook counterattacking an enemy queen',hasRookQueenThreat],
     ['marks concrete counter-threat positions as extension-eligible',report.extensionEligible===true],
     ['does not invent a counter-threat when the rook is not attacked',quiet.extensionEligible===false&&quiet.threats.length===0],
+    ['search actually uses the bounded extension after a counter-threat is created',extensionSearch.defenseExtensions>0&&extensionSearch.depth>=2],
     ['diagnostic reports do not mutate the source position',engine.toFEN(engine.position(counterThreat))===counterThreat]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
