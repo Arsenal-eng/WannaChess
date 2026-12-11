@@ -38,13 +38,13 @@ jobs:
         run: |
           CACHE_DIR="$HOME/.cache/stockfish-19"
           mkdir -p "$CACHE_DIR"
-          SF_BIN="$(find "$CACHE_DIR" -type f -name stockfish -print -quit)"
+          SF_BIN="$(find "$CACHE_DIR" -type f -name stockfish-linux-x86-64-universal -print -quit)"
           if [ -z "$SF_BIN" ]; then
             curl -L --fail --retry 3 \
               "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz" \
               -o /tmp/stockfish-19.tar.gz
             tar -xzf /tmp/stockfish-19.tar.gz -C "$CACHE_DIR"
-            SF_BIN="$(find "$CACHE_DIR" -type f -name stockfish -print -quit)"
+            SF_BIN="$(find "$CACHE_DIR" -type f -name stockfish-linux-x86-64-universal -print -quit)"
           fi
           if [ -z "$SF_BIN" ]; then
             echo "Could not locate the Stockfish 19 executable after extraction."
