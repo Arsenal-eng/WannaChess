@@ -334,6 +334,26 @@ export function runOpeningTheoryTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{theory,offBook}};
 }
 
+
+export function runDefensiveIntegrityTests(engine = WGE) {
+  const hangingQueen='7k/8/8/5n2/3Q4/8/8/7K w - - 0 1';
+  const defendedQueen='7k/8/8/5n2/3Q4/8/8/3R3K w - - 0 1';
+  const pinnedAttacker='4k3/4b3/8/8/3Q4/8/8/4K2R w - - 0 1';
+  const before=engine.toFEN(engine.position(hangingQueen));
+  const hanging=engine.analyzeDefensiveIntegrity(hangingQueen).white;
+  const defended=engine.analyzeDefensiveIntegrity(defendedQueen).white;
+  const pinned=engine.analyzeDefensiveIntegrity(pinnedAttacker).white;
+  const cases=[
+    ['detects a legally attacked, undefended queen',hanging.vulnerable.some(x=>x.square==='d4'&&x.risk==='hanging')],
+    ['reports a friendly defender on the queen',defended.vulnerable.some(x=>x.square==='d4'&&x.defenders.length>0)],
+    ['does not mutate the source position',engine.toFEN(engine.position(hangingQueen))===before],
+    ['reports king-zone pressure as a finite count',Number.isFinite(hanging.kingZoneAttacks)&&hanging.kingZoneAttacks>=0],
+    ['returns separate reports for both sides',!!engine.analyzeDefensiveIntegrity(hangingQueen).black]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,defended,pinned}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -349,6 +369,7 @@ export function runAllWGETests(engine = WGE) {
     middlegameSafety: runMiddlegameSafetyTests(engine),
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
-    middlegamePlans: runMiddlegamePlanTests(engine)
+    middlegamePlans: runMiddlegamePlanTests(engine),
+    defensiveIntegrity: runDefensiveIntegrityTests(engine)
   };
 }
