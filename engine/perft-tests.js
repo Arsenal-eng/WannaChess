@@ -213,7 +213,8 @@ export function runPawnStructureTests(engine = WGE) {
   const after=engine.toFEN(engine.position(connectedFen));
   const cases=[
     ['detects doubled pawns on the same file',doubled.doubled===1&&doubled.score===-38],
-    ['detects isolated pawns without adjacent-file support',isolated.isolated===2&&isolated.score===-24],
+    ['detects isolated pawns without adjacent-file support',isolated.isolated===2&&isolated.islands===2&&isolated.score===-28],
+    ['counts separated pawn groups as distinct islands',isolated.islands===2&&doubled.islands===1],
     ['rewards a connected pawn chain',connected.connected===2&&connected.score===14],
     ['evaluation prefers the connected structure to doubled and isolated pawns',
       engine.evaluate(engine.position(connectedFen))>engine.evaluate(engine.position(doubledFen))&&
