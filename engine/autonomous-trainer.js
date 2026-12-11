@@ -59,7 +59,7 @@ function playGame(gameNo,candidate,champion,candidateId){
     const side=fen.split(' ')[1];
     const actor=side===candidateColor?'candidate':'champion';
     WGE.setEvaluationParameters(actor==='candidate'?candidate:champion);
-    let move=WGE.bestMove(fen,SEARCH);
+    let move=WGE.bestMove(fen,{...SEARCH,history});
     if(!move.move) {
       const legalMoves=WGE.legalMoves(fen);
       if(!legalMoves.length) {
@@ -69,14 +69,14 @@ function playGame(gameNo,candidate,champion,candidateId){
       }
       // A search that times out before completing depth 1 is not a draw.
       // Retry a bounded one-ply search; if that also fails, abort the batch.
-      move=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true});
+      move=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true,history});
       if(!move.move)throw new Error('WGE search failed to produce a legal move after retry: '+fen);
       fallbackMoves++;
     }
     if(plies===12 || plies===41) positions.push({
       id:candidateId+'-g'+gameNo+'-p'+plies,
       fen,move:move.move,side,actor,candidateId,
-      gameNo,ply:plies,recordedAt:new Date().toISOString()
+      gameNo,ply:plies,history:history.slice(-150),recordedAt:new Date().toISOString()
     });
     history.push(fen);
     const next=WGE.play(fen,move.move);
@@ -92,8 +92,8 @@ function reviewLearningPositions(memory,champion){
   const reviews=[];
   WGE.setEvaluationParameters(champion);
   for(const item of batch){
-    const best=WGE.bestMove(item.fen,REVIEW_SEARCH);
-    const played=WGE.bestMove(item.fen,{...REVIEW_SEARCH,searchMoves:[item.move]});
+    const best=WGE.bestMove(item.fen,{...REVIEW_SEARCH,history:item.history||[]});
+    const played=WGE.bestMove(item.fen,{...REVIEW_SEARCH,history:item.history||[],searchMoves:[item.move]});
     let category='inconclusive',lossCp=null,reviewDepth=Math.min(best.depth||0,played.depth||0);
     const integrityReport=WGE.analyzeDefensiveIntegrity(item.fen,item.side);
     const integrity=item.side==='w'?integrityReport.white:integrityReport.black;
