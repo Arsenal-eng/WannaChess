@@ -979,10 +979,10 @@ const OPENING_LINES = [
   // PRIORITY 3: Italian Game repertoire: Pianissimo, classical centre, Evans and Two Knights.
   {priority:3,name:"Giuoco Pianissimo",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','c2c3','g8f6','d2d3','d7d6','e1g1','e8g8','f1e1','a7a6','c4b3','c5a7','h2h3','h7h6','b1d2','f8e8','d2f1','c8e6']},
   {priority:3,name:"Giuoco Piano Classical",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','c2c3','g8f6','d2d4','e5d4','c3d4','c5b4','c1d2','b4d2','b1d2','d7d5','e4d5','f6d5','e1g1','e8g8']},
-  {priority:3,name:"Evans Gambit",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','b2b4','c5b4','c2c3','b4a5','d2d4','e5d4','e1g1','d7c6','d1b3','d8f6','e4e5','f6g6','b1c3']},
-  {priority:3,name:"Two Knights Defense",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','c6a5','c4b5','c7c6','d5c6','b7c6','c4e2','h7h6','g5f3','e5e4','f3e5']},
+  {priority:3,name:"Evans Gambit",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','b2b4','c5b4','c2c3','b4a5','d2d4','e5d4','e1g1','d4c3','d1b3','d8f6','e4e5','f6g6','b1c3']},
+  {priority:3,name:"Two Knights Defense",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','c6a5','c4b5','c7c6','d5c6','b7c6','f1e2','h7h6','g5f3','e5e4','f3e5']},
   {priority:3,name:"Two Knights Defense · 4.d4",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','d2d4','e5d4','e4e5','d7d5','c4b5','f6e4','f3d4','c8d7','b5c6','b7c6','e1g1']},
-  {priority:3,name:"Hungarian Defense",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8e7','d2d4','e5d4','f3d4','g8f6','b1c3','e8g8','e1g1','d7d6']},
+  {priority:3,name:"Hungarian Defense",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','f8e7','d2d4','e5d4','f3d4','g8f6','b1c3','e8g8','f1e2','d7d6']},
   // PRIORITY 3: Fried Liver Attack (Italian Game / Two Knights Defense).
   {priority:3,name:"Fried Liver Attack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','f6d5','g5f7','e8f7','d1f3','f7e6','b1c3','c6b4','c4b3','c7c6','a2a3','b4a6','d2d4']},
   {priority:3,name:"Fried Liver Attack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','d7d5','e4d5','f6d5','g5f7','e8f7','d1f3','f7e6','b1c3','c6b4','c4b3','c7c6','d2d4','e5d4']},
