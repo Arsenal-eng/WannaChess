@@ -371,11 +371,18 @@ export function runDefensiveIntegrityTests(engine = WGE) {
   const hanging=engine.analyzeDefensiveIntegrity(hangingQueen).white;
   const defended=engine.analyzeDefensiveIntegrity(defendedQueen).white;
   const pinned=engine.analyzeDefensiveIntegrity(pinnedAttacker).white;
+  // White queen attacks the black rook, but the black rook still attacks
+  // White's rook on a1. A counterattack must not count as a defence.
+  const unresolvedCounterFen='r6k/8/8/8/8/1Q6/8/R6K w - - 0 1';
+  const unresolvedCounter=engine.analyzeCCT(unresolvedCounterFen);
+  const queenCounter=unresolvedCounter.counterattacks.find(x=>x.move==='b3b7');
   const cases=[
     ['detects a legally attacked, undefended queen',hanging.vulnerable.some(x=>x.square==='d4'&&x.risk==='hanging')],
     ['reports a friendly defender on the queen',defended.vulnerable.some(x=>x.square==='d4'&&x.defenders.length>0)],
     ['does not mutate the source position',engine.toFEN(engine.position(hangingQueen))===before],
     ['reports king-zone pressure as a finite count',Number.isFinite(hanging.kingZoneAttacks)&&hanging.kingZoneAttacks>=0],
+    ['does not reward a counterattack while the original rook threat remains',!!queenCounter&&queenCounter.attackersHit===0&&queenCounter.unresolved>0],
+    ['does not classify the unresolved counterattack as a safe reply',!unresolvedCounter.safeReplies.includes('b3b7')],
     ['returns separate reports for both sides',!!engine.analyzeDefensiveIntegrity(hangingQueen).black]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
