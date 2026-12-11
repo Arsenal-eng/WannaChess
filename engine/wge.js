@@ -668,6 +668,37 @@ function cctExposurePenalty(before,after,side) {
   }
   return Math.min(30000,penalty);
 }
+function activeDefenseCounterThreatBonus(before,after,side) {
+  const foe=enemy(side);
+  let bonus=0, pressured=0, counterattacked=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=before.board[sq];
+    if(pc==='.'||colorOf(pc)!==side)continue;
+    const value=VALUES[pc.toLowerCase()]||0;
+    if(value<300||!attacked(before,sq,foe))continue;
+    pressured++;
+    // Identify enemy pieces actually applying pressure to this unit.
+    for(let attacker=0;attacker<128;attacker++) {
+      if(!inside(attacker)){attacker+=7;continue;}
+      const enemyPiece=before.board[attacker];
+      if(enemyPiece==='.'||colorOf(enemyPiece)!==foe||
+         !pieceAttacksSquare(before.board,attacker,sq,enemyPiece))continue;
+      if(after.board[attacker]!==enemyPiece||!attacked(after,attacker,side))continue;
+      // A counterattack on the attacker is valuable only if it is newly
+      // created by this move. Search must still prove the tactic is sound.
+      if(!attacked(before,attacker,side)) {
+        const attackerValue=VALUES[enemyPiece.toLowerCase()]||0;
+        bonus+=attackerValue>=900?13500:attackerValue>=500?9500:5500;
+        counterattacked++;
+      }
+    }
+  }
+  // If the move both counterattacks the source of pressure and gives check,
+  // it is a forcing counterstroke. The normal search verifies all replies.
+  if(counterattacked&&inCheck(after,foe))bonus+=9000;
+  return {bonus:Math.min(36000,bonus),pressured,counterattacked};
+}
 function cctMoveOrderBonus(before,after,side) {
   const threats=cctNewThreatTargets(before,after,side);
   let bonus=0;
@@ -676,6 +707,10 @@ function cctMoveOrderBonus(before,after,side) {
     // ordering signals, never proof that material is won.
     bonus+=threat.value>=900?10500:threat.value>=500?7000:3500;
   }
+  // When a valuable friendly unit is under attack, prefer a forcing reply
+  // against the attacker over a purely passive move, provided the move does
+  // not simply hang another piece. Search remains the final judge.
+  bonus+=activeDefenseCounterThreatBonus(before,after,side).bonus;
   // Reward moves that actually remove pressure from valuable friendly units.
   let relieved=0;
   for(let sq=0;sq<128;sq++) {
@@ -1396,7 +1431,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.26.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.27.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
@@ -1413,7 +1448,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.26.0', startFEN
   },
   analyzeCCT:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
-    const side=pos.turn, checks=[],captures=[],threats=[],safeReplies=[];
+    const side=pos.turn, checks=[],captures=[],threats=[],counterattacks=[],safeReplies=[];
     for(const move of legal(pos)) {
       const child=make(pos,move), id=uci(move);
       const isCapture=pos.board[move.to]!=='.'||move.flags==='ep';
@@ -1421,9 +1456,11 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.26.0', startFEN
       if(isCapture)captures.push({move:id,see:see(pos,move)});
       const created=cctNewThreatTargets(pos,child,side);
       if(created.length)threats.push({move:id,targets:created.map(x=>sqName(x.square))});
+      const counter=activeDefenseCounterThreatBonus(pos,child,side);
+      if(counter.counterattacked)counterattacks.push({move:id,attackersHit:counter.counterattacked,bonus:counter.bonus});
       if(cctExposurePenalty(pos,child,side)===0)safeReplies.push(id);
     }
-    return {side,checks,captures,threats,safeReplies};
+    return {side,checks,captures,threats,counterattacks,safeReplies};
   },
   analyzeTactics:(fen,move)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
