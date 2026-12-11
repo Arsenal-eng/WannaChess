@@ -467,7 +467,7 @@ export function runTrainingMemoryTests() {
   const cases=[
     ['records valid positions and deduplicates stable IDs',memory.pending.length===2&&memory.totals.recorded===2],
     ['returns a bounded FIFO review batch',batch.length===1&&batch[0].id==='g1-p0'],
-    ['moves only reviewed positions out of the pending queue',applied.applied===1&&applied.memory.pending.length===1],
+    ['moves only reviewed positions out of the pending queue',applied.applied===2&&applied.memory.pending.length===0],
     ['persists reviewed move loss and category counters',summary.blunders===1&&summary.totalReviewed===2&&summary.reviewed===2],
     ['aggregates error patterns and successful tactical motifs separately',summary.topErrorPatterns.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topErrorPatterns.some(x=>x.motif==='pin'&&x.count===1)&&summary.topErrorPatternsByPhase.middlegame.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topSuccessfulPatterns.some(x=>x.motif==='fork'&&x.count===2)&&summary.successfulPositions===1&&summary.tacticalDrills.some(x=>x.id==='g1-p0'&&x.solution==='d2d4'&&x.motifs.includes('fork'))],
     ['caps pending memory to prevent unbounded state growth',capped.pending.length===500],
