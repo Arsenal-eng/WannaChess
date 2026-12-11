@@ -72,10 +72,10 @@ function playGame(gameNo,candidate,champion){
   return finish('draw','ply-limit');
 }
 
-function reviewLearningPositions(memory){
+function reviewLearningPositions(memory,champion){
   const batch=getLearningBatch(memory,LEARNING_REVIEWS_PER_RUN);
   const reviews=[];
-  WGE.setEvaluationParameters(WGE.getEvaluationParameters());
+  WGE.setEvaluationParameters(champion);
   for(const item of batch){
     const best=WGE.bestMove(item.fen,REVIEW_SEARCH);
     const played=WGE.bestMove(item.fen,{...REVIEW_SEARCH,searchMoves:[item.move]});
@@ -160,7 +160,7 @@ async function main(){
     newPositions.push(...positions);
   }
   state.learningMemory=addLearningPositions(state.learningMemory,newPositions);
-  const learningReviews=reviewLearningPositions(state.learningMemory);
+  const learningReviews=reviewLearningPositions(state.learningMemory,state.champion);
   const learningResult=applyLearningReviews(state.learningMemory,learningReviews);
   state.learningMemory=learningResult.memory;
   const learningSummary=summarizeLearningMemory(state.learningMemory);
