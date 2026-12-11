@@ -451,7 +451,7 @@ export function runTrainingMemoryTests() {
   memory=addLearningPositions(memory,[positions[0]]);
   const batch=getLearningBatch(memory,1);
   const applied=applyLearningReviews(memory,[
-    {id:'g1-p0',bestMove:'d2d4',lossCp:275,reviewDepth:3,category:'blunder',motifs:['hanging-valuable-piece','king-zone-pressure'],positionPhase:'middlegame'},
+    {id:'g1-p0',bestMove:'d2d4',bestLine:['d2d4','d7d5'],playedLine:['e2e4'],bestLineMotifs:['fork'],playedLineMotifs:['pin'],lossCp:275,reviewDepth:3,category:'blunder',motifs:['hanging-valuable-piece','king-zone-pressure'],positionPhase:'middlegame'},
     {id:'g1-p1',bestMove:'d2d4',lossCp:0,reviewDepth:3,category:'sound',motifs:['fork','forcing-check'],positionPhase:'opening'},
     {id:'unknown',category:'mistake'}
   ]);
@@ -468,7 +468,7 @@ export function runTrainingMemoryTests() {
     ['returns a bounded FIFO review batch',batch.length===1&&batch[0].id==='g1-p0'],
     ['moves only reviewed positions out of the pending queue',applied.applied===1&&applied.memory.pending.length===1],
     ['persists reviewed move loss and category counters',summary.blunders===1&&summary.totalReviewed===2&&summary.reviewed===2],
-    ['aggregates error patterns and successful tactical motifs separately',summary.topErrorPatterns.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topErrorPatternsByPhase.middlegame.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topSuccessfulPatterns.some(x=>x.motif==='fork'&&x.count===1)&&summary.successfulPositions===1],
+    ['aggregates error patterns and successful tactical motifs separately',summary.topErrorPatterns.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topErrorPatterns.some(x=>x.motif==='pin'&&x.count===1)&&summary.topErrorPatternsByPhase.middlegame.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topSuccessfulPatterns.some(x=>x.motif==='fork'&&x.count===2)&&summary.successfulPositions===1&&summary.tacticalDrills.some(x=>x.id==='g1-p0'&&x.solution==='d2d4'&&x.motifs.includes('fork'))],
     ['caps pending memory to prevent unbounded state growth',capped.pending.length===500],
     ['repairs legacy undefined IDs without losing positions',legacy.pending.length===1&&!legacy.pending[0].id.startsWith('undefined-')&&legacy.pending[0].candidateId==='legacy-unknown']
   ];
