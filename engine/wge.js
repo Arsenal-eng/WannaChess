@@ -1012,7 +1012,9 @@ function twoPlySafetyAudit(p,m,child,side) {
     let branchBest=Infinity,branchBestMove=null,branchBestProfile=null,branchMaterialLost=0;
     for(const response of responses.slice(0,MAX_RESPONSE_BRANCHES)) {
       const responsePosition=make(replyPosition,response);
-      const remainingMaterial=Math.max(0,materialFor(child,side)-materialFor(responsePosition,side));
+      const ownMaterialLost=Math.max(0,materialFor(child,side)-materialFor(responsePosition,side));
+      const enemyMaterialLost=Math.max(0,materialFor(child,enemy(side))-materialFor(responsePosition,enemy(side)));
+      const remainingMaterial=Math.max(0,ownMaterialLost-enemyMaterialLost);
       const profile=positionSafetyProfile(responsePosition,side);
       const givesMate=inCheck(responsePosition,enemy(side))&&legal(responsePosition).length===0;
       const score=givesMate?-50000:remainingMaterial+profile.risk;
