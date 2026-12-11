@@ -1,5 +1,9 @@
 name: WGE Benchmark Lab
 on:
+  push:
+    paths:
+      - 'engine/benchmark.js'
+      - '.github/workflows/wge-benchmark.yml'
   workflow_dispatch:
     inputs:
       depth:
