@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import { WGE } from './wge.js';
 import { trainingGameSetup } from './training-game-setup.js';
 import { createTrainingCandidate } from './training-candidate.js';
+import { addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 
 const STATE_PATH = new URL('./training/autonomous-state.json', import.meta.url);
 const REPORT_PATH = new URL('./training/latest-report.json', import.meta.url);
@@ -9,6 +10,8 @@ const PARAMS_PATH = new URL('./wge-trained-params.js', import.meta.url);
 const GAMES_PER_RUN = 10;
 const MAX_PLIES = 100;
 const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true };
+const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 18000, timeMs: 180, useBook: false, fastMode: true };
+const LEARNING_REVIEWS_PER_RUN = 6;
 
 const OPENINGS = [
   ['e2e4','e7e5','g1f3','b8c6'],
@@ -40,28 +43,51 @@ function playGame(gameNo,candidate,champion){
   const setup=trainingGameSetup(gameNo,OPENINGS.length);
   const candidateColor=setup.candidateColor;
   let fen=openingFen(setup.openingIndex),plies=0;
-  const history=[];
+  const history=[],positions=[];
+  const finish=(outcome,reason)=>({
+    gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,
+    outcome,plies,reason,positions
+  });
   while(plies<MAX_PLIES){
     const status=WGE.gameStatus(fen,history);
-    if(status.terminal){
-      const outcome=resultFor(status.winner,candidateColor);
-      return {gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,outcome,plies,reason:status.reason||status.status};
-    }
+    if(status.terminal)return finish(resultFor(status.winner,candidateColor),status.reason||status.status);
     if(status.claimableDraws.includes('threefold-repetition')||status.claimableDraws.includes('fifty-move-rule'))
-      return {gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,outcome:'draw',plies,reason:'claimable-draw'};
+      return finish('draw','claimable-draw');
     const side=fen.split(' ')[1];
-    WGE.setEvaluationParameters(side===candidateColor?candidate:champion);
+    const actor=side===candidateColor?'candidate':'champion';
+    WGE.setEvaluationParameters(actor==='candidate'?candidate:champion);
     const move=WGE.bestMove(fen,SEARCH);
-    if(!move.move)return {gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,outcome:'draw',plies,reason:'no-legal-move'};
+    if(!move.move)return finish('draw','no-legal-move');
+    positions.push({
+      id:candidate.id+'-g'+gameNo+'-p'+plies,
+      fen,move:move.move,side,actor,candidateId:candidate.id,
+      gameNo,ply:plies,recordedAt:new Date().toISOString()
+    });
     history.push(fen);
     const next=WGE.play(fen,move.move);
     if(!next)throw new Error('Engine returned illegal move '+move.move+' in game '+gameNo);
     fen=WGE.toFEN(next);
     plies++;
   }
-  return {gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,outcome:'draw',plies,reason:'ply-limit'};
+  return finish('draw','ply-limit');
 }
 
+function reviewLearningPositions(memory){
+  const batch=getLearningBatch(memory,LEARNING_REVIEWS_PER_RUN);
+  const reviews=[];
+  WGE.setEvaluationParameters(WGE.getEvaluationParameters());
+  for(const item of batch){
+    const best=WGE.bestMove(item.fen,REVIEW_SEARCH);
+    const played=WGE.bestMove(item.fen,{...REVIEW_SEARCH,searchMoves:[item.move]});
+    let category='inconclusive',lossCp=null,reviewDepth=Math.min(best.depth||0,played.depth||0);
+    if(best.move&&played.move&&reviewDepth>=2&&Number.isFinite(best.score)&&Number.isFinite(played.score)){
+      lossCp=Math.max(0,best.score-played.score);
+      category=lossCp>=250?'blunder':lossCp>=100?'mistake':lossCp>=50?'inaccuracy':'sound';
+    }
+    reviews.push({id:item.id,bestMove:best.move,lossCp,reviewDepth,category,reviewedAt:new Date().toISOString()});
+  }
+  return reviews;
+}
 function summarizePairs(games){
   const pairs=new Map();
   for(const game of games){
@@ -123,14 +149,21 @@ async function main(){
     state.candidate={id:'candidate-'+Date.now(),parameters:proposal.parameters,mutation:proposal.mutation,result:blankResult(),games:[]};
   }
   const candidate=state.candidate;
-  const batch=[];
+  const batch=[],newPositions=[];
   for(let n=0;n<GAMES_PER_RUN;n++){
     const gameNo=candidate.result.games+1;
     const game=playGame(gameNo,candidate.parameters,state.champion);
     addResult(candidate.result,game);
-    candidate.games.push(game);
-    batch.push(game);
+    const {positions,...gameSummary}=game;
+    candidate.games.push(gameSummary);
+    batch.push(gameSummary);
+    newPositions.push(...positions);
   }
+  state.learningMemory=addLearningPositions(state.learningMemory,newPositions);
+  const learningReviews=reviewLearningPositions(state.learningMemory);
+  const learningResult=applyLearningReviews(state.learningMemory,learningReviews);
+  state.learningMemory=learningResult.memory;
+  const learningSummary=summarizeLearningMemory(state.learningMemory);
   const verdict=decision(candidate.result);
   let promoted=false;
   if(verdict==='promote'){
@@ -154,8 +187,9 @@ async function main(){
       draws:batch.filter(x=>x.outcome==='draw').length,losses:batch.filter(x=>x.outcome==='loss').length},
     cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
     mutation:candidate.mutation||null,pairedMatches:summarizePairs(candidate.games),
+    learning:{...learningSummary,reviewsThisRun:learningResult.applied,reviewBatch:learningReviews},
     champion:state.champion,candidate:state.candidate?.parameters||null,
-    note:'Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
+    note:'A bounded learning memory records played positions and reviews up to six per run against the current Champion at depth 3. This creates a prioritized error dataset but does not automatically alter evaluation parameters. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
   await writeJson(REPORT_PATH,report);
   WGE.setEvaluationParameters(state.champion);
