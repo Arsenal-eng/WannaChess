@@ -1086,7 +1086,10 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
     return {move,index,score};
   }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
 }
-function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {\n  return withRepetitionGuard(p,ctx,()=>searchNode(p,depth,alpha,beta,tt,ctx,ply,pvNode,allowNull,extensionBudget));\n}\nfunction searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {
+function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {
+  return withRepetitionGuard(p,ctx,()=>searchNode(p,depth,alpha,beta,tt,ctx,ply,pvNode,allowNull,extensionBudget));
+}
+function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {
   const repetitionSnapshot=ctx.repetitionHits;
   searchTick(ctx);
   if(insufficientMaterial(p))return 0;
@@ -1469,7 +1472,11 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.28.0', startFEN
     const positional=positionalExchangeIntel(pos,candidate,mas.see);
     return {move,...mas,...positional};
   },
-  analyzeDefenseThreats:fen=>{\n    const pos=typeof fen==='string'?position(fen):clone(fen);\n    const threats=defensiveCounterThreats(pos,pos.turn);\n    return {side:pos.turn,threats,extensionEligible:threats.length>0};\n  },\n  analyzeCCT:fen=>{
+  analyzeDefenseThreats:fen=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const threats=defensiveCounterThreats(pos,pos.turn);
+    return {side:pos.turn,threats,extensionEligible:threats.length>0};
+  },\n  analyzeCCT:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const side=pos.turn, checks=[],captures=[],threats=[],counterattacks=[],safeReplies=[];
     for(const move of legal(pos)) {
