@@ -43,7 +43,7 @@ self.addEventListener("fetch", event => {
       const cache = await caches.open(CACHE_NAME);
       try {
         const response = await fetch(request, {cache:"no-store"});
-        if (response.ok) await cache.put(request, response.clone());
+        if (response.ok) await cache.put(new Request(request.url), response.clone());
         return response;
       } catch (error) {
         return (await cache.match(request)) || Response.error();
