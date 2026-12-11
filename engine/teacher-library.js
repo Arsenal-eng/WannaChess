@@ -134,10 +134,30 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
         const after=engine.toFEN(next);
         const beforeMaterial=materialBalance(engine,fen,sourceSide);
         const afterMaterial=materialBalance(engine,after,sourceSide);
-        if(afterMaterial<beforeMaterial-0.01)signals.push('material-commitment');
+        const moveTo=move.slice(2,4);
+        const pressure=engine.analyzeTacticalStatus(after).pressured.find(item=>item.square===moveTo&&item.side===sourceSide);
+        if(pressure?.status==='undefended'||pressure?.status==='overloaded-defense')signals.push('exposed-piece');
+        const beforePlan=engine.analyzeMiddlegamePlan(fen)[sourceSide].score;
+        const afterPlan=engine.analyzeMiddlegamePlan(after)[sourceSide].score;
+        const planDelta=afterPlan-beforePlan;
+        if(planDelta>=8)signals.push('positional-improvement');
+        if(planDelta<=-8)signals.push('positional-concession');
+        const fromFile='abcdefgh'.indexOf(move[0]),fromRank=Number(move[1]);
+        const toFile='abcdefgh'.indexOf(move[2]),toRank=Number(move[3]);
+        const enemyKing=engine.position(after).board.findIndex(piece=>piece===(sourceSide==='w'?'k':'K'));
+        if(enemyKing>=0) {
+          const enemyFile=enemyKing&7,enemyRank=8-(enemyKing>>4);
+          const beforeDistance=Math.abs(fromFile-enemyFile)+Math.abs(fromRank-enemyRank);
+          const afterDistance=Math.abs(toFile-enemyFile)+Math.abs(toRank-enemyRank);
+          if(afterDistance<beforeDistance)signals.push('kingward-maneuver');
+        }
+        const fromSquare=(8-fromRank)*16+fromFile;
+        const movingPiece=engine.position(fen).board[fromSquare];
+        if(movingPiece?.toLowerCase()==='p'&&toFile>=2&&toFile<=5&&toRank>=3&&toRank<=6)
+          signals.push('central-pawn-break');
         positions.push({id:source.toLowerCase().replace(/\s+/g,'-')+'-g'+(gameIndex+1)+'-p'+plies,
           source,sourceSide,fen,move,phase:classifyPhase(engine,fen),
-          motifs:signals,materialBefore:beforeMaterial,materialAfter:afterMaterial,
+          motifs:signals,materialBefore,materialAfter,planDelta,
           history:history.slice(-150)});
         fen=after;
       } else {
