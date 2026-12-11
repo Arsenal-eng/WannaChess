@@ -241,7 +241,7 @@ export function runLegalTacticalStatusTests(engine = WGE) {
   const after=engine.toFEN(engine.position(defendedFen));
   const cases=[
     ['detects a legal knight capture against a queen',!!hanging&&hanging.attackers.some(x=>x.square==='f6')],
-    ['reports an undefended queen as outnumbered',!!hanging&&hanging.defenderCount===0&&hanging.balance>0],
+    ['reports an undefended queen with the correct status',!!hanging&&hanging.defenderCount===0&&hanging.balance>0&&hanging.status==='undefended'],
     ['recognizes a legal rook defender',!!defended&&defended.defenders.some(x=>x.square==='d1')],
     ['does not count a pinned bishop as a legal attacker',!pinned||!pinned.attackers.some(x=>x.square==='e7')],
     ['tactical diagnostics do not mutate the source position',before===after],
