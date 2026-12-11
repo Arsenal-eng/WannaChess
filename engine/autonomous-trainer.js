@@ -119,7 +119,8 @@ async function main(){
   // The committed parameter module is the source of truth for the active Champion.
   state.champion=baseline;
   if(!state.candidate){
-    const proposal=createTrainingCandidate(state.champion);\n    state.candidate={id:'candidate-'+Date.now(),parameters:proposal.parameters,mutation:proposal.mutation,result:blankResult(),games:[]};
+    const proposal=createTrainingCandidate(state.champion);
+    state.candidate={id:'candidate-'+Date.now(),parameters:proposal.parameters,mutation:proposal.mutation,result:blankResult(),games:[]};
   }
   const candidate=state.candidate;
   const batch=[];
