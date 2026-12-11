@@ -476,7 +476,7 @@ const learningSupabaseUrl='https://ggcajbvdpwjbykiluxnm.supabase.co';
 const learningSupabaseKey='sb_publishable_rzoc2w_4nh2uJM1IKEDExA_zW034FVk';
 const learningRedirectUrl='https://arsenal-eng.github.io/WannaChess/';
 let learningWorkers=[],learningFinished=0,learningSessionGames=0,learningStopping=false;
-let learningSupabase=null,learningCloudUser=null,learningCloudSessionId=null,learningCloudBusy=false;
+let learningSupabase=null,learningCloudUser=null,learningCloudSessionId=null,learningCloudBusy=false,learningArchiveBusy=false;
 function learningDB(){
  return new Promise((resolve,reject)=>{
   const request=indexedDB.open(learningDBName,2);
@@ -542,7 +542,7 @@ async function learningLoadCloudClient(){
   learningCloudUser=session?session.user:null;learningCloudSessionId=null;learningCloudRender();
   if(learningCloudUser)setTimeout(()=>learningCloudSyncAll().catch(e=>learningCloudError(e)),0);
  });
- if(learningCloudUser)await learningCloudSyncAll();
+ if(learningCloudUser){await learningCloudSyncAll();await learningMaybeAutoArchive();}
 }
 function learningCloudError(error){
  learningCloudStatusEl.textContent='Облачная синхронизация не удалась: '+(error&&error.message?error.message:String(error))+'. Локальная копия сохранена, повторим позже.';
@@ -611,25 +611,38 @@ async function learningCloudSetSessionStatus(status){
   if(error)throw error;
  }catch(error){learningCloudError(error);}
 }
-async function learningCreateCloudArchive(){
- if(!learningSupabase||!learningCloudUser)return;
- learningBackupEl.disabled=true;learningCloudStatusEl.textContent='Создаём архив локальной базы и отправляем в закрытое облачное хранилище…';
+async function learningCreateCloudArchive(silent=false){
+ if(!learningSupabase||!learningCloudUser||learningArchiveBusy)return;
+ learningArchiveBusy=true;learningBackupEl.disabled=true;
+ if(!silent)learningCloudStatusEl.textContent='Создаём архив и отправляем его в закрытое облачное хранилище…';
  try{
   await learningCloudSyncAll();
   const records=await learningAll();
   const payload={format:'WGE-Learning-Archive-v1',createdAt:new Date().toISOString(),sessionId:await learningGetSessionId(),games:records};
-  const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
-  const path=learningCloudUser.id+'/wge-learning-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
-  const {error}=await learningSupabase.storage.from('wge-training-archives').upload(path,blob,{contentType:'application/json',upsert:false});
+  const source=new Blob([JSON.stringify(payload)],{type:'application/json'});
+  let body=source,contentType='application/json',extension='.json';
+  if(typeof CompressionStream!=='undefined'){
+   body=await new Response(source.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+   contentType='application/gzip';extension='.json.gz';
+  }
+  const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+  const path=learningCloudUser.id+'/wge-learning-'+stamp+extension;
+  const {error}=await learningSupabase.storage.from('wge-training-archives').upload(path,body,{contentType,upsert:false});
   if(error)throw error;
-  learningCloudStatusEl.textContent='Архив сохранён в приватном облачном хранилище: '+records.length+' партий.';
+  await learningMetaSet('lastCloudArchiveAt',Date.now());
+  learningCloudStatusEl.textContent=(silent?'Автоархив создан. ':'Архив создан. ')+'Сохранено в закрытом облачном хранилище: '+records.length+' партий.';
  }catch(error){learningCloudError(error);}
- finally{learningBackupEl.disabled=false;}
+ finally{learningArchiveBusy=false;learningBackupEl.disabled=!learningCloudUser;}
+}
+async function learningMaybeAutoArchive(){
+ const last=await learningMetaGet('lastCloudArchiveAt');
+ if(!last||Date.now()-last>24*60*60*1000)await learningCreateCloudArchive(true);
 }
 function learningStopUI(message){
  learningWorkers=[];learningStartEl.disabled=false;learningStopEl.disabled=true;learningWorkersEl.disabled=false;
  learningStopping=false;learningStatusEl.textContent=message;
- learningCloudSetSessionStatus(message.includes('остановлено')?'paused':'complete');
+ const status=message.includes('остановлено')?'paused':'complete';
+ learningCloudSetSessionStatus(status).then(()=>{if(learningCloudUser)learningCreateCloudArchive(true);});
  learningRefresh();
 }
 async function learningStart(){
