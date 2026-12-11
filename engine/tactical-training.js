@@ -33,7 +33,9 @@ export function buildTacticalDrills(reviewed, limit = 200) {
       const lossCp = teacher ? teacher.lossCp : item.lossCp;
       const solution = teacher ? teacher.bestMove : item.bestMove;
       const solutionLine = teacher ? teacher.bestPv : item.bestLine;
-      const motifs = teacher ? teacher.bestLineMotifs : item.bestLineMotifs;
+      const motifs = teacher
+        ? (teacher.bestLineMotifs?.length ? teacher.bestLineMotifs : ['positional-refutation'])
+        : item.bestLineMotifs;
       if (!['blunder','mistake'].includes(category) || Number(lossCp) < 100 ||
           typeof solution !== 'string' || !Array.isArray(solutionLine) || !solutionLine.length ||
           !Array.isArray(motifs) || !motifs.length) return null;
