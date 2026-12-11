@@ -1,3 +1,12 @@
+## 0.22.x: move-generation regression suite
+
+- Added `engine/perft-tests.js`, a reusable ES-module test runner for the six canonical Chess Programming Wiki perft positions.
+- Verified counts: all six reference positions match through depth 3; the starting position also matches depth 4 (197,281 nodes).
+- Added targeted legality checks for kingside and queenside castling, castling through an attacked square, legal en-passant, en-passant that exposes the king to a rook, and queen/rook/bishop/knight promotions.
+- Run from the repository root with: `node --input-type=module -e "import('./engine/perft-tests.js').then(m => console.log(m.runAllWGETests()))"`.
+- The earlier apparent Kiwipete and Position 5 mismatches came from non-canonical FENs in the ad-hoc test harness, not from WGE move generation. The corrected canonical FENs now match the published reference counts.
+- This is a regression test suite, not a proof of complete chess-rule correctness; deeper and broader testing remains worthwhile.
+
 ## WGE 0.22.0: move-review comparison fix
 
 - Added `searchMoves` to constrain the root move set for analysis.
@@ -65,6 +74,6 @@ Independent classical-chess engine prototype, kept separate from the existing Wa
 
 ## Validation notes
 - Existing move-generation and search tests remain regression targets: start position perft depth 3 = 8902; Kiwipete depth 3 = 97862; mate-in-one must remain verified.
-- A previous known discrepancy in one CPW reference FEN must not be hidden by this change; the full perft suite still requires independent revalidation.
+- The canonical six-position CPW perft regression suite now passes: all six positions through depth 3, plus the starting position through depth 4. Dedicated checks also cover both castling directions, castling through check, legal en-passant, the en-passant discovered-check pin, and all four promotion choices.
 - Brilliant classification is deliberately conservative and must be tested with both genuine accepted sacrifices and quiet developing moves that must never receive the label.
 - No Elo claim is made.
