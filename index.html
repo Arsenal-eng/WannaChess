@@ -97,7 +97,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
     const learning=report.learning||{};
     const teacher=learning.teacher||{};
     const categories=learning.teacherCategories||{};
-    const drills=(learning.tacticalDrills||[]).filter(item=>item.sourceEngine==='Stockfish 19').length;
+    const drills=Number(learning.teacherDrillCount)||0;
     if(!teacher.available){
       status.textContent='Внешний учитель Stockfish 19 ещё не завершил проверку в последнем запуске.';
       return;
