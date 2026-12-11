@@ -102,18 +102,26 @@ export function summarizeLearningMemory(memoryInput) {
     return counts;
   }, {});
   const patterns = {};
+  const patternsByPhase = {};
   const errorPositions = memory.reviewed.filter(item =>
     ['blunder','mistake','inaccuracy'].includes(item.category));
   for (const item of errorPositions) {
+    const phase = ['opening','middlegame','endgame'].includes(item.positionPhase) ? item.positionPhase : 'unknown';
+    patternsByPhase[phase] ||= {};
     for (const motif of item.motifs || []) {
       if (motif === 'no-obvious-defensive-motif') continue;
       patterns[motif] = (patterns[motif] || 0) + 1;
+      patternsByPhase[phase][motif] = (patternsByPhase[phase][motif] || 0) + 1;
     }
   }
-  const topErrorPatterns = Object.entries(patterns)
+  const rankPatterns = source => Object.entries(source)
     .map(([motif, count]) => ({motif, count}))
     .sort((a,b) => b.count-a.count || a.motif.localeCompare(b.motif))
     .slice(0, 8);
+  const topErrorPatterns = rankPatterns(patterns);
+  const topErrorPatternsByPhase = Object.fromEntries(
+    Object.entries(patternsByPhase).map(([phase, counts]) => [phase, rankPatterns(counts)])
+  );
   return {
     pending: memory.pending.length,
     reviewed: memory.reviewed.length,
@@ -124,6 +132,7 @@ export function summarizeLearningMemory(memoryInput) {
     inaccuracies: memory.totals.inaccuracies,
     categories,
     errorPositions: errorPositions.length,
-    topErrorPatterns
+    topErrorPatterns,
+    topErrorPatternsByPhase
   };
 }
