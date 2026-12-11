@@ -1012,7 +1012,7 @@ function twoPlySafetyAudit(p,m,child,side) {
       continue;
     }
     let branchBest=Infinity,branchBestMove=null,branchBestProfile=null;
-    let branchMaterialLost=0,branchWorstFollowup=null,branchBestFollowups=[];
+    let branchMaterialLost=0,branchWorstFollowup=null,branchBestFollowups=[],branchBestFollowupsTruncated=false;
     const rankedResponses=responses.map(response=>{
       const responsePosition=make(replyPosition,response);
       return {move:response,position:responsePosition,
@@ -1062,6 +1062,7 @@ function twoPlySafetyAudit(p,m,child,side) {
         branchMaterialLost=responseMaterialLoss;
         branchWorstFollowup=responseWorstMove;
         branchBestFollowups=responseFollowups;
+        branchBestFollowupsTruncated=tacticalFollowups.length>MAX_FOLLOWUP_BRANCHES;
       }
     }
     responseBranches.push({reply:uci(reply),bestResponse:branchBestMove,
@@ -1069,9 +1070,7 @@ function twoPlySafetyAudit(p,m,child,side) {
       residualRisk:branchBestProfile?.risk||0,responseCount:responses.length,
       responsesTruncated:responses.length>MAX_RESPONSE_BRANCHES,
       followupBranches:branchBestFollowups,followupCount:branchBestFollowups.length,
-      followupsTruncated:rankedResponses.slice(0,MAX_RESPONSE_BRANCHES).some(item=>
-        legal(item.position).length>0&&item.priority>=0)&&
-        branchBestFollowups.length===MAX_FOLLOWUP_BRANCHES,
+      followupsTruncated:branchBestFollowupsTruncated,
       branchScore:branchBest});
     if(branchBest>worstBranchRisk) {
       worstBranchRisk=branchBest;worstReply=uci(reply);
