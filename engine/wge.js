@@ -224,6 +224,55 @@ function analyzePawnStructure(fen) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   return {white:pawnStructureProfile(p,'w'),black:pawnStructureProfile(p,'b')};
 }
+function middlegamePlanProfile(p,color) {
+  const ownPawn=color==='w'?'P':'p', enemyPawn=color==='w'?'p':'P';
+  const pieces=[];let bishops=0,rooks=0,outposts=0,openRookFiles=0,seventhRankRooks=0;
+  let rookSquares=[],centerControl=0,space=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];if(pc==='.'||colorOf(pc)!==color)continue;
+    const type=pc.toLowerCase(),row=sq>>4,file=sq&7;
+    if(type==='b')bishops++;
+    if(type==='r'){rooks++;rookSquares.push(sq);}
+    if(type==='n'||type==='b') {
+      const advanced=color==='w'?row>=2&&row<=4:row>=3&&row<=5;
+      let supported=false,challengeable=false;
+      for(const df of [-1,1]) {
+        const support=sq+(color==='w'?16:-16)+df;
+        const enemySource=sq+(color==='w'?-16:16)+df;
+        if(inside(support)&&p.board[support]===ownPawn)supported=true;
+        if(inside(enemySource)&&p.board[enemySource]===enemyPawn)challengeable=true;
+      }
+      if(advanced&&file>=2&&file<=5&&supported&&!challengeable) {
+        const bonus=type==='n'?22:15;outposts+=bonus;
+        pieces.push({square:sqName(sq),piece:type,outpost:true,bonus});
+      }
+    }
+    if(row>=2&&row<=5&&file>=2&&file<=5)centerControl+=type==='n'?2:type==='b'?1.5:type==='p'?1:0.5;
+    if((color==='w'?row<=3:row>=4)&&type!=='k')space++;
+  }
+  for(const sq of rookSquares) {
+    const file=sq&7,row=sq>>4;let own=false,foe=false;
+    for(let r=0;r<8;r++){const pc=p.board[r*16+file];if(pc===ownPawn)own=true;if(pc===enemyPawn)foe=true;}
+    if(!own)openRookFiles+=foe?1:1.6;
+    if(color==='w'?row===1:row===6)seventhRankRooks++;
+  }
+  let connectedRooks=0;
+  for(let i=0;i<rookSquares.length;i++)for(let j=i+1;j<rookSquares.length;j++) {
+    const a=rookSquares[i],b=rookSquares[j];
+    if((a&7)===(b&7)||(a>>4)===(b>>4)) {
+      const step=(a&7)===(b&7)?(b>a?16:-16):(b>a?1:-1);let clear=true;
+      for(let x=a+step;x!==b;x+=step)if(p.board[x]!=='.'){clear=false;break;}
+      if(clear)connectedRooks++;
+    }
+  }
+  const bishopPair=bishops>=2?30:0,rookFileBonus=Math.round(openRookFiles*13);
+  const seventhBonus=seventhRankRooks*13,connectedBonus=Math.min(24,connectedRooks*12);
+  const spaceBonus=Math.min(18,Math.max(0,space-3)*2),centerBonus=Math.min(16,Math.round(centerControl*1.5));
+  const score=bishopPair+outposts+rookFileBonus+seventhBonus+connectedBonus+spaceBonus+centerBonus;
+  return {color,bishops,rooks,bishopPair,outposts,openRookFiles,seventhRankRooks,connectedRooks,space,centerControl,score,pieces};
+}
+
 function evaluate(p) {
   if(insufficientMaterial(p))return 0;
   let score=0;
@@ -291,6 +340,10 @@ function evaluate(p) {
       centralInfluence[c]+=activity.central;
     }
   }
+  // Strategic middlegame plans: bishop pair, stable outposts, rook files,
+  // seventh-rank activity, connected rooks, space and central coordination.
+  const plans={w:middlegamePlanProfile(p,'w'),b:middlegamePlanProfile(p,'b')};
+  for(const c of ['w','b'])score+=(c==='w'?1:-1)*plans[c].score*(0.35+0.65*phase/24);
   // Penalize durable pawn-structure weaknesses and reward connected chains.
   for(const c of ['w','b']) score+=(c==='w'?1:-1)*pawnStructureProfile(p,c).score;
   // Reward a central pawn that is under attack but adequately defended.
@@ -1616,11 +1669,12 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.34.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.35.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
    analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus,
+  analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
