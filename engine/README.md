@@ -1,6 +1,6 @@
-## WGE 0.21.0: repetition-aware search
+## WGE 0.21.1: repetition-aware search correction
 
-- Added path-based repetition detection to the main search and quiescence search. A position encountered again on the current search line is treated as a draw heuristic, discouraging pointless reversible-move loops.
+- Added path-based repetition detection to the main search and quiescence search. Only a third occurrence on the current search line is treated as a draw heuristic. A second occurrence is not a FIDE repetition draw and must not be scored as one.
 - Repetition-dependent nodes are not written into the transposition table, because their score depends on the current search path.
 - Null-move pruning runs with an isolated repetition path: a speculative null move is not treated as an actual game move.
 - Search results expose a `repetitionHits` counter for diagnostics.
