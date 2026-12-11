@@ -298,10 +298,10 @@ async function analyzePlayedMove(beforeFen,afterFen,uci,state){
   try{
     worker=new Worker('./engine/wge-worker.js',{type:'module'});
     const result=await new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Тайм-аут анализа'));},12000);
+      const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Тайм-аут анализа'));},28000);
       worker.onmessage=event=>{const data=event.data||{};clearTimeout(timeout);if(data.error)reject(new Error(data.error));else resolve(data.result);};
       worker.onerror=event=>{clearTimeout(timeout);reject(new Error(event.message||'Ошибка анализа'));};
-      worker.postMessage({kind:'analyzeMove',beforeFen,afterFen,uci,options:{depth:4,maxNodes:90000,timeMs:1900}});
+      worker.postMessage({kind:'analyzeMove',beforeFen,afterFen,uci,options:{depth:5,maxNodes:160000,timeMs:2800}});
     });
     if(token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(state))return;
     const labels={brilliant:'Brilliant?',best:'Best',excellent:'Excellent',good:'Good',inaccuracy:'Inaccuracy',mistake:'Mistake',blunder:'Blunder',unclear:'Unclear'};
