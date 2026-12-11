@@ -93,7 +93,8 @@ function reviewLearningPositions(memory,champion){
     const best=WGE.bestMove(item.fen,REVIEW_SEARCH);
     const played=WGE.bestMove(item.fen,{...REVIEW_SEARCH,searchMoves:[item.move]});
     let category='inconclusive',lossCp=null,reviewDepth=Math.min(best.depth||0,played.depth||0);
-    const integrity=WGE.analyzeDefensiveIntegrity(item.fen,item.side)[item.side];
+    const integrityReport=WGE.analyzeDefensiveIntegrity(item.fen,item.side);
+    const integrity=item.side==='w'?integrityReport.white:integrityReport.black;
     const motifs=[];
     if(integrity?.kingInCheck)motifs.push('king-in-check');
     if((integrity?.hangingValue||0)>0)motifs.push('hanging-major-piece');
