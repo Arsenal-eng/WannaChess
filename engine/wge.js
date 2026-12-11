@@ -1205,13 +1205,22 @@ function bestMove(fen=START_FEN, options={}) {
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
   if(!legalRoot.length) return {move:null,score:inCheck(p)?-MATE:0,depth:0,nodes:0,fen:toFEN(p)};
   let allowedMoves=legalRoot;
-  let openingPick=options.useBook===false?null:randomizedBookMove(p,book);
+  // Optional root restriction is used by move review to compare a played
+  // move against the unrestricted best move from the exact same position.
+  // It intentionally bypasses the opening book.
+  if(Array.isArray(options.searchMoves)) {
+    const requested=new Set(options.searchMoves);
+    allowedMoves=legalRoot.filter(m=>requested.has(uci(m)));
+    if(!allowedMoves.length)
+      return {move:null,score:0,depth:0,nodes:0,error:'No legal root move matched searchMoves',fen:toFEN(p)};
+  }
+  let openingPick=options.searchMoves?null:(options.useBook===false?null:randomizedBookMove(p,book));
   if(openingPick) {
     const selected=legalRoot.find(m=>uci(m)===openingPick.move);
     if(selected) allowedMoves=[selected];
     else openingPick=null;
   }
-  if(book.length && !openingPick) {
+  if(!options.searchMoves && book.length && !openingPick) {
     const bookSet=new Set(book.map(x=>x.move));
     const preferred=legalRoot.filter(m=>bookSet.has(uci(m)));
     if(preferred.length) allowedMoves=preferred;
@@ -1256,7 +1265,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.21.1', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.22.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
