@@ -500,12 +500,22 @@ async function learningMetaSet(key,value){
  const db=await learningDB();
  return new Promise((resolve,reject)=>{const tx=db.transaction(learningMetaStore,'readwrite');tx.objectStore(learningMetaStore).put({key,value});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
 }
+async function learningDelete(id){
+ const db=await learningDB();
+ return new Promise((resolve,reject)=>{const tx=db.transaction(learningStoreName,'readwrite');tx.objectStore(learningStoreName).delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
 async function learningGetSessionId(){
  let id=await learningMetaGet('activeSessionId');
  if(!id){id=crypto.randomUUID();await learningMetaSet('activeSessionId',id);}
  const records=await learningAll();
  for(const record of records){
-  if(!record.sessionId){record.sessionId=id;record.clientGameId=id+':worker-'+record.workerId+':game-'+record.gameNo;record.updatedAt=record.updatedAt||Date.now();await learningSave(record);}
+  const oldId=record.id;
+  if(!record.sessionId)record.sessionId=id;
+  if(!record.clientGameId)record.clientGameId=record.sessionId+':worker-'+record.workerId+':game-'+record.gameNo;
+  if(!record.updatedAt)record.updatedAt=Date.now();
+  record.id=record.clientGameId;
+  await learningSave(record);
+  if(oldId!==record.id)await learningDelete(oldId);
  }
  return id;
 }
@@ -707,7 +717,8 @@ async function learningStart(){
    try{
     if(data.type==='progress')learningStatusEl.textContent='Поток '+i+': партия '+data.gameNo+', полуходов '+data.plies+'.';
     else if(data.type==='checkpoint'||data.type==='game'){
-     const record={id:'worker-'+i+'-game-'+data.gameNo,sessionId,clientGameId:sessionId+':worker-'+i+':game-'+data.gameNo,workerId:i,gameNo:data.gameNo,fen:data.fen,plies:data.plies,positions:data.positions||[],status:data.type==='game'?'complete':data.status||'running',terminal:data.terminal||null,updatedAt:Date.now()};
+     const clientGameId=sessionId+':worker-'+i+':game-'+data.gameNo;
+     const record={id:clientGameId,sessionId,clientGameId,workerId:i,gameNo:data.gameNo,fen:data.fen,plies:data.plies,positions:data.positions||[],status:data.type==='game'?'complete':data.status||'running',terminal:data.terminal||null,updatedAt:Date.now()};
      if(data.type==='game')record.completedAt=new Date().toISOString();
      await learningSave(record);
      if(learningCloudUser)await learningCloudSyncRecord(record).catch(learningCloudError);
