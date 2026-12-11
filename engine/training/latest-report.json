@@ -1,23 +1,30 @@
 {
-  "status": "waiting-for-first-autonomous-run",
-  "createdAt": null,
+  "createdAt": "2026-12-11T18:04:10.130Z",
   "engineVersion": "0.37.0",
-  "candidateId": null,
-  "decision": "not-started",
+  "candidateId": "candidate-1797012050058",
+  "decision": "reject",
   "promoted": false,
   "batch": {
-    "games": 0,
+    "games": 10,
     "wins": 0,
-    "draws": 0,
-    "losses": 0
+    "draws": 5,
+    "losses": 5
   },
   "cumulative": {
-    "games": 0,
+    "games": 10,
     "wins": 0,
-    "draws": 0,
-    "losses": 0,
-    "score": 0
+    "draws": 5,
+    "losses": 5,
+    "score": 25
   },
-  "scorePercent": null,
-  "note": "The first scheduled GitHub Actions run will replace this placeholder with a real tournament report."
+  "scorePercent": 25,
+  "champion": {
+    "middlegamePlan": 1,
+    "pawnStructure": 1,
+    "minorActivity": 1,
+    "tacticalSafety": 1,
+    "kingShelter": 1
+  },
+  "candidate": null,
+  "note": "10-game checkpoints are reported separately. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline."
 }
