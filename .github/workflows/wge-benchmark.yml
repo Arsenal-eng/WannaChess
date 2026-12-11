@@ -1,0 +1,36 @@
+name: WGE Benchmark Lab
+on:
+  workflow_dispatch:
+    inputs:
+      depth:
+        description: Fixed search depth
+        required: true
+        default: "5"
+        type: choice
+        options: ["4", "5", "6", "7"]
+      time_ms:
+        description: Per-position time limit in milliseconds
+        required: true
+        default: "1200"
+        type: choice
+        options: ["500", "1200", "2000", "3000"]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run fixed-position benchmark
+        run: node engine/benchmark.js --depth "${{ inputs.depth }}" --time-ms "${{ inputs.time_ms }}"
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-benchmark-${{ github.run_number }}
+          path: engine/training/latest-benchmark.json
+          if-no-files-found: error
+          retention-days: 90
