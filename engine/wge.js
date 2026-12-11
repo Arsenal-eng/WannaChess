@@ -987,7 +987,7 @@ function positionalExchangeIntel(p,m,knownSee=null) {
   const pawnStructureDelta=structureAfter-structureBefore;
   const activityDelta=victimActivity*18-(gain<=0?attackerActivity*14:0);
   const structureBonus=Math.max(-900,Math.min(900,pawnStructureDelta*32));
-  const positionalDelta=Math.max(-2200,Math.min(2200,activityDelta*35+structureBonus));
+  const positionalDelta=Math.max(-1800,Math.min(1800,activityDelta*12+structureBonus));
   const phaseBefore=gamePhase(p).phase, phaseAfter=gamePhase(child).phase;
   return {victimActivity,attackerActivity,pawnStructureDelta,phaseBefore,phaseAfter,
     phaseChange:phaseBefore-phaseAfter,positionalDelta};
