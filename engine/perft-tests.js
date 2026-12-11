@@ -390,17 +390,17 @@ export function runDefensiveIntegrityTests(engine = WGE) {
 }
 
 export function runTwoPlySafetyAuditTests(engine = WGE) {
-  const fen='r6k/8/8/8/8/1Q6/8/R6K w - - 0 1';
+  const fen='r6k/8/8/8/8/1Qn5/8/R6K w - - 0 1';
   const before=engine.toFEN(engine.position(fen));
-  const child=engine.play(fen,'b3b7');
-  const audit=engine.analyzeMoveSafety(fen,'b3b7');
+  const child=engine.play(fen,'b3b2');
+  const audit=engine.analyzeMoveSafety(fen,'b3b2');
   const replies=engine.legalMoves(child);
   const rookCapture=audit&&audit.responseBranches.find(x=>x.reply==='a8a1');
   const cases=[
     ['audits the position immediately after our move',!!audit&&audit.afterMove&&Number.isFinite(audit.afterMove.risk)],
     ['counts every legal opponent reply',!!audit&&audit.replyCount===replies.length&&audit.replyCount>0],
     ['examines forcing opponent replies and our tactical responses',!!audit&&audit.examinedReplies>0&&audit.examinedResponses>0],
-    ['finds the queen recapture after the rook counter-capture',!!rookCapture&&rookCapture.bestResponse==='b7a8'],
+    ['finds the queen recapture after the rook counter-capture',!!rookCapture&&rookCapture.bestResponse==='b2a1'],
     ['recognizes the equal rook exchange instead of calling it a hanging rook',!!rookCapture&&rookCapture.materialLost===0],
     ['reports when bounded branches were truncated',typeof audit.truncated==='boolean'],
     ['does not mutate the source position',engine.toFEN(engine.position(fen))===before],
