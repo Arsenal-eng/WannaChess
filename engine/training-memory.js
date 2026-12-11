@@ -89,6 +89,18 @@ export function applyLearningReviews(memoryInput, reviews) {
       bestLineMotifs: Array.isArray(review.bestLineMotifs) ? [...new Set(review.bestLineMotifs.filter(x => typeof x === 'string'))].slice(0, 12) : [],
       playedLineMotifs: Array.isArray(review.playedLineMotifs) ? [...new Set(review.playedLineMotifs.filter(x => typeof x === 'string'))].slice(0, 12) : [],
       positionPhase: ['opening','middlegame','endgame'].includes(review.positionPhase) ? review.positionPhase : 'unknown',
+      teacher: review.teacher && typeof review.teacher === 'object' ? {
+        source: review.teacher.source === 'Stockfish 19' ? 'Stockfish 19' : 'unknown',
+        bestMove: typeof review.teacher.bestMove === 'string' ? review.teacher.bestMove : null,
+        bestScoreCp: Number.isFinite(review.teacher.bestScoreCp) ? Math.round(review.teacher.bestScoreCp) : null,
+        playedScoreCp: Number.isFinite(review.teacher.playedScoreCp) ? Math.round(review.teacher.playedScoreCp) : null,
+        lossCp: Number.isFinite(review.teacher.lossCp) ? Math.max(0, Math.round(review.teacher.lossCp)) : null,
+        depth: Number.isFinite(review.teacher.depth) ? review.teacher.depth : 0,
+        bestPv: Array.isArray(review.teacher.bestPv) ? review.teacher.bestPv.filter(x => typeof x === 'string').slice(0, 16) : [],
+        playedPv: Array.isArray(review.teacher.playedPv) ? review.teacher.playedPv.filter(x => typeof x === 'string').slice(0, 16) : [],
+        category: ['blunder','mistake','inaccuracy','sound','inconclusive'].includes(review.teacher.category) ? review.teacher.category : 'inconclusive',
+        bestLineMotifs: Array.isArray(review.teacher.bestLineMotifs) ? [...new Set(review.teacher.bestLineMotifs.filter(x => typeof x === 'string'))].slice(0, 12) : []
+      } : null,
       reviewedAt: review.reviewedAt || null
     };
     memory.reviewed.push(entry);
@@ -133,6 +145,18 @@ export function summarizeLearningMemory(memoryInput) {
       successfulPatterns[motif] = (successfulPatterns[motif] || 0) + 1;
     }
   }
+  const teacherReviewed = memory.reviewed.filter(item => item.teacher && item.teacher.source === 'Stockfish 19');
+  const teacherCategories = teacherReviewed.reduce((counts, item) => {
+    const category = item.teacher.category || 'inconclusive';
+    counts[category] = (counts[category] || 0) + 1;
+    return counts;
+  }, {});
+  const teacherPatterns = {};
+  for (const item of teacherReviewed.filter(item => ['blunder','mistake','inaccuracy'].includes(item.teacher.category))) {
+    for (const motif of item.teacher.bestLineMotifs || []) {
+      teacherPatterns[motif] = (teacherPatterns[motif] || 0) + 1;
+    }
+  }
   const tacticalDrills = buildTacticalDrills(memory.reviewed, 200);
   const topErrorPatterns = rankPatterns(patterns);
   const topSuccessfulPatterns = rankPatterns(successfulPatterns);
@@ -153,6 +177,9 @@ export function summarizeLearningMemory(memoryInput) {
     topErrorPatternsByPhase,
     successfulPositions: successfulPositions.length,
     topSuccessfulPatterns,
+    teacherReviewed: teacherReviewed.length,
+    teacherCategories,
+    teacherErrorPatterns: rankPatterns(teacherPatterns),
     tacticalDrills
   };
 }
