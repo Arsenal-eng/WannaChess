@@ -432,8 +432,7 @@ function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     // short mating nets and forcing counter-checks beyond the first q-ply.
     if(ply>=3)return false;
     const child=make(p,m);
-    return inCheck(child,child.turn) || createsForcingThreat(p,child,p.turn) ||
-      deflectionTargets(p,child,p.turn).length>0;
+    return inCheck(child,child.turn) || createsForcingThreat(p,child,p.turn);
   });
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
   for(const m of candidates) {
@@ -1099,7 +1098,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.1', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
