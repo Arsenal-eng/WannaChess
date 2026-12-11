@@ -428,7 +428,7 @@ function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   // Keep the horizon search focused: captures and promotions only when
   // not in check. Quiet checks and motif scans are handled by the main search
   // and move ordering; extending every quiet threat here made review too slow.
-  const candidates=checked ? allLegal : allLegal.filter(m=>
+  let candidates=checked ? allLegal : allLegal.filter(m=>
     p.board[m.to]!=='.' || m.flags==='ep' || !!m.promo
   );
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
