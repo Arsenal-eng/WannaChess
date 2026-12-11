@@ -1,3 +1,14 @@
+## WGE 0.29.0: Safe Minor-Piece Mobility
+
+- Replaced raw knight/bishop reach bonuses with a safety-weighted mobility profile.
+- A reachable destination receives full weight when it is not geometrically attacked, partial weight (0.45) when attacked but defended, and low weight (0.10) when attacked without a friendly defender.
+- Central influence is now weighted by the same destination-safety estimate, so a piece does not receive full credit for a central square that can simply be won.
+- Added `WGE.analyzeMinorActivity(fen)` diagnostics reporting raw, safe, defended, unsafe and weighted destinations per minor piece.
+- Destination safety is calculated after temporarily moving the piece, so discovered attacks through the vacated source square are considered. The board is restored immediately; a regression test checks that diagnostics do not mutate the position.
+- Attack detection is geometric and conservative: pinned enemy attackers may still make a square appear unsafe, and this layer is not a full static-exchange or legal-mobility solver. Search remains responsible for tactical truth.
+- Added regression positions for safe, undefended-attacked and defended-attacked destinations. Full Perft, special-move, game-status, MAS, PEI, defensive-tactics and safe-mobility suites remain required.
+- This is an evaluation refinement, not an Elo claim.
+
 ## WGE 0.28.0: Defensive Tactical Search
 
 - Added a bounded one-ply search extension for positions where the side to move has a valuable piece under attack and that same piece is creating a direct attack on an enemy rook or queen.

@@ -146,6 +146,56 @@ function zugzwangSensitive(p) {
   const info=gamePhase(p);
   return info.queens===0 && info.rooks<=2 && info.minors<=4;
 }
+function minorMobilityProfile(p,from) {
+  const pc=p.board[from];
+  if(pc==='.' || (pc.toLowerCase()!=='n' && pc.toLowerCase()!=='b'))return null;
+  const color=colorOf(pc), type=pc.toLowerCase();
+  const dirs=type==='n'?KNIGHT:BISHOP;
+  const profile={square:sqName(from),piece:type,color,raw:0,safe:0,defended:0,unsafe:0,weighted:0,central:0};
+  for(const d of dirs) {
+    let target=from+d;
+    while(inside(target)) {
+      const occupant=p.board[target];
+      if(occupant==='.' || colorOf(occupant)!==color) {
+        if(occupant.toLowerCase()!=='k') {
+          const moving=p.board[from],captured=p.board[target];
+          p.board[from]='.';
+          p.board[target]=moving;
+          const enemyAttack=attacked(p,target,enemy(color));
+          const friendlyDefense=enemyAttack && attacked(p,target,color);
+          p.board[from]=moving;
+          p.board[target]=captured;
+          const weight=!enemyAttack?1:friendlyDefense?0.45:0.10;
+          profile.raw++;
+          if(!enemyAttack)profile.safe++;
+          else if(friendlyDefense)profile.defended++;
+          else profile.unsafe++;
+          profile.weighted+=weight;
+          const df=Math.abs((target&7)-3.5),dr=Math.abs((target>>4)-3.5);
+          if(df<=1.5&&dr<=1.5) {
+            const core=(df<=0.5&&dr<=0.5)?3:1.5;
+            profile.central+=core*(occupant==='.'?1:0.65)*weight;
+          }
+        }
+      }
+      if(occupant!=='.'||type==='n')break;
+      target+=d;
+    }
+  }
+  return profile;
+}
+function analyzeMinorActivity(fen) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const pieces=[];
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.' || (pc.toLowerCase()!=='n'&&pc.toLowerCase()!=='b'))continue;
+    pieces.push(minorMobilityProfile(p,sq));
+  }
+  return {side:p.turn,pieces};
+}
+
 function evaluate(p) {
   if(insufficientMaterial(p))return 0;
   let score=0;
@@ -205,29 +255,12 @@ function evaluate(p) {
     if(t==='q') positional=5-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*1.5;
     score+=sign*(VALUES[t]+positional);
 
-    // Minor-piece activity: count reachable squares and central influence.
-    // This rewards useful development rather than simply leaving the home rank.
+    // Minor-piece activity now rewards safe destinations more than merely
+    // geometric reach. Attacked but defended squares retain partial value.
     if(t==='n'||t==='b') {
-      const dirs=t==='n'?KNIGHT:BISHOP;
-      let mobility=0;
-      for(const d of dirs) {
-        let target=s+d;
-        while(inside(target)) {
-          const occupant=p.board[target];
-          if(occupant==='.' || colorOf(occupant)!==c) {
-            mobility++;
-            const tf=target&7, tr=target>>4;
-            const df=Math.abs(tf-3.5), dr=Math.abs(tr-3.5);
-            if(df<=1.5&&dr<=1.5) {
-              const core=(df<=0.5&&dr<=0.5)?3:1.5;
-              centralInfluence[c]+=core*(occupant==='.'?1:0.65);
-            }
-          }
-          if(occupant!=='.'||t==='n') break;
-          target+=d;
-        }
-      }
-      minorActivity[c]+=Math.min(10,mobility);
+      const activity=minorMobilityProfile(p,s);
+      minorActivity[c]+=Math.min(10,activity.weighted);
+      centralInfluence[c]+=activity.central;
     }
   }
   // Reward a central pawn that is under attack but adequately defended.
@@ -1457,10 +1490,11 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.28.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.29.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
+   analyzeMinorActivity,
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
   endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p),insufficientMaterial:insufficientMaterial(p)};},

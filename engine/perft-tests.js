@@ -181,6 +181,26 @@ export function runDefensiveTacticalTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),sample:report};
 }
 
+
+export function runSafeMinorMobilityTests(engine = WGE) {
+  const safeFen='r6k/8/8/8/3N4/8/8/7K w - - 0 1';
+  const unsafeFen='4r2k/8/8/8/3N4/8/8/7K w - - 0 1';
+  const defendedFen='4r2k/8/8/8/3N4/8/8/4R2K w - - 0 1';
+  const findKnight=fen=>engine.analyzeMinorActivity(fen).pieces.find(piece=>piece.square==='d4');
+  const safe=findKnight(safeFen),unsafe=findKnight(unsafeFen),defended=findKnight(defendedFen);
+  const before=engine.toFEN(engine.position(defendedFen));
+  engine.analyzeMinorActivity(defendedFen);
+  const after=engine.toFEN(engine.position(defendedFen));
+  const cases=[
+    ['safe destinations score higher than exposed destinations',safe.raw===8&&safe.unsafe===0&&safe.weighted>unsafe.weighted],
+    ['undefended enemy attacks are identified as unsafe squares',unsafe.unsafe>=2&&unsafe.weighted<unsafe.raw],
+    ['friendly-defended attacked squares retain partial mobility value',defended.defended>=2&&defended.weighted>unsafe.weighted],
+    ['minor-activity diagnostics do not mutate the source position',before===after]
+  ];
+  for(const [name,passed] of cases)if(!passed)throw new Error('WGE test failed: '+name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{safe,unsafe,defended}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -188,6 +208,7 @@ export function runAllWGETests(engine = WGE) {
     gameStatus: runGameStatusTests(engine),
     materialStrategy: runMaterialStrategyTests(engine),
     positionalExchange: runPositionalExchangeTests(engine),
-    defensiveTactics: runDefensiveTacticalTests(engine)
+    defensiveTactics: runDefensiveTacticalTests(engine),
+    safeMinorMobility: runSafeMinorMobilityTests(engine)
   };
 }
