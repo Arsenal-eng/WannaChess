@@ -960,7 +960,7 @@ function pieceActivity(p,sq) {
     }
     if(!ownPawn)role+=enemyPawn?2:4;
   }
-  if((type==='n'||type==='b')&&attacked(p,sq,side)&&!attacked(p,sq,enemy(side)))role-=2;
+  if((type==='n'||type==='b')&&attacked(p,sq,enemy(side))&&!attacked(p,sq,side))role-=2;
   return Math.max(0,Math.min(16,Math.round(center*0.7+Math.min(10,mobility)*0.45+role)));
 }
 function pawnStructureScore(p,side) {
