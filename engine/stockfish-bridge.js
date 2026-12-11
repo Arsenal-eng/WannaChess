@@ -22,6 +22,7 @@
    self.Module.locateFile=(path)=>base+path;
    const blobUrl=URL.createObjectURL(new Blob([jsSource],{type:'text/javascript'}));
    try{importScripts(blobUrl);}finally{URL.revokeObjectURL(blobUrl);}
+   self.postMessage({type:'loader-ready'});
    return;
   }catch(error){lastError=error;}
  }
