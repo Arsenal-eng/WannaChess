@@ -34,6 +34,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   else if(lossCp<=250) kind='mistake';
   else kind='blunder';
   let detail='Потеря относительно лучшего найденного хода: '+(lossCp/100).toFixed(2)+' пешки. Лучший вариант WGE: '+best.move+'.';
+  detail+=' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   // Brilliant is a rare, evidence-based label, never a reward for an unusual
   // developing move. Require a real accepted sacrifice and deeper confirmation.
   if(!isBest && lossCp<=15 && depth>=4) {
