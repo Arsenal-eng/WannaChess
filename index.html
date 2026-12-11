@@ -102,8 +102,15 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
       status.textContent='Внешний учитель Stockfish 19 ещё не завершил проверку в последнем запуске.';
       return;
     }
+    const byActor=learning.teacherByActor||{};
+    const average=learning.teacherAverageLossCp;
+    const candidateAverage=byActor.candidate?.averageLossCp;
+    const championAverage=byActor.champion?.averageLossCp;
     status.textContent='Stockfish 19: проверено в этом запуске '+(teacher.reviewedThisRun||0)+
       ', всего '+(learning.teacherReviewed||0)+
+      '; средняя потеря '+(average==null?'—':average+' cp')+
+      ' (кандидат: '+(candidateAverage==null?'—':candidateAverage+' cp')+
+      ', Champion: '+(championAverage==null?'—':championAverage+' cp')+')'+
       '; ошибки: '+(categories.blunder||0)+' грубых, '+(categories.mistake||0)+' серьёзных, '+
       (categories.inaccuracy||0)+' неточностей; задач от Stockfish: '+drills+'.';
   }catch(error){
