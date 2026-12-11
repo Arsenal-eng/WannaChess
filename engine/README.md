@@ -1,3 +1,12 @@
+## WGE 0.21.0: repetition-aware search
+
+- Added path-based repetition detection to the main search and quiescence search. A position encountered again on the current search line is treated as a draw heuristic, discouraging pointless reversible-move loops.
+- Repetition-dependent nodes are not written into the transposition table, because their score depends on the current search path.
+- Null-move pruning runs with an isolated repetition path: a speculative null move is not treated as an actual game move.
+- Search results expose a `repetitionHits` counter for diagnostics.
+- This is search-tree cycle avoidance, not a full threefold-repetition claim detector for the played game. The engine API still needs the actual game-position history to recognize repetitions that began before the current search root.
+- No Elo claim is made; endgame and long-game match testing remain necessary.
+
 ## WGE 0.20.0: extensive black repertoire
 
 - Added 2,357 named opening lines for Black, converted to legal UCI sequences from the Lichess chess-openings dataset (CC0 public-domain dedication).
