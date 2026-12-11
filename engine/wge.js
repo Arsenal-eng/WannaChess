@@ -978,7 +978,7 @@ function safetyReplyPriority(before,after,move,side) {
   return (givesCheck?20000:0)+(capture?12000+(VALUES[victim.toLowerCase()]||0):0)+
     (move.promo?10000:0)+newThreats.reduce((sum,item)=>sum+Math.max(100,item.value),0);
 }
-function twoPlySafetyAudit(p,m,child,side) {
+function fourPlySafetyAudit(p,m,child,side) {
   const before=positionSafetyProfile(p,side);
   const afterMove=positionSafetyProfile(child,side);
   const allReplies=legal(child);
@@ -1088,8 +1088,8 @@ function twoPlySafetyAudit(p,m,child,side) {
       responseBranches.some(x=>x.responsesTruncated||x.followupsTruncated),
     penalty,newlyExposed};
 }
-function twoPlySafetyOrderPenalty(p,m,child,side) {
-  const audit=twoPlySafetyAudit(p,m,child,side);
+function fourPlySafetyOrderPenalty(p,m,child,side) {
+  const audit=fourPlySafetyAudit(p,m,child,side);
   return Math.min(60000,audit.penalty*32);
 }
 // Count only attacks that survive a king-safety legality test. The target
@@ -1500,14 +1500,14 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
   const child=make(p,m), tactical=ctx&&ctx.fastMode?0:tacticalMoveOrderBonus(p,m,child);
-  // Expensive two-ply safety audit is restricted to root move ordering.
-  // It checks our pieces now and after every legal opponent reply.
+  // Expensive four-half-move safety audit is restricted to root move ordering.
+  // It checks our pieces through forcing replies and counter-responses.
   let safety=0;
   if(ctx&&!ctx.fastMode&&ply===0) {
     if(!ctx.rootSafetyCache)ctx.rootSafetyCache=new Map();
     if(ctx.rootSafetyCache.has(id))safety=ctx.rootSafetyCache.get(id);
     else {
-      safety=twoPlySafetyOrderPenalty(p,m,child,p.turn);
+      safety=fourPlySafetyOrderPenalty(p,m,child,p.turn);
       ctx.rootSafetyCache.set(id,safety);
     }
   }
@@ -1954,7 +1954,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.42.0', startFEN
     const candidate=legal(pos).find(item=>uci(item)===move);
     if(!candidate)return null;
     const child=make(pos,candidate);
-    return twoPlySafetyAudit(pos,candidate,child,pos.turn);
+    return fourPlySafetyAudit(pos,candidate,child,pos.turn);
   },
   analyzeDefenseThreats:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
