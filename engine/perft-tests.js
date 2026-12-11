@@ -160,12 +160,30 @@ export function runPositionalExchangeTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{central:centralIntel,corner:cornerIntel}};
 }
 
+export function runDefensiveTacticalTests(engine = WGE) {
+  const counterThreat='q6k/8/8/8/8/1n6/8/R6K w - - 0 1';
+  const noPressure='q6k/8/8/8/8/8/8/R6K w - - 0 1';
+  const report=engine.analyzeDefenseThreats(counterThreat);
+  const quiet=engine.analyzeDefenseThreats(noPressure);
+  const hasRookQueenThreat=report.threats.some(item=>
+    item.defender==='a1'&&item.piece==='r'&&item.pressureSource==='b3'&&
+    item.target==='a8'&&item.targetPiece==='q');
+  const cases=[
+    ['detects a pressured rook counterattacking an enemy queen',hasRookQueenThreat],
+    ['marks concrete counter-threat positions as extension-eligible',report.extensionEligible===true],
+    ['does not invent a counter-threat when the rook is not attacked',quiet.extensionEligible===false&&quiet.threats.length===0],
+    ['diagnostic reports do not mutate the source position',engine.toFEN(engine.position(counterThreat))===counterThreat]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),sample:report};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
     specialMoves: runSpecialMoveTests(engine),
     gameStatus: runGameStatusTests(engine),
     materialStrategy: runMaterialStrategyTests(engine),
-    positionalExchange: runPositionalExchangeTests(engine)
+    positionalExchange: runPositionalExchangeTests(engine),\n    defensiveTactics: runDefensiveTacticalTests(engine)
   };
 }
