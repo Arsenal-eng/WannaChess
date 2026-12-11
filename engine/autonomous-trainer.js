@@ -6,10 +6,12 @@ import { analyzeTacticalLine } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
 import { addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { StockfishTeacher, classifyTeacherLoss } from './stockfish-teacher.js';
+import { summarizeTeacherLibrary } from './teacher-library.js';
 
 const STATE_PATH = new URL('./training/autonomous-state.json', import.meta.url);
 const REPORT_PATH = new URL('./training/latest-report.json', import.meta.url);
 const PARAMS_PATH = new URL('./wge-trained-params.js', import.meta.url);
+const TEACHER_LIBRARY_PATH = new URL('./training/teacher-library.json', import.meta.url);
 const GAMES_PER_RUN = 10;
 const MAX_PLIES = 100;
 const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true };
@@ -220,6 +222,8 @@ function decision(result){
 
 async function main(){
   const baseline=WGE.getEvaluationParameters();
+  const teacherLibrary=await readJson(TEACHER_LIBRARY_PATH,{schemaVersion:1,updatedAt:null,games:[]});
+  const teacherStyleMemory=summarizeTeacherLibrary(teacherLibrary);
   const state=await readJson(STATE_PATH,{
     schemaVersion:1,champion:baseline,candidate:null,completedCandidates:0,
     lastOutcome:'initialized',updatedAt:new Date().toISOString()
@@ -290,6 +294,7 @@ async function main(){
     cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
     mutation:candidate.mutation||null,mutationFocus:{parameters:candidate.focusParameters||[],
       patterns:candidate.focusPatterns||[]},pairedMatches:summarizePairs(candidate.games),
+    teacherStyleMemory,
     learning:{...learningSummary,reviewsThisRun:learningResult.applied,
       teacher:{available:teacherResult.available,engineName:teacherResult.engineName,
         reviewedThisRun:teacherResult.reviews.length,errors:teacherResult.errors},
@@ -298,7 +303,7 @@ async function main(){
       adaptiveCurriculum:{selected:tacticalCurriculum.length,positions:tacticalCurriculum},
       candidateTacticalExam:tacticalExam},
     champion:state.champion,candidate:state.candidate?.parameters||null,
-    note:'A bounded learning memory samples up to two positions per game. WGE reviews up to 24 positions per run against the Champion at equal depth 3, preserving actual game repetition history. When available, official Stockfish 19 independently reviews up to 24 pending positions per run at depth 13, comparing the played move with the unrestricted best move using separate fresh UCI searches. Stockfish reviews are the external reference for teacher-confirmed tactical drills and parameter-focus patterns; the Stockfish FEN review does not include full repetition history. Principal variations are traced for tactical motifs, and an adaptive curriculum selects recurring motifs and underrepresented phases. Candidate tactical exams remain diagnostic and cannot override tournament promotion. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
+    note:'A bounded learning memory samples up to two positions per game. Imported Mittens and Torch PGNs are retained in a separate source-labelled style library; their moves are not copied blindly into WGE or the opening book. The current report summarizes their move motifs and game phases, but style-aware parameter tuning remains disabled until a sufficiently large, independently reviewed corpus exists. WGE reviews up to 24 positions per run against the Champion at equal depth 3, preserving actual game repetition history. When available, official Stockfish 19 independently reviews up to 24 pending positions per run at depth 13, comparing the played move with the unrestricted best move using separate fresh UCI searches. Stockfish reviews are the external reference for teacher-confirmed tactical drills and parameter-focus patterns; the Stockfish FEN review does not include full repetition history. Principal variations are traced for tactical motifs, and an adaptive curriculum selects recurring motifs and underrepresented phases. Candidate tactical exams remain diagnostic and cannot override tournament promotion. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
   await writeJson(REPORT_PATH,report);
   WGE.setEvaluationParameters(state.champion);
