@@ -528,6 +528,32 @@ export function runAdaptiveCurriculumTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),curriculum:curriculum.map(x=>x.id),exam};
 }
 
+
+export function runRepetitionAwareSearchTests(engine = WGE) {
+  const root=engine.startFEN;
+  const repeatedChild=engine.toFEN(engine.play(root,'e2e4'));
+  const history=[repeatedChild,repeatedChild];
+  const before=engine.bestMove(root,{
+    depth:1,maxDepth:1,maxNodes:10000,timeMs:1000,useBook:false,
+    searchMoves:['e2e4']
+  });
+  const after=engine.bestMove(root,{
+    depth:1,maxDepth:1,maxNodes:10000,timeMs:1000,useBook:false,
+    searchMoves:['e2e4'],history
+  });
+  const malformed=engine.bestMove(root,{
+    depth:1,maxDepth:1,maxNodes:10000,timeMs:1000,useBook:false,
+    searchMoves:['e2e4'],history:['not a fen']
+  });
+  const cases=[
+    ['search accepts actual prior-position history without changing legal root moves',before.move==='e2e4'&&after.move==='e2e4'],
+    ['search recognizes a third occurrence from real game history',after.repetitionHits>before.repetitionHits],
+    ['malformed optional history entries do not crash search',malformed.move==='e2e4']
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),repetitionHits:{withoutHistory:before.repetitionHits,withHistory:after.repetitionHits}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -550,6 +576,7 @@ export function runAllWGETests(engine = WGE) {
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
     tacticalTraining: runTacticalTrainingTests(engine),
-    adaptiveCurriculum: runAdaptiveCurriculumTests(engine)
+    adaptiveCurriculum: runAdaptiveCurriculumTests(engine),
+    repetitionAwareSearch: runRepetitionAwareSearchTests(engine)
   };
 }
