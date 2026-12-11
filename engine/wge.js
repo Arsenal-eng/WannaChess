@@ -1033,9 +1033,7 @@ function prophylacticThreatForecast(p,side) {
   // p.turn must be the opponent: forecast their next move before it happens.
   if(p.turn!==enemy(side))return {side,replyCount:0,examinedReplies:0,
     risk:0,worstReply:null,threats:[],truncated:false};
-  const replies=legal(p),baselineSafety=positionSafetyProfile(p,side);
-  const baselineStructure=defensiveStructureProfile(p,side);
-  const candidates=[];
+  const replies=legal(p),candidates=[];
   for(const move of replies) {
     const after=make(p,move),newTargets=[];
     for(let sq=0;sq<128;sq++) {
@@ -1052,7 +1050,7 @@ function prophylacticThreatForecast(p,side) {
     if(quickScore>0)candidates.push({move,after,newTargets,pins,givesCheck,quickScore});
   }
   candidates.sort((a,b)=>b.quickScore-a.quickScore);
-  const MAX_DETAILED_THREATS=5, threats=[];
+  const MAX_DETAILED_THREATS=5,threats=[];
   for(const candidate of candidates.slice(0,MAX_DETAILED_THREATS)) {
     const validatedTargets=[];
     for(const target of candidate.newTargets) {
@@ -1062,27 +1060,17 @@ function prophylacticThreatForecast(p,side) {
       const defenders=legalDefendersOf(candidate.after,square,side);
       const leastAttacker=Math.min(...attackers.map(x=>VALUES[x.piece]||0));
       const value=target.value;
-      let targetRisk=0;
-      if(defenders.length===0)targetRisk=Math.round(value*0.48);
-      else if(attackers.length>=defenders.length)targetRisk=Math.round(value*0.27);
-      else targetRisk=Math.round(value*0.08);
+      let targetRisk=defenders.length===0?Math.round(value*0.48):
+        attackers.length>=defenders.length?Math.round(value*0.27):Math.round(value*0.08);
       if(leastAttacker<value)targetRisk+=Math.round(value*0.10);
       validatedTargets.push({...target,attackers,defenders,leastAttacker,risk:targetRisk});
     }
-    const afterSafety=positionSafetyProfile(candidate.after,side);
-    const riskDelta=Math.max(0,afterSafety.risk-baselineSafety.risk);
-    const afterStructure=defensiveStructureProfile(candidate.after,side);
-    const structureChange=compareDefensiveStructures(baselineStructure,afterStructure);
-    const lineRisk=structureChange.newlyOpenedLines.reduce((sum,x)=>
-      sum+(x.targetPiece==='k'?280:Math.min(150,Math.round(x.targetValue*0.14))),0);
     const pinRisk=Math.min(300,candidate.pins*95);
     const targetRisk=validatedTargets.reduce((sum,x)=>sum+x.risk,0);
-    const risk=(candidate.givesCheck?5200:0)+
-      Math.max(riskDelta,targetRisk)+lineRisk+pinRisk;
+    const risk=(candidate.givesCheck?5200:0)+targetRisk+pinRisk;
     if(risk>0)threats.push({reply:uci(candidate.move),risk,
       givesCheck:candidate.givesCheck,pins:candidate.pins,
-      newlyAttacked:validatedTargets,newlyOpenedLines:structureChange.newlyOpenedLines,
-      safetyRiskDelta:riskDelta,lineRisk});
+      newlyAttacked:validatedTargets});
   }
   threats.sort((a,b)=>b.risk-a.risk);
   return {side,replyCount:replies.length,examinedReplies:candidates.length,
