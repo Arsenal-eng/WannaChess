@@ -1,3 +1,12 @@
+## WGE 0.28.0: Defensive Tactical Search
+
+- Added a bounded one-ply search extension for positions where the side to move has a valuable piece under attack and that same piece is creating a direct attack on an enemy rook or queen.
+- The extension gives the search an extra reply to test whether the counter-threat is real, whether the pressured piece can be saved, and whether the opponent can ignore the threat. It is applied at shallow search nodes only and has a one-extension-per-line budget; null-move probes do not inherit it.
+- Added `WGE.analyzeDefenseThreats(fen)` to expose the detected pressured piece, pressure source, enemy major-piece target, and whether the position is extension-eligible.
+- Detection is geometric and can include pinned attackers or counterattacking pieces. It is an extension trigger, not a tactical verdict. Legal move generation and normal search still decide whether the idea works.
+- Search results now expose `defenseExtensions` as a diagnostic counter. The new regression case verifies that a move creating a rook-versus-queen counter-threat actually triggers the extension.
+- The full existing perft, special-move, game-status, MAS and PEI suites remain required. This feature is selective search coverage, not a mate-threat solver and not an Elo claim.
+
 ## WGE 0.27.0: Active Defensive Counterattacks
 
 - Extended counter-threat ordering for positions where a valuable friendly piece is already attacked. A candidate move receives an ordering bonus when it creates a new attack on one of the enemy pieces applying that pressure.
