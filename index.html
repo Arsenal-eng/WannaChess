@@ -241,6 +241,7 @@ function arenaSfHandleMessage(event){
  const raw=event.data;
  const line=typeof raw==='string'?raw:(raw&&typeof raw.line==='string'?raw.line:'');
  if(!line)return;
+ if(line.startsWith('Stockfish download failed:')||line.startsWith('Stockfish loader failed:')){arenaSfFail(new Error(line));return;}
  if(line.startsWith('info ')){
   const depth=Number((line.match(/\bdepth (\d+)/)||[])[1]||0);
   const nodes=Number((line.match(/\bnodes (\d+)/)||[])[1]||0);
