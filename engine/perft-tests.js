@@ -395,12 +395,14 @@ export function runTwoPlySafetyAuditTests(engine = WGE) {
   const child=engine.play(fen,'b3b7');
   const audit=engine.analyzeMoveSafety(fen,'b3b7');
   const replies=engine.legalMoves(child);
-  const rookRisk=audit&&audit.worstAfterReply.items.find(x=>x.square==='a1'&&x.piece==='r');
+  const rookCapture=audit&&audit.responseBranches.find(x=>x.reply==='a8a1');
   const cases=[
     ['audits the position immediately after our move',!!audit&&audit.afterMove&&Number.isFinite(audit.afterMove.risk)],
-    ['checks every legal opponent reply before our next move',!!audit&&audit.replyCount===replies.length&&audit.replyCount>0],
-    ['keeps the original rook threat visible after the counterattack',!!rookRisk&&rookRisk.status==='undefended'],
-    ['identifies a legal reply producing the worst residual profile',!audit.worstReply||replies.some(x=>x.uci===audit.worstReply)],
+    ['counts every legal opponent reply',!!audit&&audit.replyCount===replies.length&&audit.replyCount>0],
+    ['examines forcing opponent replies and our tactical responses',!!audit&&audit.examinedReplies>0&&audit.examinedResponses>0],
+    ['finds the queen recapture after the rook counter-capture',!!rookCapture&&rookCapture.bestResponse==='b7a8'],
+    ['recognizes the equal rook exchange instead of calling it a hanging rook',!!rookCapture&&rookCapture.materialLost===0],
+    ['reports when bounded branches were truncated',typeof audit.truncated==='boolean'],
     ['does not mutate the source position',engine.toFEN(engine.position(fen))===before],
     ['rejects illegal candidate moves',engine.analyzeMoveSafety(fen,'a1a9')===null]
   ];
