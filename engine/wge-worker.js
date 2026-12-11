@@ -1,16 +1,31 @@
 import { WGE } from './wge.js';
 
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
-  const limits={depth:options.depth||4,maxNodes:options.maxNodes||90000,timeMs:options.timeMs||1900};
-  const best=WGE.bestMove(beforeFen,limits);
-  const played=WGE.bestMove(afterFen,limits);
-  if(!best.depth||!played.depth) return {kind:'pending',lossCp:0,detail:'Недостаточно данных поиска'};
+  // Review is deliberately independent of the playing repertoire: a book
+  // move must never hide a stronger legal alternative from move classification.
+  const tiers=[
+    {depth:5,maxNodes:160000,timeMs:2800},
+    {depth:5,maxNodes:320000,timeMs:4600}
+  ];
+  let best=null, played=null, tierUsed=0;
+  for(let tier=0;tier<tiers.length;tier++) {
+    tierUsed=tier+1;
+    const limits=tiers[tier];
+    if(!best || best.depth<4) best=WGE.bestMove(beforeFen,{...limits,useBook:false});
+    if(!played || played.depth<4) played=WGE.bestMove(afterFen,{...limits,useBook:false});
+    if(best.depth>=4 && played.depth>=4) break;
+  }
+  if(!best || !played || !best.depth || !played.depth)
+    return {kind:'pending',lossCp:0,detail:'Недостаточно данных поиска'};
   // Scores are from the side-to-move perspective in each position.
   const lossCp=Math.max(0,Math.min(30000,best.score+played.score));
   const depth=Math.min(best.depth,played.depth);
+  const diagnostics={bestMove:best.move,playedMove:uci,depth,
+    depthBefore:best.depth,depthAfter:played.depth,
+    nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed};
+  if(depth<4) return {kind:'unclear',lossCp,...diagnostics,
+    detail:'После расширенного поиска не достигнута глубина 4 (до хода: '+best.depth+', после: '+played.depth+'). Оценка оставлена неопределённой.'};
   const isBest=best.move===uci;
-  if(depth<4) return {kind:'unclear',lossCp,bestMove:best.move,playedMove:uci,depth,
-    detail:'Недостаточная глубина поиска ('+depth+'). Предварительную оценку не превращаю в Excellent или Brilliant.'};
   let kind;
   if(isBest) kind='best';
   else if(lossCp<=20) kind='excellent';
@@ -21,8 +36,9 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   let detail='Потеря относительно лучшего найденного хода: '+(lossCp/100).toFixed(2)+' пешки. Лучший вариант WGE: '+best.move+'.';
   // Brilliant is a rare, evidence-based label, never a reward for an unusual
   // developing move. Require a real accepted sacrifice and deeper confirmation.
-  if(!isBest && lossCp<=15 && Math.min(best.depth,played.depth)>=4) {
-    const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,{depth:5,timeMs:2100,maxNodes:100000});
+  if(!isBest && lossCp<=15 && depth>=4) {
+    const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
+      {depth:5,timeMs:2600,maxNodes:140000,useBook:false});
     if(sacrifice && sacrifice.label==='brilliant-candidate' &&
        sacrifice.materialLossCp>=300 && sacrifice.sacrificeCp>=300 &&
        sacrifice.searchVsBaselineCp>=-20) {
@@ -30,7 +46,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
       detail='Brilliant: реальная жертва не менее лёгкой фигуры, лучший ответ соперника принимает её, а поиск подтверждает компенсацию. Лучший вариант WGE: '+best.move+'.';
     }
   }
-  return {kind,lossCp,bestMove:best.move,playedMove:uci,detail,depth};
+  return {kind,lossCp,...diagnostics,detail};
 }
 
 self.onmessage = event => {
