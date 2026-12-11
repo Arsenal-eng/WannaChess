@@ -32,7 +32,8 @@ export function buildTacticalDrills(reviewed, limit = 200) {
       Array.isArray(item.bestLineMotifs) && item.bestLineMotifs.length > 0)
     .slice(-safeLimit)
     .map(item => ({id:item.id,fen:item.fen,solution:item.bestMove,
-      solutionLine:item.bestLine.slice(0,12),motifs:item.bestLineMotifs.slice(0,12),
+      solutionLine:item.bestLine.slice(0,12),history:Array.isArray(item.history)?item.history.slice(-150):[],
+      motifs:item.bestLineMotifs.slice(0,12),
       phase:item.positionPhase,difficulty:item.category,lossCp:item.lossCp,
       sourceActor:item.actor}));
 }
