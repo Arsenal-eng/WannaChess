@@ -1566,7 +1566,13 @@ const OPENING_LINES = [
   {priority:3,name:"Tennison Gambit · ICBM",moves:['g1f3','d7d5','e2e4','d5e4','f3g5','g8f6','d2d3','e4d3','f1d3','h7h6','g5f7','e8f7','d3g6','f7g6','d1d8']},
   {priority:3,name:"Vienna Gambit",moves:['e2e4','e7e5','b1c3','g8f6','f2f4','d7d5','f4e5','f6e4','g1f3']},
   {priority:3,name:"Danish Gambit",moves:['e2e4','e7e5','d2d4','e5d4','c2c3','d4c3','f1c4','c3b2','c1b2']},
-  {priority:3,name:"Traxler Counterattack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','f8c5','g5f7','c5f2','e1f2','f6e4','f2g1','d8h4']}
+  {priority:3,name:"Traxler Counterattack",moves:['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','f3g5','f8c5','g5f7','c5f2','e1f2','f6e4','f2g1','d8h4']},// Alien Gambit (Caro-Kann): a practical, objectively dubious knight sacrifice.
+  // Both 3.Nd2 and 3.Nc3 move orders transpose to the same attacking idea.
+  {priority:2,name:"Alien Gambit",moves:['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3']},
+  {priority:2,name:"Alien Gambit",moves:['e2e4','c7c6','d2d4','d7d5','b1c3','d5e4','c3e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3']},
+  {priority:2,name:"Alien Gambit · Bf5 attack",moves:['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3','c8f5','f3e5','f7g8','f1c4','e7e6','g2g4']},
+  {priority:2,name:"Alien Gambit · ...c5 solid defense",moves:['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3','c7c5','c2c3']},
+  {priority:2,name:"Alien Gambit · ...e6 solid defense",moves:['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6','g5f7','e8f7','g1f3','e7e6','f1d3','f8d6']},
 
 
 ];
@@ -1621,6 +1627,7 @@ const RANDOM_OPENING_NODES = [
   {key:bookKey(position(START_FEN)),label:"White opening lottery",weights:[['d2d4',30],['e2e4',65],['g1f3',5]]},
   {key:bookKey(positionAfterOpening(['e2e4','e7e5'])),label:"King's Gambit / Italian / surprise",weights:[['f2f4',25],['g1f3',30],['b1c3',5],['d2d4',5]]},
   {key:bookKey(positionAfterOpening(['e2e4','e7e5','g1f3','b8c6'])),label:"Italian / Halloween",weights:[['f1c4',25],['b1c3',5]]},
+  {key:bookKey(positionAfterOpening(['e2e4','c7c6','d2d4','d7d5'])),label:"Caro-Kann / Alien Gambit",weights:[['b1d2',45],['b1c3',55]]},
   {key:bookKey(positionAfterOpening(['g1f3','d7d5'])),label:"Tennison / ICBM",weights:[['e2e4',5]]},
   {key:bookKey(positionAfterOpening(['d2d4','d7d5'])),label:"Queen's Gambit",weights:[['c2c4',30]]},
 
@@ -1748,7 +1755,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.37.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.38.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
