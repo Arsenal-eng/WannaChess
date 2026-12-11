@@ -1,3 +1,14 @@
+## WGE 0.19.0: weighted randomized attacking repertoire
+
+- Added weighted opening selection for games where WGE plays White: Queen's Gambit 30%, King's Gambit 25%, Italian Game 25%, and other attacking systems/gambits 20%.
+- The remaining 20% is split between the Halloween Gambit, Tennison/Intercontinental Ballistic Missile Gambit, Vienna Gambit, and Danish Gambit (5% each).
+- Added a Halloween Gambit line, the Tennison/ICBM trap line, Vienna and Danish Gambit branches, and a Traxler Counterattack branch within the Italian repertoire.
+- Random selection is made only at the relevant early branching positions and then the normal search evaluates the selected move. The opening book remains disabled during move review, so it cannot bias accuracy labels.
+- The percentages describe WGE's intended repertoire under the corresponding book/main-line replies; an opponent's deviation can naturally steer the game into another opening.
+- ICBM and Halloween are included as surprise weapons, not represented as objectively forced advantages. Search must still reject tactical continuations that fail.
+- WGE.openingLottery(fen, roll) exposes deterministic sampling for repertoire tests.
+- No Elo claim is made.
+
 ## WGE 0.18.0: minor-piece activity and central influence
 
 - Brilliant classification is now restricted to a genuinely accepted material sacrifice: the opponent's best reply must take at least a minor piece, the sacrifice exposure must be at least 300 centipawns, and the continuation search must preserve the pre-move evaluation within 20 centipawns.
