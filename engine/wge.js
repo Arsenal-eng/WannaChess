@@ -440,7 +440,36 @@ function searchTick(ctx) {
     throw new Error('WGE_SEARCH_LIMIT');
   }
 }
+function repetitionKey(p) {
+  // FIDE repetition identity excludes move counters; retain castling rights
+  // and en-passant only when a pawn could actually capture en-passant.
+  let ep=-1;
+  if(p.ep>=0) {
+    const sourceRow=p.ep>>4;
+    const pawnRow=sourceRow+(p.turn==='w'?1:-1);
+    for(const df of [-1,1]) {
+      const from=pawnRow*16+(p.ep&7)+df;
+      if(inside(from)&&p.board[from]===(p.turn==='w'?'P':'p')) { ep=p.ep; break; }
+    }
+  }
+  return p.board.join('')+' '+p.turn+' '+p.castle+' '+ep;
+}
+function withRepetitionGuard(p,ctx,run) {
+  const key=repetitionKey(p), count=ctx.pathCounts.get(key)||0;
+  // A second occurrence on the current search path is treated as a draw
+  // heuristic, preventing the engine from endlessly shuffling into a cycle.
+  if(count>=1) { ctx.repetitionHits++; return 0; }
+  ctx.pathCounts.set(key,count+1);
+  try { return run(); }
+  finally {
+    if(count)ctx.pathCounts.set(key,count);
+    else ctx.pathCounts.delete(key);
+  }
+}
 function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
+  return withRepetitionGuard(p,ctx,()=>quiescenceNode(p,alpha,beta,ply,ctx,absolutePly));
+}
+function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   searchTick(ctx);
   const checked=inCheck(p);
   // Quiescence must still recognize terminal positions. In particular,
@@ -889,6 +918,10 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
 }
 function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
+  return withRepetitionGuard(p,ctx,()=>searchNode(p,depth,alpha,beta,tt,ctx,ply,pvNode,allowNull));
+}
+function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
+  const repetitionSnapshot=ctx.repetitionHits;
   searchTick(ctx);
   if(p.half>=100||insufficientMaterial(p))return 0;
   if(depth<=0)return quiescence(p,alpha,beta,0,ctx,ply);
@@ -956,7 +989,10 @@ function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) {
       break;
     }
   }
-  storeTT(tt,key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
+  // Repetition scores depend on the current path, so never cache a node
+  // whose subtree encountered a path repetition.
+  if(ctx.repetitionHits===repetitionSnapshot)
+    storeTT(tt,key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
   return best;
 }
 function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
@@ -1156,9 +1192,9 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
-  const tt=new Map(); let best=null, score=0, completedDepth=0, previousScore=0;
+  const tt=new Map(); ctx.pathCounts.set(repetitionKey(p),1); let best=null, score=0, completedDepth=0, previousScore=0;
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
   if(!legalRoot.length) return {move:null,score:inCheck(p)?-MATE:0,depth:0,nodes:0,fen:toFEN(p)};
   let allowedMoves=legalRoot;
@@ -1199,7 +1235,7 @@ function bestMove(fen=START_FEN, options={}) {
   const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,openingChoice:openingPick?openingPick.name:null,
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,openingChoice:openingPick?openingPick.name:null,
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -1213,7 +1249,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.20.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.21.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
