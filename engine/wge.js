@@ -988,11 +988,13 @@ function twoPlySafetyAudit(p,m,child,side) {
       priority:safetyReplyPriority(child,replyPosition,move,side)};
   }).filter(item=>item.priority>0)
     .sort((a,b)=>b.priority-a.priority);
-  // Bound the extra tactical audit so it cannot explode with quiet legal moves.
-  const MAX_REPLY_BRANCHES=8, MAX_RESPONSE_BRANCHES=24;
+  // Four-half-move audit: our move, opponent forcing reply, our response,
+  // then the opponent's next forcing reply. Every layer is bounded.
+  const MAX_REPLY_BRANCHES=4, MAX_RESPONSE_BRANCHES=6, MAX_FOLLOWUP_BRANCHES=3;
   const selectedReplies=tacticalReplies.slice(0,MAX_REPLY_BRANCHES);
-  let worst=afterMove,worstReply=null,bestResponse=null,replyCount=allReplies.length;
-  let examinedReplies=0,examinedResponses=0,worstBranchRisk=afterMove.risk;
+  let worst=afterMove,worstReply=null,bestResponse=null,worstFollowup=null;
+  let replyCount=allReplies.length,examinedReplies=0,examinedResponses=0,examinedFollowups=0;
+  let worstBranchRisk=afterMove.risk;
   const responseBranches=[];
   for(const branch of selectedReplies) {
     examinedReplies++;
@@ -1002,14 +1004,15 @@ function twoPlySafetyAudit(p,m,child,side) {
       const mate=inCheck(replyPosition,side);
       const branchRisk=mate?50000:0;
       responseBranches.push({reply:uci(reply),bestResponse:null,
-        materialLost:0,residualRisk:branchRisk,mate});
+        materialLost:0,residualRisk:branchRisk,mate,followupBranches:[]});
       if(branchRisk>worstBranchRisk) {
-        worstBranchRisk=branchRisk;worstReply=uci(reply);bestResponse=null;
+        worstBranchRisk=branchRisk;worstReply=uci(reply);bestResponse=null;worstFollowup=null;
         worst={risk:branchRisk,items:[]};
       }
       continue;
     }
-    let branchBest=Infinity,branchBestMove=null,branchBestProfile=null,branchMaterialLost=0;
+    let branchBest=Infinity,branchBestMove=null,branchBestProfile=null;
+    let branchMaterialLost=0,branchWorstFollowup=null,branchBestFollowups=[];
     const rankedResponses=responses.map(response=>{
       const responsePosition=make(replyPosition,response);
       return {move:response,position:responsePosition,
@@ -1017,36 +1020,70 @@ function twoPlySafetyAudit(p,m,child,side) {
     }).sort((a,b)=>b.priority-a.priority);
     for(const candidate of rankedResponses.slice(0,MAX_RESPONSE_BRANCHES)) {
       const response=candidate.move,responsePosition=candidate.position;
-      const ownMaterialLost=Math.max(0,materialFor(child,side)-materialFor(responsePosition,side));
-      const enemyMaterialLost=Math.max(0,materialFor(child,enemy(side))-materialFor(responsePosition,enemy(side)));
-      const remainingMaterial=Math.max(0,ownMaterialLost-enemyMaterialLost);
-      const profile=positionSafetyProfile(responsePosition,side);
-      const givesMate=inCheck(responsePosition,enemy(side))&&legal(responsePosition).length===0;
-      const score=givesMate?-50000:remainingMaterial+profile.risk;
+      const responseGivesMate=inCheck(responsePosition,enemy(side))&&legal(responsePosition).length===0;
+      const followups=legal(responsePosition);
+      const tacticalFollowups=followups.map(followup=>{
+        const position=make(responsePosition,followup);
+        return {move:followup,position,
+          priority:safetyReplyPriority(responsePosition,position,followup,side)};
+      }).filter(item=>item.priority>0)
+        .sort((a,b)=>b.priority-a.priority);
+      let responseWorst=positionSafetyProfile(responsePosition,side).risk;
+      let responseWorstProfile=positionSafetyProfile(responsePosition,side);
+      let responseWorstMove=null,responseFollowups=[];
+      if(responseGivesMate)responseWorst=-50000;
+      else {
+        for(const followup of tacticalFollowups.slice(0,MAX_FOLLOWUP_BRANCHES)) {
+          const finalPosition=followup.position;
+          const profile=positionSafetyProfile(finalPosition,side);
+          const ownLost=Math.max(0,materialFor(child,side)-materialFor(finalPosition,side));
+          const enemyLost=Math.max(0,materialFor(child,enemy(side))-materialFor(finalPosition,enemy(side)));
+          const netMaterialLoss=Math.max(0,ownLost-enemyLost);
+          const finalMoves=legal(finalPosition);
+          const isMated=inCheck(finalPosition,side)&&finalMoves.length===0;
+          const score=isMated?50000:netMaterialLoss+profile.risk;
+          examinedFollowups++;
+          responseFollowups.push({move:uci(followup.move),netMaterialLoss,
+            residualRisk:profile.risk,mate:isMated,score});
+          if(score>responseWorst) {
+            responseWorst=score;responseWorstProfile=isMated?{risk:50000,items:[]}:profile;
+            responseWorstMove=uci(followup.move);
+          }
+        }
+      }
+      const ownLost=Math.max(0,materialFor(child,side)-materialFor(responsePosition,side));
+      const enemyLost=Math.max(0,materialFor(child,enemy(side))-materialFor(responsePosition,enemy(side)));
+      const responseMaterialLoss=Math.max(0,ownLost-enemyLost);
+      const responseScore=responseWorst<0?-50000:responseMaterialLoss+responseWorst;
       examinedResponses++;
-      if(score<branchBest) {
-        branchBest=score;branchBestMove=uci(response);
-        branchBestProfile=profile;branchMaterialLost=remainingMaterial;
+      if(responseScore<branchBest) {
+        branchBest=responseScore;branchBestMove=uci(response);
+        branchBestProfile=responseWorstProfile;
+        branchMaterialLost=responseMaterialLoss;
+        branchWorstFollowup=responseWorstMove;
+        branchBestFollowups=responseFollowups;
       }
     }
     responseBranches.push({reply:uci(reply),bestResponse:branchBestMove,
-      materialLost:branchMaterialLost,residualRisk:branchBestProfile?.risk||0,
-      responseCount:responses.length,responsesTruncated:responses.length>MAX_RESPONSE_BRANCHES,
-      branchScore:branchBest});
+      worstFollowup:branchWorstFollowup,materialLost:branchMaterialLost,
+      residualRisk:branchBestProfile?.risk||0,responseCount:responses.length,
+      responsesTruncated:responses.length>MAX_RESPONSE_BRANCHES,
+      followupBranches:branchBestFollowups,branchScore:branchBest});
     if(branchBest>worstBranchRisk) {
       worstBranchRisk=branchBest;worstReply=uci(reply);
-      bestResponse=branchBestMove;
+      bestResponse=branchBestMove;worstFollowup=branchWorstFollowup;
       worst=branchBestProfile||{risk:branchBest,items:[]};
     }
   }
-  // Existing dangers remain part of the score even when no forcing reply exists.
   const penalty=Math.max(afterMove.risk,worstBranchRisk);
   const beforeSquares=new Set(before.items.map(x=>x.square+':'+x.piece));
   const newlyExposed=worst.items.filter(x=>!beforeSquares.has(x.square+':'+x.piece));
   return {move:uci(m),before,afterMove,worstAfterReply:worst,
-    worstReply,bestResponse,replyCount,examinedReplies,examinedResponses,
-    responseBranches,truncated:tacticalReplies.length>MAX_REPLY_BRANCHES||
-      responseBranches.some(x=>x.responsesTruncated),
+    worstReply,bestResponse,worstFollowup,replyCount,examinedReplies,
+    examinedResponses,examinedFollowups,responseBranches,
+    truncated:tacticalReplies.length>MAX_REPLY_BRANCHES||
+      responseBranches.some(x=>x.responsesTruncated||
+        (x.followupBranches||[]).length===MAX_FOLLOWUP_BRANCHES),
     penalty,newlyExposed};
 }
 function twoPlySafetyOrderPenalty(p,m,child,side) {
@@ -1458,8 +1495,7 @@ function positionalExchangeIntel(p,m,knownSee=null) {
     phaseChange:phaseBefore-phaseAfter,positionalDelta};
 }
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
-  const id=moveId(m);
-  if(ttMove && id===moveId(ttMove)) return 2000000000;
+  const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
   const child=make(p,m), tactical=ctx&&ctx.fastMode?0:tacticalMoveOrderBonus(p,m,child);
   // Expensive two-ply safety audit is restricted to root move ordering.
@@ -1473,6 +1509,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
       ctx.rootSafetyCache.set(id,safety);
     }
   }
+  if(isTTMove)return 2000000000-safety;
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
