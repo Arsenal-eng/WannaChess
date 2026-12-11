@@ -821,7 +821,12 @@ function checkEvasionOrderBonus(p,m,child,checkers) {
   if(checkers.some(x=>interpositionSquares(p.board,x.square,kingSquare(p,p.turn),x.piece).includes(m.to)))
     bonus+=620000;
   if(moving.toLowerCase()==='k')bonus+=520000;
-  if(inCheck(child,child.turn))bonus+=45000;
+  // A legal countercheck is an active defensive resource: it has already
+  // resolved the current check (all candidates are legal evasions) and now
+  // forces the opponent to answer. Search verifies whether it is sound.
+  // Keep taking the checker first, but rank a countercheck above routine
+  // interpositions and king retreats so it is examined early.
+  if(inCheck(child,child.turn))bonus+=680000;
   // A block is not automatically good: flag an undefended, attacked blocker
   // lower in ordering so alternatives get searched first.
   if(target==='.'&&moving.toLowerCase()!=='k'&&attacked(child,m.to,enemy(p.turn))&&!attacked(child,m.to,p.turn))
@@ -1391,7 +1396,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.25.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.26.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
