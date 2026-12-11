@@ -11,8 +11,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
     const limits=tiers[tier];
-    if(!best || best.depth<4) best=WGE.bestMove(beforeFen,{...limits,useBook:false});
-    if(!played || played.depth<4) played=WGE.bestMove(afterFen,{...limits,useBook:false});
+    if(!best || best.depth<4) best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
+    if(!played || played.depth<4) played=WGE.bestMove(afterFen,{...limits,useBook:false,fastMode:true});
     if(best.depth>=4 && played.depth>=4) break;
   }
   if(!best || !played || !best.depth || !played.depth)
@@ -39,7 +39,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   // developing move. Require a real accepted sacrifice and deeper confirmation.
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
-      {depth:5,timeMs:2600,maxNodes:140000,useBook:false});
+      {depth:5,timeMs:2600,maxNodes:140000,useBook:false,fastMode:true});
     if(sacrifice && sacrifice.label==='brilliant-candidate' &&
        sacrifice.materialLossCp>=300 && sacrifice.sacrificeCp>=300 &&
        sacrifice.searchVsBaselineCp>=-20) {
