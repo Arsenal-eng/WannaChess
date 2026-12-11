@@ -68,13 +68,20 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 </main>
 <section id="wgeLearning" style="grid-column:1/-1;background:#202731;border:1px solid #394452;border-radius:12px;padding:16px;margin-top:8px">
 <h3 style="margin:0 0 8px">WGE Learning Center</h3>
-<p class="note">Параллельная самоигра с автоматическим сохранением в IndexedDB. Незавершённые партии можно продолжить после повторного открытия страницы.</p>
-<div class="controls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+<p class="note">Самоигра сохраняется локально и синхронизируется с облачной базой. Для облака войди по ссылке из письма. Локальная тренировка работает и без интернета.</p>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0">
 <label for="learningWorkers">Потоков:</label>
 <select id="learningWorkers" class="control"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select>
 <button class="control" id="learningStart">▶ Начать / продолжить</button>
 <button class="control" id="learningStop" disabled>Ⅱ Остановить</button>
 </div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0">
+<input id="learningEmail" class="control" type="email" autocomplete="email" placeholder="Твой email для облачного входа" style="min-width:220px;flex:1">
+<button class="control" id="learningLogin">Войти в облако</button>
+<button class="control" id="learningLogout" disabled>Выйти</button>
+<button class="control" id="learningBackup" disabled>Создать архив</button>
+</div>
+<div class="note" id="learningCloudStatus" aria-live="polite">Облако: подключаем клиент…</div>
 <div class="note" id="learningStatus" aria-live="polite">Проверяем сохранённые сессии…</div>
 <div class="note" id="learningStats">Сохранено позиций: 0 · партий: 0 · незавершённых: 0</div>
 </section>
@@ -453,18 +460,27 @@ document.getElementById('variant').onchange=()=>{wgeOnEl.disabled=variant()!=='c
 wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;wgeSideEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgeOnEl.onchange=()=>{wgeGameToken++;wgeThinking=false;wgeSideEl.disabled=!wgeOnEl.checked||variant()!=='classic';init();};wgeReviewEl.onchange=()=>{wgeReviewToken++;wgeTheoryEl.disabled=!wgeReviewEl.checked||variant()!=='classic';if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;if(!wgeReviewEl.checked){for(const p of history){p._wgeReview=null;p._wgePieceReviews={};}}render();};wgeTheoryEl.onchange=()=>{render();};wgeSideEl.onchange=()=>{if(wgeEligible())init();};
 autoFlipEl.onchange=()=>{game._flipped=flipped;};
 
-// WGE Learning v2: configurable parallel self-play with IndexedDB checkpoints.
+// WGE Learning v3: local IndexedDB + authenticated Supabase cloud sync + archive snapshots.
 const learningStartEl=document.getElementById('learningStart');
 const learningStopEl=document.getElementById('learningStop');
 const learningWorkersEl=document.getElementById('learningWorkers');
 const learningStatusEl=document.getElementById('learningStatus');
 const learningStatsEl=document.getElementById('learningStats');
-const learningDBName='WGE-Learning-DB',learningStoreName='games';
+const learningEmailEl=document.getElementById('learningEmail');
+const learningLoginEl=document.getElementById('learningLogin');
+const learningLogoutEl=document.getElementById('learningLogout');
+const learningBackupEl=document.getElementById('learningBackup');
+const learningCloudStatusEl=document.getElementById('learningCloudStatus');
+const learningDBName='WGE-Learning-DB',learningStoreName='games',learningMetaStore='meta';
+const learningSupabaseUrl='https://ggcajbvdpwjbykiluxnm.supabase.co';
+const learningSupabaseKey='sb_publishable_rzoc2w_4nh2uJM1IKEDExA_zW034FVk';
+const learningRedirectUrl='https://arsenal-eng.github.io/WannaChess/';
 let learningWorkers=[],learningFinished=0,learningSessionGames=0,learningStopping=false;
+let learningSupabase=null,learningCloudUser=null,learningCloudSessionId=null,learningCloudBusy=false;
 function learningDB(){
  return new Promise((resolve,reject)=>{
-  const request=indexedDB.open(learningDBName,1);
-  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(learningStoreName))db.createObjectStore(learningStoreName,{keyPath:'id'});};
+  const request=indexedDB.open(learningDBName,2);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(learningStoreName))db.createObjectStore(learningStoreName,{keyPath:'id'});if(!db.objectStoreNames.contains(learningMetaStore))db.createObjectStore(learningMetaStore,{keyPath:'key'});};
   request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
  });
 }
@@ -476,58 +492,188 @@ async function learningSave(record){
  const db=await learningDB();
  return new Promise((resolve,reject)=>{const tx=db.transaction(learningStoreName,'readwrite');tx.objectStore(learningStoreName).put(record);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
 }
+async function learningMetaGet(key){
+ const db=await learningDB();
+ return new Promise((resolve,reject)=>{const tx=db.transaction(learningMetaStore,'readonly'),req=tx.objectStore(learningMetaStore).get(key);req.onsuccess=()=>resolve(req.result?req.result.value:null);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();});
+}
+async function learningMetaSet(key,value){
+ const db=await learningDB();
+ return new Promise((resolve,reject)=>{const tx=db.transaction(learningMetaStore,'readwrite');tx.objectStore(learningMetaStore).put({key,value});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
+async function learningGetSessionId(){
+ let id=await learningMetaGet('activeSessionId');
+ if(!id){id=crypto.randomUUID();await learningMetaSet('activeSessionId',id);}
+ const records=await learningAll();
+ for(const record of records){
+  if(!record.sessionId){record.sessionId=id;record.clientGameId=id+':worker-'+record.workerId+':game-'+record.gameNo;record.updatedAt=record.updatedAt||Date.now();await learningSave(record);}
+ }
+ return id;
+}
 async function learningRefresh(){
  try{
   const records=await learningAll(),positions=records.reduce((n,r)=>n+(r.positions||[]).length,0);
   const completed=records.filter(r=>r.status==='complete').length,incomplete=records.filter(r=>r.status!=='complete').length;
   learningStatsEl.textContent='Сохранено позиций: '+positions+' · партий: '+completed+' · незавершённых: '+incomplete;
-  if(!learningWorkers.length)learningStatusEl.textContent=incomplete?'Найдены незавершённые партии. Нажми «Начать / продолжить», чтобы восстановить их.':'База обучения готова. Новые партии будут сохраняться автоматически.';
- }catch(error){learningStatusEl.textContent='Ошибка доступа к IndexedDB: '+error.message;}
+ }catch(error){learningStatusEl.textContent='Ошибка локальной базы: '+error.message;}
+}
+function learningCloudRender(){
+ const signed=!!learningCloudUser;
+ learningLoginEl.disabled=!learningSupabase||signed;
+ learningEmailEl.disabled=!learningSupabase||signed;
+ learningLogoutEl.disabled=!signed;
+ learningBackupEl.disabled=!signed;
+ if(signed)learningCloudStatusEl.textContent='Облако подключено: '+(learningCloudUser.email||'аккаунт Supabase')+'. Синхронизация включена.';
+ else if(learningSupabase)learningCloudStatusEl.textContent='Облако готово. Введи email и получи одноразовую ссылку для входа.';
+}
+async function learningLoadCloudClient(){
+ if(window.supabase&&window.supabase.createClient){
+  learningSupabase=window.supabase.createClient(learningSupabaseUrl,learningSupabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ }else{
+  await new Promise((resolve,reject)=>{
+   const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0';script.async=true;
+   script.onload=resolve;script.onerror=()=>reject(new Error('Не удалось загрузить Supabase JS из CDN'));document.head.appendChild(script);
+  });
+  if(!window.supabase||!window.supabase.createClient)throw new Error('Supabase JS не создал клиент');
+  learningSupabase=window.supabase.createClient(learningSupabaseUrl,learningSupabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ }
+ const {data,error}=await learningSupabase.auth.getSession();if(error)throw error;
+ learningCloudUser=data.session?data.session.user:null;learningCloudRender();
+ learningSupabase.auth.onAuthStateChange((event,session)=>{
+  learningCloudUser=session?session.user:null;learningCloudSessionId=null;learningCloudRender();
+  if(learningCloudUser)setTimeout(()=>learningCloudSyncAll().catch(e=>learningCloudError(e)),0);
+ });
+ if(learningCloudUser)await learningCloudSyncAll();
+}
+function learningCloudError(error){
+ learningCloudStatusEl.textContent='Облачная синхронизация не удалась: '+(error&&error.message?error.message:String(error))+'. Локальная копия сохранена, повторим позже.';
+}
+async function learningCloudLogin(){
+ if(!learningSupabase){learningCloudStatusEl.textContent='Клиент Supabase ещё загружается.';return;}
+ const email=learningEmailEl.value.trim();if(!email){learningCloudStatusEl.textContent='Введи email.';return;}
+ learningLoginEl.disabled=true;learningCloudStatusEl.textContent='Отправляем ссылку для входа…';
+ const {error}=await learningSupabase.auth.signInWithOtp({email,options:{emailRedirectTo:learningRedirectUrl,shouldCreateUser:true}});
+ learningLoginEl.disabled=false;
+ if(error){learningCloudStatusEl.textContent='Ошибка входа: '+error.message;return;}
+ learningCloudStatusEl.textContent='Письмо отправлено на '+email+'. Открой ссылку на этом устройстве, чтобы включить облачное сохранение.';
+}
+async function learningCloudEnsureSession(){
+ if(!learningCloudUser)throw new Error('Сначала войди в облако');
+ if(learningCloudSessionId)return learningCloudSessionId;
+ const clientSessionId=await learningGetSessionId();
+ const {data,error}=await learningSupabase.from('wge_training_sessions').upsert({
+  user_id:learningCloudUser.id,client_session_id:clientSessionId,status:'running',
+  worker_count:Number(learningWorkersEl.value)||2,engine_version:'WGE',config:{source:'WannaChess Learning Center'}
+ },{onConflict:'user_id,client_session_id'}).select('id').single();
+ if(error)throw error;
+ learningCloudSessionId=data.id;return data.id;
+}
+async function learningCloudSyncRecord(record){
+ if(!learningSupabase||!learningCloudUser)return;
+ const sessionId=await learningCloudEnsureSession();
+ const clientGameId=record.clientGameId||record.sessionId+':worker-'+record.workerId+':game-'+record.gameNo;
+ const complete=record.status==='complete';
+ const {data:game,error}=await learningSupabase.from('wge_training_games').upsert({
+  user_id:learningCloudUser.id,session_id:sessionId,client_game_id:clientGameId,
+  worker_id:record.workerId,game_no:record.gameNo,status:record.status==='complete'?'complete':record.status==='paused'?'paused':'running',
+  current_fen:record.fen||null,plies:record.plies||0,terminal:record.terminal||null,
+  positions_count:(record.positions||[]).length,completed_at:complete?(record.completedAt||new Date().toISOString()):null
+ },{onConflict:'user_id,client_game_id'}).select('id').single();
+ if(error)throw error;
+ const rows=(record.positions||[]).map(p=>({
+  user_id:learningCloudUser.id,game_id:game.id,ply:p.ply,fen:p.fen,move_uci:p.move,
+  score_cp:Number.isFinite(p.score)?Math.round(p.score):null,
+  depth:Number.isFinite(p.depth)?p.depth:null,nodes:Number.isFinite(p.nodes)?p.nodes:null
+ }));
+ for(let offset=0;offset<rows.length;offset+=100){
+  const {error:positionError}=await learningSupabase.from('wge_training_positions').upsert(rows.slice(offset,offset+100),{onConflict:'game_id,ply'});
+  if(positionError)throw positionError;
+ }
+ record.cloudSyncedAt=record.updatedAt||Date.now();await learningSave(record);
+}
+async function learningCloudSyncAll(){
+ if(!learningSupabase||!learningCloudUser||learningCloudBusy)return;
+ learningCloudBusy=true;learningCloudStatusEl.textContent='Синхронизируем локальные партии с облаком…';
+ try{
+  await learningGetSessionId();
+  const records=(await learningAll()).sort((a,b)=>(a.updatedAt||0)-(b.updatedAt||0));
+  for(const record of records){
+   if(!record.cloudSyncedAt||record.cloudSyncedAt<(record.updatedAt||0))await learningCloudSyncRecord(record);
+  }
+  learningCloudStatusEl.textContent='Облако синхронизировано. Локальных партий: '+records.length+'.';
+ }catch(error){learningCloudError(error);}
+ finally{learningCloudBusy=false;}
+}
+async function learningCloudSetSessionStatus(status){
+ if(!learningSupabase||!learningCloudUser)return;
+ try{
+  const sessionId=await learningCloudEnsureSession();
+  const {error}=await learningSupabase.from('wge_training_sessions').update({status,updated_at:new Date().toISOString(),completed_at:status==='complete'?new Date().toISOString():null}).eq('id',sessionId);
+  if(error)throw error;
+ }catch(error){learningCloudError(error);}
+}
+async function learningCreateCloudArchive(){
+ if(!learningSupabase||!learningCloudUser)return;
+ learningBackupEl.disabled=true;learningCloudStatusEl.textContent='Создаём архив локальной базы и отправляем в закрытое облачное хранилище…';
+ try{
+  await learningCloudSyncAll();
+  const records=await learningAll();
+  const payload={format:'WGE-Learning-Archive-v1',createdAt:new Date().toISOString(),sessionId:await learningGetSessionId(),games:records};
+  const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+  const path=learningCloudUser.id+'/wge-learning-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  const {error}=await learningSupabase.storage.from('wge-training-archives').upload(path,blob,{contentType:'application/json',upsert:false});
+  if(error)throw error;
+  learningCloudStatusEl.textContent='Архив сохранён в приватном облачном хранилище: '+records.length+' партий.';
+ }catch(error){learningCloudError(error);}
+ finally{learningBackupEl.disabled=false;}
 }
 function learningStopUI(message){
  learningWorkers=[];learningStartEl.disabled=false;learningStopEl.disabled=true;learningWorkersEl.disabled=false;
- learningStopping=false;learningStatusEl.textContent=message;learningRefresh();
+ learningStopping=false;learningStatusEl.textContent=message;
+ learningCloudSetSessionStatus(message.includes('остановлено')?'paused':'complete');
+ learningRefresh();
 }
 async function learningStart(){
  if(learningWorkers.length)return;
- let records;
- try{records=await learningAll();}catch(error){learningStatusEl.textContent='Не удалось открыть базу обучения: '+error.message;return;}
+ let records,sessionId;
+ try{records=await learningAll();sessionId=await learningGetSessionId();records=await learningAll();}
+ catch(error){learningStatusEl.textContent='Не удалось открыть базу обучения: '+error.message;return;}
  const count=Number(learningWorkersEl.value)||2;
  learningFinished=0;learningSessionGames=0;learningStopping=false;learningWorkers=[];
  learningStartEl.disabled=true;learningStopEl.disabled=false;learningWorkersEl.disabled=true;
  learningStatusEl.textContent='Запускаем '+count+' тренировочных поток(а)…';
  for(let i=1;i<=count;i++){
-  const pending=records.filter(r=>r.workerId===i&&r.status!=='complete').sort((a,b)=>b.updatedAt-a.updatedAt);
+  const pending=records.filter(r=>r.sessionId===sessionId&&r.workerId===i&&r.status!=='complete').sort((a,b)=>b.gameNo-a.gameNo);
   const resume=pending[0]||null;
-  const completed=records.filter(r=>r.workerId===i&&r.status==='complete');
+  const completed=records.filter(r=>r.sessionId===sessionId&&r.workerId===i&&r.status==='complete');
   const nextGame=completed.reduce((max,r)=>Math.max(max,r.gameNo||0),0)+1;
-  const worker=new Worker('./engine/wge-training-worker.js',{type:'module'});
-  learningWorkers.push(worker);
+  const worker=new Worker('./engine/wge-training-worker.js',{type:'module'});learningWorkers.push(worker);
   worker.onmessage=async event=>{
    const data=event.data||{};
    try{
-    if(data.type==='progress'){
-     learningStatusEl.textContent='Поток '+i+': партия '+data.gameNo+', полуходов '+data.plies+'.';
-    }else if(data.type==='checkpoint'||data.type==='game'){
-     const record={id:'worker-'+i+'-game-'+data.gameNo,workerId:i,gameNo:data.gameNo,fen:data.fen,plies:data.plies,positions:data.positions||[],status:data.type==='game'?'complete':data.status||'running',terminal:data.terminal||null,updatedAt:Date.now()};
+    if(data.type==='progress')learningStatusEl.textContent='Поток '+i+': партия '+data.gameNo+', полуходов '+data.plies+'.';
+    else if(data.type==='checkpoint'||data.type==='game'){
+     const record={id:'worker-'+i+'-game-'+data.gameNo,sessionId,clientGameId:sessionId+':worker-'+i+':game-'+data.gameNo,workerId:i,gameNo:data.gameNo,fen:data.fen,plies:data.plies,positions:data.positions||[],status:data.type==='game'?'complete':data.status||'running',terminal:data.terminal||null,updatedAt:Date.now()};
+     if(data.type==='game')record.completedAt=new Date().toISOString();
      await learningSave(record);
+     if(learningCloudUser)await learningCloudSyncRecord(record).catch(learningCloudError);
      if(data.type==='game'){learningSessionGames++;learningStatusEl.textContent='Сохранена партия потока '+i+' ('+data.plies+' полуходов).';}
-     else learningStatusEl.textContent='Контрольное сохранение потока '+i+': '+data.plies+' полуходов.';
+     else learningStatusEl.textContent='Контрольная точка сохранена: поток '+i+', '+data.plies+' полуходов.';
      learningRefresh();
     }else if(data.type==='error'){
      learningStatusEl.textContent='Ошибка потока '+i+': '+data.message;worker.postMessage({kind:'stop'});
     }else if(data.type==='stopped'){
      worker.terminate();learningFinished++;
-     if(learningFinished===count)learningStopUI(learningStopping?'Обучение остановлено. Все контрольные точки сохранены.':'Сессия завершена. Новые партии и позиции сохранены.');
+     if(learningFinished===count)learningStopUI(learningStopping?'Обучение остановлено. Все контрольные точки сохранены.':'Сессия завершена. Партии и позиции сохранены.');
     }
    }catch(error){learningStatusEl.textContent='Ошибка сохранения: '+error.message;worker.postMessage({kind:'stop'});}
   };
   worker.onerror=event=>{
    learningStatusEl.textContent='Ошибка потока '+i+': '+event.message;worker.terminate();learningFinished++;
-   if(learningFinished===count)learningStopUI('Сессия завершилась с ошибкой. Ранее сохранённые данные остались в базе.');
+   if(learningFinished===count)learningStopUI('Сессия завершилась с ошибкой. Локальные данные сохранены.');
   };
   worker.postMessage({kind:'start',workerId:i,nextGame,resume:resume?{gameNo:resume.gameNo,fen:resume.fen,plies:resume.plies,positions:resume.positions||[]}:null});
  }
+ if(learningCloudUser)learningCloudSetSessionStatus('running');
 }
 function learningStop(){
  if(!learningWorkers.length)return;
@@ -537,7 +683,11 @@ function learningStop(){
 }
 learningStartEl.addEventListener('click',learningStart);
 learningStopEl.addEventListener('click',learningStop);
+learningLoginEl.addEventListener('click',()=>learningCloudLogin().catch(learningCloudError));
+learningLogoutEl.addEventListener('click',async()=>{if(!learningSupabase)return;const {error}=await learningSupabase.auth.signOut();if(error)learningCloudError(error);});
+learningBackupEl.addEventListener('click',learningCreateCloudArchive);
 learningRefresh();
+learningLoadCloudClient().catch(error=>{learningCloudStatusEl.textContent='Облако пока недоступно: '+error.message+'. Локальное обучение работает.';});
 init();
 })();
 </script>
