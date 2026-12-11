@@ -353,12 +353,13 @@ document.getElementById('arenaStart').onclick=()=>{
  arenaToken++;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaPaused=false;arenaActive=true;arenaMode=document.getElementById('arenaOpponent').value;
  init();arenaRender();arenaRequest();
 };
+document.getElementById('arenaOpponent').onchange=()=>{if(!arenaMoves.length&&!arenaActive&&!arenaPaused){arenaMode=document.getElementById('arenaOpponent').value;arenaRender();}};
 document.getElementById('arenaPause').onclick=()=>{
  if(!arenaActive)return;
  arenaPaused=true;arenaActive=false;arenaToken++;arenaStopAllWorkers();arenaRender();
 };
 document.getElementById('arenaReset').onclick=()=>{
- arenaToken++;arenaActive=false;arenaPaused=false;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;document.getElementById('arenaOpponent').disabled=false;init();arenaRender();
+ arenaToken++;arenaActive=false;arenaPaused=false;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaMode=document.getElementById('arenaOpponent').value;document.getElementById('arenaOpponent').disabled=false;init();arenaRender();
 };
 document.getElementById('arenaPgn').onclick=()=>{
  const result=arenaResult()||'*';
