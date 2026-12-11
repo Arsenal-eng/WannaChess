@@ -431,6 +431,7 @@ export function runAllWGETests(engine = WGE) {
     middlegamePlans: runMiddlegamePlanTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
-    autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),\n    trainingCandidateMutation: runTrainingCandidateMutationTests()
+    autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
+    trainingCandidateMutation: runTrainingCandidateMutationTests()
   };
 }
