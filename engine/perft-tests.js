@@ -453,7 +453,7 @@ export function runTrainingCandidateMutationTests() {
 
 export function runTrainingMemoryTests() {
   const positions=[
-    {id:'g1-p0',fen:WGE.startFEN,move:'e2e4',side:'w',actor:'candidate',candidateId:'candidate-test',gameNo:1,ply:0},
+    {id:'g1-p0',fen:WGE.startFEN,move:'e2e4',side:'w',actor:'candidate',candidateId:'candidate-test',gameNo:1,ply:0,history:[WGE.startFEN]},
     {id:'g1-p1',fen:WGE.startFEN,move:'d2d4',side:'w',actor:'champion',candidateId:'candidate-test',gameNo:1,ply:1}
   ];
   let memory=addLearningPositions(null,positions);
@@ -473,7 +473,7 @@ export function runTrainingMemoryTests() {
     reviewed:[]
   });
   const cases=[
-    ['records valid positions and deduplicates stable IDs',memory.pending.length===2&&memory.totals.recorded===2],
+    ['records valid positions, repetition history and deduplicates stable IDs',memory.pending.length===2&&memory.totals.recorded===2&&memory.pending[0].history.length===1],
     ['returns a bounded FIFO review batch',batch.length===1&&batch[0].id==='g1-p0'],
     ['moves only reviewed positions out of the pending queue',applied.applied===2&&applied.memory.pending.length===0],
     ['persists reviewed move loss and category counters',summary.blunders===1&&summary.totalReviewed===2&&summary.reviewed===2],
