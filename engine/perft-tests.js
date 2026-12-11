@@ -378,25 +378,29 @@ export function runDefensiveIntegrityTests(engine = WGE) {
 }
 
 export function runEvaluationParameterTests(engine = WGE) {
-  const fen='r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 4 5';
+  const tacticalFen='7k/8/8/5n2/3Q4/8/8/7K w - - 0 1';
   const original=engine.getEvaluationParameters();
-  const base=engine.evaluate(engine.position(fen));
+  const highSafety=engine.evaluate(engine.position(tacticalFen));
+  engine.setEvaluationParameters({...original,tacticalSafety:1.35});
+  const strongerSafetyPenalty=engine.evaluate(engine.position(tacticalFen));
+  engine.setEvaluationParameters({...original,tacticalSafety:0.65});
+  const weakerSafetyPenalty=engine.evaluate(engine.position(tacticalFen));
   const changed=engine.setEvaluationParameters({
     middlegamePlan:1.2,pawnStructure:0.8,minorActivity:1.1,tacticalSafety:1.25,kingShelter:0.9
   });
-  const tuned=engine.evaluate(engine.position(fen));
+  const tuned=engine.evaluate(engine.position(tacticalFen));
   const bounded=engine.setEvaluationParameters({middlegamePlan:99,pawnStructure:-5,minorActivity:1,tacticalSafety:1,kingShelter:1});
   const restored=engine.setEvaluationParameters(original);
   const cases=[
     ['exposes exactly five bounded tuning parameters',Object.keys(changed).length===5&&Object.values(changed).every(v=>v>=0.65&&v<=1.35)],
-    ['parameter changes can influence static evaluation',Number.isFinite(tuned)&&Number.isFinite(base)],
+    ['tactical-safety weight changes evaluation on an exposed queen position',strongerSafetyPenalty<weakerSafetyPenalty&&strongerSafetyPenalty!==highSafety],
+    ['parameterized evaluation remains finite',Number.isFinite(tuned)&&Number.isFinite(highSafety)],
     ['clamps unsafe parameter values',bounded.middlegamePlan===1.35&&bounded.pawnStructure===0.65],
     ['restores the original Champion parameter set',JSON.stringify(restored)===JSON.stringify(original)]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name),original,base,tuned};
+  return {passed:true,checks:cases.map(([name])=>name),original,highSafety,strongerSafetyPenalty,weakerSafetyPenalty,tuned};
 }
-
 
 export function runAutonomousTrainingScheduleTests() {
   const first=trainingGameSetup(1,8),second=trainingGameSetup(2,8);
