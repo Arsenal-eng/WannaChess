@@ -97,7 +97,7 @@ function reviewLearningPositions(memory,champion){
     const integrity=item.side==='w'?integrityReport.white:integrityReport.black;
     const motifs=[];
     if(integrity?.kingInCheck)motifs.push('king-in-check');
-    if((integrity?.hangingValue||0)>0)motifs.push('hanging-major-piece');
+    if((integrity?.hangingValue||0)>0)motifs.push('hanging-valuable-piece');
     if((integrity?.overloadedValue||0)>0)motifs.push('overloaded-defense');
     if((integrity?.kingZoneAttacks||0)>=4)motifs.push('king-zone-pressure');
     if(!motifs.length)motifs.push('no-obvious-defensive-motif');
