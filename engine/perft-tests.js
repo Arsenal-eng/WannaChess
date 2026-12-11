@@ -396,6 +396,9 @@ export function runTwoPlySafetyAuditTests(engine = WGE) {
   const audit=engine.analyzeMoveSafety(fen,'b3b2');
   const replies=engine.legalMoves(child);
   const rookCapture=audit&&audit.responseBranches.find(x=>x.reply==='a8a1');
+  const overloaded=engine.analyzeDefensiveStructure('r2q3k/8/8/8/3P4/2B5/8/R6K w - - 0 1','w').w;
+  const mutual=engine.analyzeDefensiveStructure('7k/8/8/8/3N4/5N2/8/7K w - - 0 1','w').w;
+  const latent=engine.analyzeDefensiveStructure('r6k/8/8/8/R7/8/8/Q6K w - - 0 1','w').w;
   const cases=[
     ['audits the position immediately after our move',!!audit&&audit.afterMove&&Number.isFinite(audit.afterMove.risk)],
     ['counts every legal opponent reply',!!audit&&audit.replyCount===replies.length&&audit.replyCount>0],
@@ -405,6 +408,9 @@ export function runTwoPlySafetyAuditTests(engine = WGE) {
     ['records the follow-up audit layer after our response',!!rookCapture&&Array.isArray(rookCapture.followupBranches)&&Number.isFinite(audit.examinedFollowups)],
     ['records any selected fourth half-move as a legal reply',!!rookCapture&&(!rookCapture.worstFollowup||engine.legalMoves(engine.play(engine.play(child,rookCapture.reply),rookCapture.bestResponse)).includes(rookCapture.worstFollowup))],
     ['reports bounded branch truncation',typeof audit.truncated==='boolean'],
+    ['detects one bishop overloaded as sole defender of two attacked pieces',overloaded.overloadedDefenders.some(x=>x.square==='c3'&&x.criticalTargets.length>=2)],
+    ['detects mutual support between connected minor pieces',mutual.mutualSupportPairs.some(x=>x.a==='d4'&&x.b==='f3')],
+    ['detects a latent rook line behind a single friendly blocker',latent.latentLineThreats.some(x=>x.attacker==='a8'&&x.blocker.square==='a4'&&x.target==='a1')],
     ['does not mutate the source position',engine.toFEN(engine.position(fen))===before],
     ['rejects illegal candidate moves',engine.analyzeMoveSafety(fen,'a1a9')===null]
   ];
