@@ -1,5 +1,6 @@
 import { WGE } from './wge.js';
 import { trainingGameSetup } from './training-game-setup.js';
+import { createTrainingCandidate, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -392,6 +393,26 @@ export function runAutonomousTrainingScheduleTests() {
   return {passed:true,checks:cases.map(([name])=>name)};
 }
 
+
+export function runTrainingCandidateMutationTests() {
+  const base={middlegamePlan:1,pawnStructure:1,minorActivity:1,tacticalSafety:1,kingShelter:1};
+  const values=[0.41,0.8,0.5];
+  const candidate=createTrainingCandidate(base,()=>values.shift());
+  const changed=TRAINABLE_PARAMETER_KEYS.filter(key=>candidate.parameters[key]!==base[key]);
+  const edgeBase={...base,kingShelter:1.34};
+  const edgeValues=[0.99,0.1,0.99];
+  const edge=createTrainingCandidate(edgeBase,()=>edgeValues.shift());
+  const cases=[
+    ['changes exactly one evaluation parameter',changed.length===1],
+    ['records which parameter changed and by how much',candidate.mutation.parameter===changed[0]&&candidate.mutation.delta!==0],
+    ['keeps every untouched parameter identical',TRAINABLE_PARAMETER_KEYS.filter(key=>key!==changed[0]).every(key=>candidate.parameters[key]===base[key])],
+    ['clamps a candidate at the supported upper bound',edge.parameters.kingShelter===1.35],
+    ['does not mutate the Champion parameter object',Object.values(base).every(value=>value===1)]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),candidate:candidate.mutation,edge:edge.mutation};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -410,6 +431,6 @@ export function runAllWGETests(engine = WGE) {
     middlegamePlans: runMiddlegamePlanTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
-    autonomousTrainingSchedule: runAutonomousTrainingScheduleTests()
+    autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),\n    trainingCandidateMutation: runTrainingCandidateMutationTests()
   };
 }
