@@ -19,7 +19,9 @@ export function createTrainingCandidate(base, random=Math.random) {
   const direction=random()<0.5?-1:1;
   const magnitude=0.035+random()*0.085;
   const from=Number.isFinite(Number(base[parameter]))?Number(base[parameter]):1;
-  const to=Number(clamp(from+direction*magnitude).toFixed(4));
+  let to=Number(clamp(from+direction*magnitude).toFixed(4));
+  // Avoid wasting a candidate when a parameter is already at its selected boundary.
+  if (to===from) to=Number(clamp(from-direction*magnitude).toFixed(4));
   const parameters={...base,[parameter]:to};
   return {
     parameters,
