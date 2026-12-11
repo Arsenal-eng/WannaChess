@@ -339,16 +339,21 @@ export function runOpeningTheoryTests(engine = WGE) {
   const blackRecapture=engine.openingTheoryMove(engine.toFEN(afterSacrifice),'e8f7');
   const afterRecapture=engine.play(engine.toFEN(afterSacrifice),'e8f7');
   const whiteDevelopment=engine.openingTheoryMove(engine.toFEN(afterRecapture),'g1f3');
+  const afterNf3=engine.play(engine.toFEN(afterRecapture),'g1f3');
+  const blackC5=engine.openingTheoryMove(engine.toFEN(afterNf3),'c6c5');
+  const blackBf5=engine.openingTheoryMove(engine.toFEN(afterNf3),'c8f5');
   const cases=[
     ["recognizes a Queen's Gambit move from the opening book",!!theory&&theory.move==='c2c4'&&theory.name.includes('Queen')],
     ['does not label a legal non-book move as theory',offBook===null],
     ['recognizes the Alien Gambit knight sacrifice',!!alienSacrifice&&alienSacrifice.name.includes('Alien Gambit')],
     ['keeps the forced king recapture in the Alien Gambit book',!!blackRecapture],
     ['recognizes White\'s developing follow-up after the sacrifice',!!whiteDevelopment],
+    ['includes the ...c5 solid defensive resource for Black',!!blackC5&&blackC5.name.includes('c5 solid defense')],
+    ['includes the ...Bf5 counterattack for Black',!!blackBf5&&blackBf5.name.includes('Bf5 attack')],
     ['does not mutate the source position',engine.toFEN(engine.position(queenGambitFen))===queenGambitFen]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name),samples:{theory,offBook}};
+  return {passed:true,checks:cases.map(([name])=>name),samples:{theory,offBook,alienSacrifice,blackC5,blackBf5}};
 }
 
 
