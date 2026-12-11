@@ -11,11 +11,44 @@ function clamp(value, min=0.65, max=1.35) {
   return Math.max(min, Math.min(max, value));
 }
 
-export function createTrainingCandidate(base, random=Math.random) {
+export function focusParametersForPatterns(patterns) {
+  const mapping = {
+    'hanging-valuable-piece':'tacticalSafety',
+    'overloaded-defense':'tacticalSafety',
+    'fork':'tacticalSafety',
+    'discovered-attack':'tacticalSafety',
+    'pin':'tacticalSafety',
+    'deflection':'tacticalSafety',
+    'king-zone-pressure':'kingShelter',
+    'king-in-check':'kingShelter',
+    'forcing-check':'kingShelter',
+    'doubled-pawn':'pawnStructure',
+    'isolated-pawn':'pawnStructure',
+    'pawn-island':'pawnStructure',
+    'outpost-missed':'minorActivity',
+    'inactive-minor':'minorActivity',
+    'weak-square':'middlegamePlan',
+    'open-file':'middlegamePlan',
+    'space-control':'middlegamePlan',
+    'center-control':'middlegamePlan'
+  };
+  const scores = new Map();
+  for (const item of Array.isArray(patterns) ? patterns : []) {
+    const key = mapping[item?.motif];
+    if (key) scores.set(key,(scores.get(key)||0)+(Number(item.count)||1));
+  }
+  return [...scores.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))
+    .slice(0,2).map(([key])=>key);
+}
+
+export function createTrainingCandidate(base, random=Math.random, focusKeys=[]) {
   if (!base || typeof base !== 'object') throw new TypeError('base parameters are required');
   if (typeof random !== 'function') throw new TypeError('random must be a function');
-  const keyIndex=Math.min(TRAINABLE_PARAMETER_KEYS.length-1,Math.floor(random()*TRAINABLE_PARAMETER_KEYS.length));
-  const parameter=TRAINABLE_PARAMETER_KEYS[keyIndex];
+  const allowed=[...new Set((Array.isArray(focusKeys)?focusKeys:[])
+    .filter(key=>TRAINABLE_PARAMETER_KEYS.includes(key)))];
+  const choices=allowed.length?allowed:TRAINABLE_PARAMETER_KEYS;
+  const keyIndex=Math.min(choices.length-1,Math.floor(random()*choices.length));
+  const parameter=choices[keyIndex];
   const direction=random()<0.5?-1:1;
   const magnitude=0.035+random()*0.085;
   const from=Number.isFinite(Number(base[parameter]))?Number(base[parameter]):1;
