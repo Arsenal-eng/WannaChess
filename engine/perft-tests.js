@@ -389,6 +389,25 @@ export function runDefensiveIntegrityTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,defended,pinned}};
 }
 
+export function runTwoPlySafetyAuditTests(engine = WGE) {
+  const fen='r6k/8/8/8/8/1Q6/8/R6K w - - 0 1';
+  const before=engine.toFEN(engine.position(fen));
+  const child=engine.play(fen,'b3b7');
+  const audit=engine.analyzeMoveSafety(fen,'b3b7');
+  const replies=engine.legalMoves(child);
+  const rookRisk=audit&&audit.worstAfterReply.items.find(x=>x.square==='a1'&&x.piece==='r');
+  const cases=[
+    ['audits the position immediately after our move',!!audit&&audit.afterMove&&Number.isFinite(audit.afterMove.risk)],
+    ['checks every legal opponent reply before our next move',!!audit&&audit.replyCount===replies.length&&audit.replyCount>0],
+    ['keeps the original rook threat visible after the counterattack',!!rookRisk&&rookRisk.status==='undefended'],
+    ['identifies a legal reply producing the worst residual profile',!audit.worstReply||replies.some(x=>x.uci===audit.worstReply)],
+    ['does not mutate the source position',engine.toFEN(engine.position(fen))===before],
+    ['rejects illegal candidate moves',engine.analyzeMoveSafety(fen,'a1a8')===null]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),audit};
+}
+
 export function runEvaluationParameterTests(engine = WGE) {
   const tacticalFen='7k/8/8/5n2/3Q4/8/8/7K w - - 0 1';
   const original=engine.getEvaluationParameters();
@@ -643,6 +662,7 @@ export function runAllWGETests(engine = WGE) {
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
+    twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
