@@ -610,6 +610,7 @@ async function learningCloudRestoreToLocal(){
   if(sessionError)throw sessionError;
   if(!sessions||!sessions.length){learningCloudStatusEl.textContent='Облачная база пока пуста. Новые партии будут отправляться туда автоматически.';return;}
   if(!(await learningMetaGet('activeSessionId')))await learningMetaSet('activeSessionId',sessions[0].client_session_id);
+  await learningGetSessionId();
   const localRecords=await learningAll(),localById=new Map(localRecords.map(r=>[r.id,r]));
   let restored=0;
   for(const session of sessions){
