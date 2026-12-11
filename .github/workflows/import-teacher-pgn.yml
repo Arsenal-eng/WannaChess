@@ -1,0 +1,55 @@
+name: Import chess teacher PGNs
+
+on:
+  workflow_dispatch:
+    inputs:
+      teacher_source:
+        description: "Which teacher played one side of these games?"
+        required: true
+        type: choice
+        options:
+          - Mittens
+          - Torch
+          - Stockfish 19
+      pgn_text:
+        description: "Paste PGN text (up to 60 KB, one or more games)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Write supplied PGN safely
+        env:
+          TEACHER_SOURCE: ${{ inputs.teacher_source }}
+          TEACHER_PGN: ${{ inputs.pgn_text }}
+        run: |
+          printf '%s' "$TEACHER_PGN" > /tmp/teacher-games.pgn
+          echo "Selected source: $TEACHER_SOURCE"
+          echo "PGN characters: ${#TEACHER_PGN}"
+      - name: Import and validate games
+        run: node engine/import-teacher-pgn.js "${{ inputs.teacher_source }}" /tmp/teacher-games.pgn
+      - name: Save teacher library
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add engine/training/teacher-library.json
+          if git diff --cached --quiet; then
+            echo "No new teacher games to add."
+          else
+            git commit -m "Import ${{ inputs.teacher_source }} teacher PGNs"
+            git push
+          fi
