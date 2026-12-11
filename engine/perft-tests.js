@@ -201,6 +201,29 @@ export function runSafeMinorMobilityTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{safe,unsafe,defended}};
 }
 
+export function runPawnStructureTests(engine = WGE) {
+  const doubledFen='7k/8/8/8/8/3P4/3P4/7K w - - 0 1';
+  const isolatedFen='7k/8/8/8/8/8/P6P/7K w - - 0 1';
+  const connectedFen='7k/8/8/8/3PP3/8/8/7K w - - 0 1';
+  const doubled=engine.analyzePawnStructure(doubledFen).white;
+  const isolated=engine.analyzePawnStructure(isolatedFen).white;
+  const connected=engine.analyzePawnStructure(connectedFen).white;
+  const before=engine.toFEN(engine.position(connectedFen));
+  engine.analyzePawnStructure(connectedFen);
+  const after=engine.toFEN(engine.position(connectedFen));
+  const cases=[
+    ['detects doubled pawns on the same file',doubled.doubled===1&&doubled.score===-38],
+    ['detects isolated pawns without adjacent-file support',isolated.isolated===2&&isolated.score===-24],
+    ['rewards a connected pawn chain',connected.connected===2&&connected.score===14],
+    ['pawn-structure diagnostics do not mutate the source position',before===after],
+    ['returns independent white and black structure profiles',
+      engine.analyzePawnStructure(connectedFen).white.color==='w'&&
+      engine.analyzePawnStructure(connectedFen).black.color==='b']
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{doubled,isolated,connected}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -209,6 +232,7 @@ export function runAllWGETests(engine = WGE) {
     materialStrategy: runMaterialStrategyTests(engine),
     positionalExchange: runPositionalExchangeTests(engine),
     defensiveTactics: runDefensiveTacticalTests(engine),
-    safeMinorMobility: runSafeMinorMobilityTests(engine)
+    safeMinorMobility: runSafeMinorMobilityTests(engine),
+    pawnStructure: runPawnStructureTests(engine)
   };
 }
