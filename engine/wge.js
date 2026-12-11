@@ -1,3 +1,4 @@
+import { BLACK_OPENING_LINES } from './black-openings.js';
 /*
  * WannaChess Gambit Engine (WGE) - independent classical chess core
  * Original implementation; no Stockfish source or NNUE weights used.
@@ -1048,6 +1049,8 @@ function bookKey(p) {
   // accidentally merge positions with different legal moves.
   return toFEN(p).split(' ').slice(0,4).join(' ');
 }
+// Import 2,357 named black repertoire lines from the CC0 Lichess opening dataset.
+OPENING_LINES.push(...BLACK_OPENING_LINES.map(line=>({priority:line.family==='Sicilian'?0:2,name:line.name,moves:line.moves})));
 const OPENING_BOOK = new Map();
 for(const line of OPENING_LINES) {
   let p=position(START_FEN);
@@ -1077,14 +1080,32 @@ function positionAfterOpening(moves) {
 // Weights are percentages of the complete White repertoire. The branches
 // are sampled at the decision point where the lines first diverge.
 const RANDOM_OPENING_NODES = [
-  {key:bookKey(position(START_FEN)),weights:[['d2d4',30],['e2e4',65],['g1f3',5]]},
-  {key:bookKey(positionAfterOpening(['e2e4','e7e5'])),weights:[['f2f4',25],['g1f3',30],['b1c3',5],['d2d4',5]]},
-  {key:bookKey(positionAfterOpening(['e2e4','e7e5','g1f3','b8c6'])),weights:[['f1c4',25],['b1c3',5]]},
-  {key:bookKey(positionAfterOpening(['g1f3','d7d5'])),weights:[['e2e4',5]]},
-  {key:bookKey(positionAfterOpening(['d2d4','d7d5'])),weights:[['c2c4',30]]}
+  // White repertoire.
+  {key:bookKey(position(START_FEN)),label:"White opening lottery",weights:[['d2d4',30],['e2e4',65],['g1f3',5]]},
+  {key:bookKey(positionAfterOpening(['e2e4','e7e5'])),label:"King's Gambit / Italian / surprise",weights:[['f2f4',25],['g1f3',30],['b1c3',5],['d2d4',5]]},
+  {key:bookKey(positionAfterOpening(['e2e4','e7e5','g1f3','b8c6'])),label:"Italian / Halloween",weights:[['f1c4',25],['b1c3',5]]},
+  {key:bookKey(positionAfterOpening(['g1f3','d7d5'])),label:"Tennison / ICBM",weights:[['e2e4',5]]},
+  {key:bookKey(positionAfterOpening(['d2d4','d7d5'])),label:"Queen's Gambit",weights:[['c2c4',30]]},
+
+  // Black: Sicilian is deliberately the main choice against 1.e4.
+  {key:bookKey(positionAfterOpening(['e2e4'])),label:"Black repertoire vs 1.e4",weights:[['c7c5',55],['e7e5',15],['e7e6',10],['c7c6',8],['d7d5',7],['d7d6',3],['g8f6',2]]},
+  {key:bookKey(positionAfterOpening(['d2d4'])),label:"Black repertoire vs 1.d4",weights:[['g8f6',55],['d7d5',25],['f7f5',8],['e7e6',7],['g7g6',5]]},
+  {key:bookKey(positionAfterOpening(['c2c4'])),label:"Black repertoire vs 1.c4",weights:[['g8f6',40],['e7e5',30],['c7c5',15],['e7e6',10],['g7g6',5]]},
+  {key:bookKey(positionAfterOpening(['g1f3'])),label:"Black repertoire vs 1.Nf3",weights:[['g8f6',45],['d7d5',30],['c7c5',10],['g7g6',10],['f7f5',5]]},
+
+  // Sicilian branches: Najdorf, Dragon, Classical, Scheveningen and Boleslavsky.
+  {key:bookKey(positionAfterOpening(['e2e4','c7c5','g1f3','d7d6','d2d4','c5d4','f3d4','g8f6','b1c3'])),label:"Sicilian: Najdorf / Dragon / Scheveningen",weights:[['a7a6',35],['g7g6',20],['b8c6',15],['e7e6',20],['e7e5',10]]},
+  {key:bookKey(positionAfterOpening(['e2e4','c7c5','g1f3','b8c6','d2d4','c5d4','f3d4'])),label:"Sicilian: Sveshnikov / Classical / Taimanov",weights:[['g8f6',35],['d7d6',25],['e7e6',25],['g7g6',15]]},
+  {key:bookKey(positionAfterOpening(['e2e4','c7c5','g1f3','e7e6','d2d4','c5d4','f3d4'])),label:"Sicilian: Taimanov / Kan",weights:[['b8c6',40],['a7a6',35],['g8f6',25]]},
+  {key:bookKey(positionAfterOpening(['e2e4','c7c5','g1f3','d7d6','d2d4','c5d4','f3d4'])),label:"Sicilian: Open Sicilian",weights:[['g8f6',55],['b8c6',25],['g7g6',20]]},
+
+  // Other named defenses get their own branch choices.
+  {key:bookKey(positionAfterOpening(['e2e4','d7d5','e4d5'])),label:"Scandinavian: Modern / Classical",weights:[['d8d5',75],['g8f6',25]]},
+  {key:bookKey(positionAfterOpening(['d2d4','g8f6','c2c4','g7g6','b1c3'])),label:"King's Indian / Grünfeld",weights:[['f8g7',70],['d7d5',30]]},
+  {key:bookKey(positionAfterOpening(['d2d4','g8f6','c2c4','e7e6','b1c3'])),label:"Nimzo-Indian / Queen's Indian / QGD",weights:[['f8b4',45],['d7d5',35],['b7b6',15],['c7c5',5]]},
+  {key:bookKey(positionAfterOpening(['d2d4','g8f6','c2c4','e7e6','g1f3'])),label:"Queen's Indian / QGD",weights:[['b7b6',45],['d7d5',40],['c7c5',15]]}
 ];
 function randomizedBookMove(p,book,roll=Math.random()) {
-  if(p.turn!=='w') return null;
   const node=RANDOM_OPENING_NODES.find(item=>item.key===bookKey(p));
   if(!node) return null;
   const available=node.weights.filter(([move,weight])=>weight>0&&book.some(item=>item.move===move)&&legal(p).some(m=>uci(m)===move));
@@ -1095,12 +1116,12 @@ function randomizedBookMove(p,book,roll=Math.random()) {
     target-=weight;
     if(target<0) {
       const entry=book.find(item=>item.move===move);
-      return {move,name:entry?entry.name:'Attacking repertoire',weight};
+      return {move,name:node.label|| (entry?entry.name:'Opening repertoire'),weight};
     }
   }
   const [move,weight]=available[available.length-1];
   const entry=book.find(item=>item.move===move);
-  return {move,name:entry?entry.name:'Attacking repertoire',weight};
+  return {move,name:node.label|| (entry?entry.name:'Opening repertoire'),weight};
 }
 function principalVariation(positionState,tt,maxPlies=64) {
   const p=clone(positionState), line=[], seen=new Set();
@@ -1181,7 +1202,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.19.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.20.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
