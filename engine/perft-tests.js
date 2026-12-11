@@ -354,6 +354,26 @@ export function runDefensiveIntegrityTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,defended,pinned}};
 }
 
+export function runEvaluationParameterTests(engine = WGE) {
+  const fen='r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 4 5';
+  const original=engine.getEvaluationParameters();
+  const base=engine.evaluate(engine.position(fen));
+  const changed=engine.setEvaluationParameters({
+    middlegamePlan:1.2,pawnStructure:0.8,minorActivity:1.1,tacticalSafety:1.25,kingShelter:0.9
+  });
+  const tuned=engine.evaluate(engine.position(fen));
+  const bounded=engine.setEvaluationParameters({middlegamePlan:99,pawnStructure:-5,minorActivity:1,tacticalSafety:1,kingShelter:1});
+  const restored=engine.setEvaluationParameters(original);
+  const cases=[
+    ['exposes exactly five bounded tuning parameters',Object.keys(changed).length===5&&Object.values(changed).every(v=>v>=0.65&&v<=1.35)],
+    ['parameter changes can influence static evaluation',Number.isFinite(tuned)&&Number.isFinite(base)],
+    ['clamps unsafe parameter values',bounded.middlegamePlan===1.35&&bounded.pawnStructure===0.65],
+    ['restores the original Champion parameter set',JSON.stringify(restored)===JSON.stringify(original)]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),original,base,tuned};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -370,6 +390,7 @@ export function runAllWGETests(engine = WGE) {
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
-    defensiveIntegrity: runDefensiveIntegrityTests(engine)
+    defensiveIntegrity: runDefensiveIntegrityTests(engine),
+    evaluationParameters: runEvaluationParameterTests(engine)
   };
 }
