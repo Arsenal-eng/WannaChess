@@ -425,15 +425,12 @@ function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     }
     return best;
   }
-  let candidates=checked ? allLegal : allLegal.filter(m=>{
-    const capture=p.board[m.to]!=='.' || m.flags==='ep';
-    if(capture || m.promo)return true;
-    // Search a few more quiet checking continuations. This helps expose
-    // short mating nets and forcing counter-checks beyond the first q-ply.
-    if(ply>=3)return false;
-    const child=make(p,m);
-    return inCheck(child,child.turn) || createsForcingThreat(p,child,p.turn);
-  });
+  // Keep the horizon search focused: captures and promotions only when
+  // not in check. Quiet checks and motif scans are handled by the main search
+  // and move ordering; extending every quiet threat here made review too slow.
+  const candidates=checked ? allLegal : allLegal.filter(m=>
+    p.board[m.to]!=='.' || m.flags==='ep' || !!m.promo
+  );
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
   for(const m of candidates) {
     const child=make(p,m);
@@ -1098,7 +1095,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.1', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.17.2', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
