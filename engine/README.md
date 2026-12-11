@@ -1,3 +1,12 @@
+## WGE 0.22.0: move-review comparison fix
+
+- Added `searchMoves` to constrain the root move set for analysis.
+- Move review now compares the best unrestricted move and the played move from the same before-move position, with both scores expressed from the mover's perspective.
+- Review requires equal completed search depths. If the two searches stop at different depths, it retries at a shared depth and returns Unclear rather than comparing incompatible scores.
+- This replaces the previous before-score + after-score method, which mixed two separate searches and could produce misleading classifications when their achieved depths differed.
+- Opening-book and randomized repertoire choices are still evaluated against the unrestricted search; a book move may therefore be objectively weaker than the engine's top engine-only move. This is a separate policy question, not a perspective bug.
+- No Elo claim is made; review calibration still needs a broad set of annotated games.
+
 ## WGE 0.21.1: repetition-aware search correction
 
 - Added path-based repetition detection to the main search and quiescence search. Only a third occurrence on the current search line is treated as a draw heuristic. A second occurrence is not a FIDE repetition draw and must not be scored as one.
