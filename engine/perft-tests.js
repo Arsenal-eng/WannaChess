@@ -1,6 +1,6 @@
 import { WGE } from './wge.js';
 import { trainingGameSetup } from './training-game-setup.js';
-import { createTrainingCandidate, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
+import { createTrainingCandidate, focusParametersForPatterns, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
@@ -432,16 +432,23 @@ export function runTrainingCandidateMutationTests() {
   const floorBase={...base,tacticalSafety:0.65};
   const floorValues=[0.79,0.1,0.9];
   const floor=createTrainingCandidate(floorBase,()=>floorValues.shift());
+  const focusedValues=[0.1,0.9,0.5];
+  const focused=createTrainingCandidate(base,()=>focusedValues.shift(),['kingShelter']);
+  const focus=focusParametersForPatterns([
+    {motif:'fork',count:5},{motif:'king-zone-pressure',count:3},{motif:'hanging-valuable-piece',count:2}
+  ]);
   const cases=[
     ['changes exactly one evaluation parameter',changed.length===1],
     ['records which parameter changed and by how much',candidate.mutation.parameter===changed[0]&&candidate.mutation.delta!==0],
     ['keeps every untouched parameter identical',TRAINABLE_PARAMETER_KEYS.filter(key=>key!==changed[0]).every(key=>candidate.parameters[key]===base[key])],
     ['clamps a candidate at the supported upper bound',edge.parameters.kingShelter===1.35],
     ['avoids a no-op mutation at the lower bound',floor.parameters.tacticalSafety>0.65&&floor.mutation.delta>0],
-    ['does not mutate the Champion parameter object',Object.values(base).every(value=>value===1)]
+    ['does not mutate the Champion parameter object',Object.values(base).every(value=>value===1)],
+    ['restricts mutation to a weakness-focused parameter',focused.mutation.parameter==='kingShelter'&&TRAINABLE_PARAMETER_KEYS.filter(key=>key!=='kingShelter').every(key=>focused.parameters[key]===base[key])],
+    ['maps recurring tactical weaknesses to focused evaluation parameters',focus.includes('tacticalSafety')&&focus.includes('kingShelter')]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name),candidate:candidate.mutation,edge:edge.mutation};
+  return {passed:true,checks:cases.map(([name])=>name),candidate:candidate.mutation,edge:edge.mutation,focused:focused.mutation,focus};
 }
 
 export function runTrainingMemoryTests() {
