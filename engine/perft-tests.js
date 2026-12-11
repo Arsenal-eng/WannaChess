@@ -162,7 +162,7 @@ export function runPositionalExchangeTests(engine = WGE) {
 
 export function runDefensiveTacticalTests(engine = WGE) {
   const counterThreat='q6k/8/8/8/8/1n6/8/R6K w - - 0 1';
-  const noPressure='q6k/8/8/8/8/8/8/R6K w - - 0 1';
+  const noPressure='7k/8/8/8/8/8/8/R6K w - - 0 1';
   const report=engine.analyzeDefenseThreats(counterThreat);
   const quiet=engine.analyzeDefenseThreats(noPressure);
   const hasRookQueenThreat=report.threats.some(item=>
