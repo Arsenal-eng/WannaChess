@@ -46,10 +46,10 @@ function playGame(gameNo,candidate,champion,candidateId){
   const candidateColor=setup.candidateColor;
   let fen=openingFen(setup.openingIndex),plies=0;
   const history=[],positions=[];
-  let fallbackMoves=0;
+  let fallbackMoves=0,repetitionHits=0;
   const finish=(outcome,reason)=>({
     gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,
-    outcome,plies,reason,positions,fallbackMoves
+    outcome,plies,reason,positions,fallbackMoves,repetitionHits
   });
   while(plies<MAX_PLIES){
     const status=WGE.gameStatus(fen,history);
@@ -60,6 +60,7 @@ function playGame(gameNo,candidate,champion,candidateId){
     const actor=side===candidateColor?'candidate':'champion';
     WGE.setEvaluationParameters(actor==='candidate'?candidate:champion);
     let move=WGE.bestMove(fen,{...SEARCH,history});
+    repetitionHits+=move.repetitionHits||0;
     if(!move.move) {
       const legalMoves=WGE.legalMoves(fen);
       if(!legalMoves.length) {
@@ -72,6 +73,7 @@ function playGame(gameNo,candidate,champion,candidateId){
       move=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true,history});
       if(!move.move)throw new Error('WGE search failed to produce a legal move after retry: '+fen);
       fallbackMoves++;
+      repetitionHits+=move.repetitionHits||0;
     }
     if(plies===12 || plies===41) positions.push({
       id:candidateId+'-g'+gameNo+'-p'+plies,
@@ -237,7 +239,10 @@ async function main(){
     candidateId:candidate.id,decision:verdict,promoted,
     batch:{games:batch.length,wins:batch.filter(x=>x.outcome==='win').length,
       draws:batch.filter(x=>x.outcome==='draw').length,losses:batch.filter(x=>x.outcome==='loss').length,
-      fallbackMoves:batch.reduce((sum,x)=>sum+(x.fallbackMoves||0),0)},
+      fallbackMoves:batch.reduce((sum,x)=>sum+(x.fallbackMoves||0),0),
+      repetitionHits:batch.reduce((sum,x)=>sum+(x.repetitionHits||0),0),
+      drawReasons:Object.fromEntries([...batch.filter(x=>x.outcome==='draw')
+        .reduce((map,x)=>map.set(x.reason,(map.get(x.reason)||0)+1),new Map())])},
     cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
     mutation:candidate.mutation||null,mutationFocus:{parameters:candidate.focusParameters||[],
       patterns:candidate.focusPatterns||[]},pairedMatches:summarizePairs(candidate.games),
@@ -247,7 +252,7 @@ async function main(){
       adaptiveCurriculum:{selected:tacticalCurriculum.length,positions:tacticalCurriculum},
       candidateTacticalExam:tacticalExam},
     champion:state.champion,candidate:state.candidate?.parameters||null,
-    note:'A bounded learning memory samples up to two positions per game and reviews up to 24 per run against the current Champion at equal depth 3. Reviews trace principal variations, build capped tactical drills from significant mistakes, select an adaptive curriculum weighted toward recurring motifs and underrepresented phases, and test candidate moves against Champion-weighted scores at matched depth. The tactical exam is diagnostic and does not automatically alter evaluation parameters or override tournament promotion. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
+    note:'A bounded learning memory samples up to two positions per game and reviews up to 24 per run against the current Champion at equal depth 3. Searches receive the actual game repetition history, so a third occurrence can be recognized before choosing a move. Game reports count repetition-search hits and draw reasons. Reviews trace principal variations, build capped tactical drills from significant mistakes, select an adaptive curriculum weighted toward recurring motifs and underrepresented phases, and test candidate moves against Champion-weighted scores at matched depth. The tactical exam is diagnostic and does not automatically alter evaluation parameters or override tournament promotion. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
   await writeJson(REPORT_PATH,report);
   WGE.setEvaluationParameters(state.champion);
