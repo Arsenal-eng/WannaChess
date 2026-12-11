@@ -855,17 +855,12 @@ function analyzeTacticalStatus(fen) {
     const attackers=legalAttackersTo(p,target,foe);
     if(!attackers.length)continue;
     const defenders=legalDefendersOf(p,target,side);
-    const seeValues=attackers.map(attacker=>{
-      const from=parseSq(attacker.square);
-      const capture={from,to:target,flags:'',promo:null};
-      return {attacker:attacker.square,see:see(p,{...capture,flags:''})};
-    });
+    const balance=attackers.length-defenders.length;
+    const status=defenders.length===0?'undefended':
+      balance>0?'overloaded-defense':balance===0?'contested':'supported';
     pressured.push({square:sqName(target),piece:pc.toLowerCase(),side,
       attackers,defenders,attackerCount:attackers.length,defenderCount:defenders.length,
-      balance:attackers.length-defenders.length,
-      status:attackers.length>defenders.length?'overloaded-defense':
-        attackers.length===defenders.length?'contested':'supported',
-      captureEstimates:seeValues});
+      balance,status});
   }
   return {sideToMove:p.turn,pressured};
 }
