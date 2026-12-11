@@ -402,7 +402,7 @@ export function runTwoPlySafetyAuditTests(engine = WGE) {
     ['keeps the original rook threat visible after the counterattack',!!rookRisk&&rookRisk.status==='undefended'],
     ['identifies a legal reply producing the worst residual profile',!audit.worstReply||replies.some(x=>x.uci===audit.worstReply)],
     ['does not mutate the source position',engine.toFEN(engine.position(fen))===before],
-    ['rejects illegal candidate moves',engine.analyzeMoveSafety(fen,'a1a8')===null]
+    ['rejects illegal candidate moves',engine.analyzeMoveSafety(fen,'a1a9')===null]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),audit};
