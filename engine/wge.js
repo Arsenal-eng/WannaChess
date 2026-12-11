@@ -2049,6 +2049,11 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.42.0', startFEN
     const child=make(pos,candidate);
     return fourPlySafetyAudit(pos,candidate,child,pos.turn);
   },
+  analyzeDefensiveStructure:(fen,color=null)=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const sides=color?[color]:['w','b'];
+    return Object.fromEntries(sides.map(side=>[side,defensiveStructureProfile(pos,side)]));
+  },
   analyzeDefenseThreats:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const threats=defensiveCounterThreats(pos,pos.turn);
