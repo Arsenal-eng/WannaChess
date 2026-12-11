@@ -94,9 +94,32 @@ export function runSpecialMoveTests(engine = WGE) {
   };
 }
 
+
+export function runGameStatusTests(engine = WGE) {
+  const start='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const half50='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 51';
+  const half75='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 150 76';
+  const mate75='7k/6Q1/6K1/8/8/8/8/8 b - - 150 1';
+  const stalemate='7k/5Q2/6K1/8/8/8/8/8 b - - 150 1';
+  const bareKings='7k/8/8/8/8/8/8/7K w - - 0 1';
+  const cases=[
+    ['ordinary position',engine.gameStatus(start).status==='ongoing'],
+    ['threefold repetition is claimable, not automatic',engine.gameStatus(start,[start,start]).claimableDraws.includes('threefold-repetition')&&!engine.gameStatus(start,[start,start]).terminal],
+    ['fivefold repetition is automatic',engine.gameStatus(start,[start,start,start,start]).reason==='fivefold-repetition'],
+    ['50-move rule is claimable',engine.gameStatus(half50).claimableDraws.includes('fifty-move-rule')&&!engine.gameStatus(half50).terminal],
+    ['75-move rule is automatic',engine.gameStatus(half75).reason==='seventy-five-move-rule'],
+    ['checkmate takes precedence over 75-move rule',engine.gameStatus(mate75).status==='checkmate'],
+    ['stalemate takes precedence over 75-move rule',engine.gameStatus(stalemate).status==='stalemate'],
+    ['bare kings are insufficient material',engine.gameStatus(bareKings).reason==='insufficient-material']
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name)};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
-    specialMoves: runSpecialMoveTests(engine)
+    specialMoves: runSpecialMoveTests(engine),
+    gameStatus: runGameStatusTests(engine)
   };
 }
