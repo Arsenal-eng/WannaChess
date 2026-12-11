@@ -710,7 +710,7 @@ async function learningMaybeAutoArchive(){
 function learningStopUI(message){
  learningWorkers=[];learningStartEl.disabled=false;learningStopEl.disabled=true;learningWorkersEl.disabled=false;
  learningStopping=false;learningStatusEl.textContent=message;
- const status=message.includes('остановлено')?'paused':'complete';
+ const status=message.includes('остановлено')?'paused':message.includes('ошибкой')?'error':'complete';
  learningCloudSetSessionStatus(status).then(()=>{if(learningCloudUser)learningCreateCloudArchive(true);});
  learningRefresh();
 }
@@ -743,7 +743,8 @@ async function learningStart(){
      else learningStatusEl.textContent='Контрольная точка сохранена: поток '+i+', '+data.plies+' полуходов.';
      learningRefresh();
     }else if(data.type==='error'){
-     learningStatusEl.textContent='Ошибка потока '+i+': '+data.message;worker.postMessage({kind:'stop'});
+     learningStatusEl.textContent='Ошибка потока '+i+': '+data.message;worker.terminate();learningFinished++;
+     if(learningFinished===count)learningStopUI('Сессия завершилась с ошибкой. Локальные данные сохранены.');
     }else if(data.type==='stopped'){
      worker.terminate();learningFinished++;
      if(learningFinished===count)learningStopUI(learningStopping?'Обучение остановлено. Все контрольные точки сохранены.':'Сессия завершена. Партии и позиции сохранены.');
@@ -768,7 +769,7 @@ learningStartEl.addEventListener('click',learningStart);
 learningStopEl.addEventListener('click',learningStop);
 learningLoginEl.addEventListener('click',()=>learningCloudLogin().catch(learningCloudError));
 learningLogoutEl.addEventListener('click',async()=>{if(!learningSupabase)return;const {error}=await learningSupabase.auth.signOut();if(error)learningCloudError(error);});
-learningBackupEl.addEventListener('click',learningCreateCloudArchive);
+learningBackupEl.addEventListener('click',()=>learningCreateCloudArchive(false));
 learningDownloadEl.addEventListener('click',learningDownloadArchive);
 learningRefresh();
 learningLoadCloudClient().catch(error=>{learningCloudStatusEl.textContent='Облако пока недоступно: '+error.message+'. Локальное обучение работает.';});
