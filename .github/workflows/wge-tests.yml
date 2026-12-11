@@ -1,0 +1,25 @@
+name: WGE regression tests
+
+on:
+  push:
+    paths:
+      - "engine/**"
+      - ".github/workflows/wge-tests.yml"
+  pull_request:
+    paths:
+      - "engine/**"
+      - ".github/workflows/wge-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  wge-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run WGE regression suite
+        run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
