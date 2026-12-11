@@ -1,23 +1,145 @@
 {
-  "createdAt": "2026-12-11T18:04:10.130Z",
-  "engineVersion": "0.37.0",
-  "candidateId": "candidate-1797012050058",
-  "decision": "reject",
+  "createdAt": "2026-12-11T19:10:53.338Z",
+  "engineVersion": "0.38.0",
+  "candidateId": "candidate-1797016075854",
+  "decision": "continue",
   "promoted": false,
   "batch": {
     "games": 10,
     "wins": 0,
-    "draws": 5,
-    "losses": 5
+    "draws": 10,
+    "losses": 0
   },
   "cumulative": {
     "games": 10,
     "wins": 0,
-    "draws": 5,
-    "losses": 5,
-    "score": 25
+    "draws": 10,
+    "losses": 0,
+    "score": 50
   },
-  "scorePercent": 25,
+  "scorePercent": 50,
+  "mutation": {
+    "parameter": "pawnStructure",
+    "from": 1,
+    "to": 0.9179,
+    "delta": -0.0821
+  },
+  "pairedMatches": {
+    "completedPairs": 5,
+    "candidatePoints": 5,
+    "possiblePoints": 10,
+    "scorePercent": 50,
+    "results": [
+      {
+        "pairIndex": 0,
+        "openingIndex": 0,
+        "games": 2,
+        "wins": 0,
+        "draws": 2,
+        "losses": 0,
+        "points": 1
+      },
+      {
+        "pairIndex": 1,
+        "openingIndex": 1,
+        "games": 2,
+        "wins": 0,
+        "draws": 2,
+        "losses": 0,
+        "points": 1
+      },
+      {
+        "pairIndex": 2,
+        "openingIndex": 2,
+        "games": 2,
+        "wins": 0,
+        "draws": 2,
+        "losses": 0,
+        "points": 1
+      },
+      {
+        "pairIndex": 3,
+        "openingIndex": 3,
+        "games": 2,
+        "wins": 0,
+        "draws": 2,
+        "losses": 0,
+        "points": 1
+      },
+      {
+        "pairIndex": 4,
+        "openingIndex": 4,
+        "games": 2,
+        "wins": 0,
+        "draws": 2,
+        "losses": 0,
+        "points": 1
+      }
+    ]
+  },
+  "learning": {
+    "pending": 494,
+    "reviewed": 6,
+    "recorded": 784,
+    "totalReviewed": 6,
+    "blunders": 0,
+    "mistakes": 0,
+    "inaccuracies": 0,
+    "categories": {
+      "sound": 6
+    },
+    "reviewsThisRun": 6,
+    "reviewBatch": [
+      {
+        "id": "undefined-g3-p91",
+        "bestMove": "h3f4",
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "reviewedAt": "2026-12-11T19:10:52.847Z"
+      },
+      {
+        "id": "undefined-g3-p92",
+        "bestMove": "h6f7",
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "reviewedAt": "2026-12-11T19:10:52.941Z"
+      },
+      {
+        "id": "undefined-g3-p93",
+        "bestMove": "f4h3",
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "reviewedAt": "2026-12-11T19:10:53.064Z"
+      },
+      {
+        "id": "undefined-g3-p94",
+        "bestMove": "d1d5",
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "reviewedAt": "2026-12-11T19:10:53.190Z"
+      },
+      {
+        "id": "undefined-g3-p95",
+        "bestMove": "g5g4",
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "reviewedAt": "2026-12-11T19:10:53.276Z"
+      },
+      {
+        "id": "undefined-g3-p96",
+        "bestMove": "d5c5",
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "reviewedAt": "2026-12-11T19:10:53.338Z"
+      }
+    ]
+  },
   "champion": {
     "middlegamePlan": 1,
     "pawnStructure": 1,
@@ -25,6 +147,12 @@
     "tacticalSafety": 1,
     "kingShelter": 1
   },
-  "candidate": null,
-  "note": "10-game checkpoints are reported separately. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline."
+  "candidate": {
+    "middlegamePlan": 1,
+    "pawnStructure": 0.9179,
+    "minorActivity": 1,
+    "tacticalSafety": 1,
+    "kingShelter": 1
+  },
+  "note": "A bounded learning memory records played positions and reviews up to six per run against the current Champion at depth 3. This creates a prioritized error dataset but does not automatically alter evaluation parameters. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline."
 }
