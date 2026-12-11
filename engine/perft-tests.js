@@ -585,6 +585,7 @@ export function runTeacherLibraryTests(engine = WGE) {
   const cases=[
     ['imports Mittens PGN and resolves SAN to legal UCI moves',mittens.games.length===1&&mittens.games[0].source==='Mittens'&&mittens.positions.length===5&&mittens.positions[0].move==='e2e4'],
     ['imports Torch as Black without confusing the opponent side',torch.games.length===1&&torch.games[0].source==='Torch'&&torch.positions.length===3&&torch.positions[0].move==='g8f6'],
+    ['imports a single-line PGN paste and retains pre-move history',singleLine.games.length===1&&singleLine.positions.length===2&&singleLine.positions[1].history[0]===engine.startFEN],
     ['rejects games with no identifiable teacher rather than guessing',invalid.games.length===0&&invalid.errors.length===1],
     ['deduplicates teacher games and keeps source-separated style summaries',duplicate.games.length===2&&summary.sources.Mittens.games===1&&summary.sources.Torch.games===1&&summary.positions===8],
     ['records phase metadata for every imported teacher move',mittens.positions.every(item=>['opening','middlegame','endgame'].includes(item.phase))&&summary.sources.Mittens.phases.opening===5]
