@@ -63,7 +63,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <label class="note">Глубина поиска: <select id="arenaDepth" class="control"><option value="2">2 · быстро</option><option value="3">3</option><option value="4" selected>4 · стандарт</option><option value="5">5 · медленно</option><option value="6">6 · очень медленно</option></select></label>
 <div class="note" id="arenaLog" style="max-height:180px;overflow:auto;background:#151b22;padding:10px;border-radius:7px;margin-top:8px">Партия ещё не началась.</div>
 <p class="note" id="rulesNote">Поддерживаются: шах и мат, пат, рокировка, en passant, превращение пешки, ничья по правилам троекратного повторения, 50/75 ходов, недостаточный материал. Нелегальные ходы и оставление своего короля под шахом запрещены.</p>
-<p class="note">Полностью автономная версия: движок встроен в этот файл, интернет не требуется.</p>
+<p class="note">Основная игра и WGE работают офлайн. Для первого запуска Stockfish 19 Lite требуется интернет, чтобы загрузить WASM-движок.</p>
 </aside>
 </main>
 <div id="promotion"><div class="dialog"><strong>Превратить пешку в:</strong>
@@ -198,7 +198,7 @@ async function playWGE(){
   }
 }
 
-let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaSfWorker=null,arenaSfReady=false,arenaSfReadyPromise=null,arenaSfWaiters=[],arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0,arenaMode='wge';
+let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaSfWorker=null,arenaSfReady=false,arenaSfReadyPromise=null,arenaSfWaiters=[],arenaSfLastNodes=0,arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0,arenaMode='wge';
 const arenaStatsEl=document.getElementById('arenaStats'),arenaLogEl=document.getElementById('arenaLog');
 function arenaResult(){
  const ms=legal(game);
@@ -242,8 +242,9 @@ function arenaSfHandleMessage(event){
  const line=typeof raw==='string'?raw:(raw&&typeof raw.line==='string'?raw.line:'');
  if(!line)return;
  if(line.startsWith('info ')){
-  const depth=Number((line.match(/\\bdepth (\\d+)/)||[])[1]||0);
-  const nodes=Number((line.match(/\\bnodes (\\d+)/)||[])[1]||0);
+  const depth=Number((line.match(/\bdepth (\d+)/)||[])[1]||0);
+  const nodes=Number((line.match(/\bnodes (\d+)/)||[])[1]||0);
+  if(nodes)arenaSfLastNodes=nodes;
   if(depth||nodes)arenaStatsEl.textContent='WGE vs Stockfish 19 Lite · чёрные думают · глубина '+depth+' · узлов '+nodes.toLocaleString('ru-RU')+' · ходов '+arenaPly;
  }
  for(let i=arenaSfWaiters.length-1;i>=0;i--){
@@ -273,12 +274,13 @@ async function arenaStockfishMove(position,token){
  await arenaSfEnsure();
  if(token!==arenaToken||!arenaActive)throw new Error('Партия остановлена');
  const depth=Number(document.getElementById('arenaDepth').value);
+ arenaSfLastNodes=0;
  const bestMovePromise=arenaSfWaitFor(line=>line.startsWith('bestmove '),90000);
  arenaSfWorker.postMessage('position fen '+gameToFEN(position));
  arenaSfWorker.postMessage('go depth '+depth);
  const line=await bestMovePromise;
- const move=(line.split(/\\s+/)[1]||'').trim();
- const nodes=Number((line.match(/\\bnodes (\\d+)/)||[])[1]||0);
+ const move=(line.split(/\s+/)[1]||'').trim();
+ const nodes=arenaSfLastNodes||Number((line.match(/\bnodes (\d+)/)||[])[1]||0);
  return {move,nodes,depth};
 }
 function arenaFinish(message){
@@ -345,6 +347,7 @@ async function arenaRequest(){
  if(arenaActive&&!arenaPaused)setTimeout(()=>arenaRequest(),180);
 }
 document.getElementById('arenaStart').onclick=()=>{
+ if(arenaPaused){arenaPaused=false;arenaActive=true;arenaToken++;arenaRender();arenaRequest();return;}
  if(variant()!=='classic'){document.getElementById('variant').value='classic';wgeOnEl.checked=false;wgeOnEl.disabled=false;wgeSideEl.disabled=true;}
  if(wgeOnEl.checked){wgeOnEl.checked=false;wgeSideEl.disabled=true;}
  arenaToken++;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaPaused=false;arenaActive=true;arenaMode=document.getElementById('arenaOpponent').value;
