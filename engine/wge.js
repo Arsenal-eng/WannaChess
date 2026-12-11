@@ -204,8 +204,7 @@ function evaluate(p) {
     if(t==='q') positional=5-(Math.abs(3.5-file)+Math.abs(3.5-(7-row)))*1.5;
     score+=sign*(VALUES[t]+positional);
 
-    // Minor-piece activity: count reachable squares and central influence,
-    // but discount squares controlled by the opponent unless defended.
+    // Minor-piece activity: count reachable squares and central influence.
     // This rewards useful development rather than simply leaving the home rank.
     if(t==='n'||t==='b') {
       const dirs=t==='n'?KNIGHT:BISHOP;
