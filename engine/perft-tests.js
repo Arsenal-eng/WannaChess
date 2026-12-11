@@ -327,9 +327,24 @@ export function runOpeningTheoryTests(engine = WGE) {
   const queenGambitFen=engine.toFEN(afterD5);
   const theory=engine.openingTheoryMove(queenGambitFen,'c2c4');
   const offBook=engine.openingTheoryMove(queenGambitFen,'g2g3');
+  const alienPrefix=['e2e4','c7c6','d2d4','d7d5','b1d2','d5e4','d2e4','g8f6','e4g5','h7h6'];
+  let alienFen=engine.startFEN;
+  for(const move of alienPrefix) {
+    const next=engine.play(alienFen,move);
+    if(!next)throw new Error('Invalid Alien Gambit test prefix: '+move);
+    alienFen=engine.toFEN(next);
+  }
+  const alienSacrifice=engine.openingTheoryMove(alienFen,'g5f7');
+  const afterSacrifice=engine.play(alienFen,'g5f7');
+  const blackRecapture=engine.openingTheoryMove(engine.toFEN(afterSacrifice),'e8f7');
+  const afterRecapture=engine.play(engine.toFEN(afterSacrifice),'e8f7');
+  const whiteDevelopment=engine.openingTheoryMove(engine.toFEN(afterRecapture),'g1f3');
   const cases=[
     ["recognizes a Queen's Gambit move from the opening book",!!theory&&theory.move==='c2c4'&&theory.name.includes('Queen')],
     ['does not label a legal non-book move as theory',offBook===null],
+    ['recognizes the Alien Gambit knight sacrifice',!!alienSacrifice&&alienSacrifice.name.includes('Alien Gambit')],
+    ['keeps the forced king recapture in the Alien Gambit book',!!blackRecapture],
+    ['recognizes White\'s developing follow-up after the sacrifice',!!whiteDevelopment],
     ['does not mutate the source position',engine.toFEN(engine.position(queenGambitFen))===queenGambitFen]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
