@@ -37,8 +37,7 @@ function parseSearch(lines) {
   const bestLine = [...lines].reverse().find(line => line.startsWith('bestmove '));
   const bestMove = bestLine?.split(/\s+/)[1] || null;
   const info = lines.map(parseStockfishInfo).filter(item => item && !item.bound && item.pv.length);
-  info.sort((a,b) => b.depth-a.depth);
-  const deepest = info[0] || null;
+  const deepest = info.reduce((best,item) => !best || item.depth >= best.depth ? item : best, null);
   if (!bestMove || bestMove === '(none)' || !deepest) {
     throw new Error('Stockfish returned no completed principal variation');
   }
@@ -75,7 +74,7 @@ export class StockfishTeacher {
         delivered = true;
       }
     }
-    if (!delivered) this.backlog.push(clean);
+    if (!delivered && this.listeners.size === 0) this.backlog.push(clean);
     for (const listener of this.listeners) listener(clean);
   }
 
