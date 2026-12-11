@@ -602,6 +602,41 @@ function cctMoveOrderBonus(before,after,side) {
   bonus+=Math.min(2,relieved)*4500;
   return bonus-cctExposurePenalty(before,after,side);
 }
+function tacticalMotifReport(before,after,move) {
+  const side=before.turn, foe=enemy(side), moved=after.board[move.to];
+  const direct=[],discovered=[];
+  let kingFork=false;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=after.board[sq];
+    if(pc==='.'||colorOf(pc)!==foe)continue;
+    const type=pc.toLowerCase(), value=VALUES[type]||0;
+    if(type==='k') {
+      if(pieceAttacksSquare(after.board,move.to,sq,moved))kingFork=true;
+      continue;
+    }
+    if(value<300||!attacked(after,sq,side)||attacked(before,sq,side))continue;
+    const attacker=leastAttacker(after.board,sq,side);
+    if(attacker<0)continue;
+    const item={square:sqName(sq),piece:type,attacker:sqName(attacker)};
+    if(pieceAttacksSquare(after.board,move.to,sq,moved))direct.push(item);
+    else discovered.push(item);
+  }
+  const forks=[];
+  if(kingFork&&direct.length)forks.push({kind:'king-and-piece',targets:direct.map(x=>x.square)});
+  if(direct.length>=2)forks.push({kind:'double-valuable',targets:direct.map(x=>x.square)});
+  const pins=newlyCreatedPins(before,after,side);
+  const deflections=deflectionTargets(before,after,side).map(sqName);
+  const checks=inCheck(after,foe);
+  return {
+    fork:forks,
+    discoveredAttacks:discovered,
+    pins,
+    deflections,
+    overloadedDefenders:deflections,
+    givesCheck:checks
+  };
+}
 function tacticalMoveOrderBonus(p,m,child) {
   const side=p.turn, foe=enemy(side);
   const moved=m.promo?(side==='w'?m.promo.toUpperCase():m.promo):p.board[m.from];
@@ -633,7 +668,19 @@ function tacticalMoveOrderBonus(p,m,child) {
        (target.toLowerCase()==='k'||VALUES[target.toLowerCase()]>=300)&&
        pieceAttacksSquare(child.board,sliderSq,targetSq,slider))discovered++;
   }
-  let bonus=targets>=3?42000:targets===2?28000:targets===1?9000:0;
+  let highValueTargets=0,attacksKing=false;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const target=child.board[sq];
+    if(target==='.'||colorOf(target)!==foe)continue;
+    if(target.toLowerCase()==='k') {
+      if(pieceAttacksSquare(child.board,m.to,sq,moved))attacksKing=true;
+    } else if(VALUES[target.toLowerCase()]>=300&&pieceAttacksSquare(child.board,m.to,sq,moved)) {
+      highValueTargets++;
+    }
+  }
+  // Fork bonuses require a genuine multi-target motif, not merely one attack.
+  let bonus=attacksKing&&highValueTargets?30000:highValueTargets>=2?26000:targets>=3?9000:0;
   if(discovered)bonus+=Math.min(2,discovered)*18000;
   // Reward a newly-created absolute/relative pin, but leave its value to search.
   const pins=newlyCreatedPins(p,child,side);
@@ -1042,7 +1089,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.14.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.15.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
@@ -1068,7 +1115,8 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.14.0', startFEN
     const child=make(pos,candidate);
     return {move,deflectionTargets:deflectionTargets(pos,child,pos.turn).map(sqName),
       newPins:newlyCreatedPins(pos,child,pos.turn),
-      createsForcingThreat:createsForcingThreat(pos,child,pos.turn)};
+      createsForcingThreat:createsForcingThreat(pos,child,pos.turn),
+      motifs:tacticalMotifReport(pos,child,candidate)};
   },
   analyzeSacrifice:(p,move,options={})=>{
     const pos=typeof p==='string'?position(p):clone(p);
