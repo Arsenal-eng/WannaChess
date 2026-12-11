@@ -1,3 +1,13 @@
+## WGE 0.20.0: extensive black repertoire
+
+- Added 2,357 named opening lines for Black, converted to legal UCI sequences from the Lichess chess-openings dataset (CC0 public-domain dedication).
+- Priority families include 401 Sicilian lines (Najdorf, Dragon, Accelerated Dragon, Scheveningen, Sveshnikov, Taimanov, Kan, Classical, Rossolimo and other branches), 51 Scandinavian, 116 King's Indian, 104 Nimzo-Indian, 88 Grünfeld, 211 French, 110 Caro-Kann, plus Pirc, Alekhine, Modern, Dutch, Slav, Queen's Gambit Declined/Accepted, Benoni, Benko, Budapest, Petrov, Philidor, Queen's Indian, Bogo-Indian and more.
+- Black's first response to 1.e4 is weighted 55% toward the Sicilian. Other responses remain in the repertoire, including 1...e5, French, Caro-Kann and Scandinavian.
+- Against 1.d4, the weighted repertoire emphasizes ...Nf6 and includes King's Indian, Nimzo-Indian, Grünfeld, Queen's Indian, Dutch, Slav and Queen's Gambit systems.
+- Added weighted choices at major Sicilian, Scandinavian, King's Indian and Indian-defense branch points. After the opening choice, the normal search continues to select moves.
+- The data contains named main lines and their recorded move sequences, not every possible continuation from every printed opening book. The engine can still calculate outside the book.
+- Source: https://github.com/lichess-org/chess-openings (CC0). No Elo claim is made.
+
 ## WGE 0.19.0: weighted randomized attacking repertoire
 
 - Added weighted opening selection for games where WGE plays White: Queen's Gambit 30%, King's Gambit 25%, Italian Game 25%, and other attacking systems/gambits 20%.
