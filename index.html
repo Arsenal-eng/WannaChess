@@ -85,6 +85,32 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <div class="note" id="learningStatus" aria-live="polite">Проверяем сохранённые сессии…</div>
 <div class="note" id="learningStats">Сохранено позиций: 0 · партий: 0 · незавершённых: 0</div>
 <div class="note">Автономный тренер работает в облаке по расписанию: <a href="./engine/training/latest-report.json" target="_blank" rel="noopener">последний отчёт и процент турнира</a>.</div>
+<div class="note" id="learningTeacherStatus" aria-live="polite">Внешний учитель Stockfish 19: загружаем последний отчёт…</div>
+<script>
+(async()=>{
+  const status=document.getElementById('learningTeacherStatus');
+  if(!status)return;
+  try{
+    const response=await fetch('./engine/training/latest-report.json',{cache:'no-store'});
+    if(!response.ok)throw new Error('Отчёт пока недоступен');
+    const report=await response.json();
+    const learning=report.learning||{};
+    const teacher=learning.teacher||{};
+    const categories=learning.teacherCategories||{};
+    const drills=(learning.tacticalDrills||[]).filter(item=>item.sourceEngine==='Stockfish 19').length;
+    if(!teacher.available){
+      status.textContent='Внешний учитель Stockfish 19 ещё не завершил проверку в последнем запуске.';
+      return;
+    }
+    status.textContent='Stockfish 19: проверено в этом запуске '+(teacher.reviewedThisRun||0)+
+      ', всего '+(learning.teacherReviewed||0)+
+      '; ошибки: '+(categories.blunder||0)+' грубых, '+(categories.mistake||0)+' серьёзных, '+
+      (categories.inaccuracy||0)+' неточностей; задач от Stockfish: '+drills+'.';
+  }catch(error){
+    status.textContent='Stockfish 19: статус появится после первого успешного облачного анализа.';
+  }
+})();
+</script>
 </section>
 <div id="promotion"><div class="dialog"><strong>Превратить пешку в:</strong>
 <button class="control promo" data-piece="q">♕</button><button class="control promo" data-piece="r">♖</button><button class="control promo" data-piece="b">♗</button><button class="control promo" data-piece="n">♘</button>
