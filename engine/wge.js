@@ -542,6 +542,66 @@ function rememberQuiet(ctx,m,ply,depth,side) {
   const index=(side==='w'?0:1)*16384+id;
   ctx.history[index]=Math.min(200000,ctx.history[index]+depth*depth);
 }
+function cctNewThreatTargets(before,after,side) {
+  const foe=enemy(side), targets=[];
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=after.board[sq];
+    if(pc==='.'||colorOf(pc)!==foe)continue;
+    const type=pc.toLowerCase(), value=VALUES[type]||0;
+    if(type==='k'||value<300)continue;
+    // A threat is new only when this square was not already attacked.
+    // The full search verifies whether the target can actually be won.
+    if(!attacked(before,sq,side)&&attacked(after,sq,side))
+      targets.push({square:sq,value,attacker:leastAttacker(after.board,sq,side)});
+  }
+  return targets;
+}
+function cctExposurePenalty(before,after,side) {
+  const foe=enemy(side);
+  let penalty=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=after.board[sq];
+    if(pc==='.'||colorOf(pc)!==side)continue;
+    const type=pc.toLowerCase(), value=VALUES[type]||0;
+    if(type==='p'||type==='k'||value<300||!attacked(after,sq,foe))continue;
+    const wasAttacked=before.board[sq]===pc&&attacked(before,sq,foe);
+    const defended=attacked(after,sq,side);
+    const attacker=leastAttacker(after.board,sq,foe);
+    if(attacker<0)continue;
+    const attackerValue=VALUES[after.board[attacker].toLowerCase()];
+    // Penalize newly exposed pieces most. Existing pressure still matters,
+    // but gets a smaller penalty if the move did not worsen it.
+    let risk=0;
+    if(!defended)risk=value>=900?19000:value>=500?13500:8500;
+    else if(attackerValue<value)risk=value>=900?9000:value>=500?6500:3500;
+    if(wasAttacked)risk=Math.floor(risk*0.35);
+    penalty+=risk;
+  }
+  return Math.min(30000,penalty);
+}
+function cctMoveOrderBonus(before,after,side) {
+  const threats=cctNewThreatTargets(before,after,side);
+  let bonus=0;
+  for(const threat of threats) {
+    // Queen/rook threats matter most; minor-piece threats remain useful
+    // ordering signals, never proof that material is won.
+    bonus+=threat.value>=900?10500:threat.value>=500?7000:3500;
+  }
+  // Reward moves that actually remove pressure from valuable friendly units.
+  let relieved=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=before.board[sq];
+    if(pc==='.'||colorOf(pc)!==side)continue;
+    const value=VALUES[pc.toLowerCase()]||0;
+    if(value<300||after.board[sq]!==pc)continue;
+    if(attacked(before,sq,enemy(side))&&!attacked(after,sq,enemy(side)))relieved+=1;
+  }
+  bonus+=Math.min(2,relieved)*4500;
+  return bonus-cctExposurePenalty(before,after,side);
+}
 function tacticalMoveOrderBonus(p,m,child) {
   const side=p.turn, foe=enemy(side);
   const moved=m.promo?(side==='w'?m.promo.toUpperCase():m.promo):p.board[m.from];
@@ -725,13 +785,14 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+tactical;
   }
   const checkBonus=inCheck(child,child.turn)?25000:0;
+  const cctBonus=cctMoveOrderBonus(p,child,p.turn);
   if(ctx && ctx.killers[ply]) {
-    if(ctx.killers[ply][0]===id) return 900000+tactical;
-    if(ctx.killers[ply][1]===id) return 800000+tactical;
+    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus;
+    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus;
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
-    return history+checkBonus+tactical;
+    return history+checkBonus+tactical+cctBonus;
   }
-  return (m.flags.startsWith('castle')?20:0)+checkBonus+tactical;
+  return (m.flags.startsWith('castle')?20:0)+checkBonus+tactical+cctBonus;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
@@ -981,11 +1042,25 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.13.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.14.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p),insufficientMaterial:insufficientMaterial(p)};},
+  analyzeCCT:fen=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const side=pos.turn, checks=[],captures=[],threats=[],safeReplies=[];
+    for(const move of legal(pos)) {
+      const child=make(pos,move), id=uci(move);
+      const isCapture=pos.board[move.to]!=='.'||move.flags==='ep';
+      if(inCheck(child,child.turn))checks.push(id);
+      if(isCapture)captures.push({move:id,see:see(pos,move)});
+      const created=cctNewThreatTargets(pos,child,side);
+      if(created.length)threats.push({move:id,targets:created.map(x=>sqName(x.square))});
+      if(cctExposurePenalty(pos,child,side)===0)safeReplies.push(id);
+    }
+    return {side,checks,captures,threats,safeReplies};
+  },
   analyzeTactics:(fen,move)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const candidate=legal(pos).find(item=>uci(item)===move);
