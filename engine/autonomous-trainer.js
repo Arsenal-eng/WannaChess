@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import { WGE } from './wge.js';
 import { trainingGameSetup } from './training-game-setup.js';
+import { createTrainingCandidate } from './training-candidate.js';
 
 const STATE_PATH = new URL('./training/autonomous-state.json', import.meta.url);
 const REPORT_PATH = new URL('./training/latest-report.json', import.meta.url);
@@ -8,7 +9,6 @@ const PARAMS_PATH = new URL('./wge-trained-params.js', import.meta.url);
 const GAMES_PER_RUN = 10;
 const MAX_PLIES = 100;
 const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true };
-const PARAM_KEYS = ['middlegamePlan','pawnStructure','minorActivity','tacticalSafety','kingShelter'];
 
 const OPENINGS = [
   ['e2e4','e7e5','g1f3','b8c6'],
@@ -21,19 +21,8 @@ const OPENINGS = [
   ['c2c4','e7e5','g2g3','g8f6']
 ];
 
-function clamp(n,lo=0.65,hi=1.35){return Math.max(lo,Math.min(hi,n));}
 function scorePct(r){return r.games?100*(r.wins+0.5*r.draws)/r.games:0;}
 function blankResult(){return {games:0,wins:0,draws:0,losses:0,score:0};}
-function mutate(base){
-  const next={...base};
-  const count=1+Math.floor(Math.random()*3);
-  const keys=[...PARAM_KEYS].sort(()=>Math.random()-0.5).slice(0,count);
-  for(const key of keys){
-    const delta=(Math.random()<0.5?-1:1)*(0.035+Math.random()*0.085);
-    next[key]=Number(clamp((Number(base[key])||1)+delta).toFixed(4));
-  }
-  return next;
-}
 function openingFen(index){
   let fen=WGE.startFEN;
   for(const move of OPENINGS[index%OPENINGS.length]){
@@ -56,22 +45,43 @@ function playGame(gameNo,candidate,champion){
     const status=WGE.gameStatus(fen,history);
     if(status.terminal){
       const outcome=resultFor(status.winner,candidateColor);
-      return {gameNo,candidateColor,outcome,plies,reason:status.reason||status.status};
+      return {gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,outcome,plies,reason:status.reason||status.status};
     }
     if(status.claimableDraws.includes('threefold-repetition')||status.claimableDraws.includes('fifty-move-rule'))
-      return {gameNo,candidateColor,outcome:'draw',plies,reason:'claimable-draw'};
+      return {gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,outcome:'draw',plies,reason:'claimable-draw'};
     const side=fen.split(' ')[1];
     WGE.setEvaluationParameters(side===candidateColor?candidate:champion);
     const move=WGE.bestMove(fen,SEARCH);
-    if(!move.move)return {gameNo,candidateColor,outcome:'draw',plies,reason:'no-legal-move'};
+    if(!move.move)return {gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,outcome:'draw',plies,reason:'no-legal-move'};
     history.push(fen);
     const next=WGE.play(fen,move.move);
     if(!next)throw new Error('Engine returned illegal move '+move.move+' in game '+gameNo);
     fen=WGE.toFEN(next);
     plies++;
   }
-  return {gameNo,candidateColor,outcome:'draw',plies,reason:'ply-limit'};
+  return {gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,outcome:'draw',plies,reason:'ply-limit'};
 }
+
+function summarizePairs(games){
+  const pairs=new Map();
+  for(const game of games){
+    const current=pairs.get(game.pairIndex)||{pairIndex:game.pairIndex,openingIndex:game.openingIndex,games:0,wins:0,draws:0,losses:0,points:0};
+    current.games++;
+    if(game.outcome==='win'){current.wins++;current.points++;}
+    else if(game.outcome==='loss')current.losses++;
+    else {current.draws++;current.points+=0.5;}
+    pairs.set(game.pairIndex,current);
+  }
+  const complete=[...pairs.values()].filter(pair=>pair.games===2);
+  return {
+    completedPairs:complete.length,
+    candidatePoints:complete.reduce((sum,pair)=>sum+pair.points,0),
+    possiblePoints:complete.length*2,
+    scorePercent:complete.length?Number(100*complete.reduce((sum,pair)=>sum+pair.points,0)/(complete.length*2).toFixed(2)):null,
+    results:complete
+  };
+}
+
 function addResult(total,game){
   total.games++;
   if(game.outcome==='win')total.wins++;
@@ -109,7 +119,7 @@ async function main(){
   // The committed parameter module is the source of truth for the active Champion.
   state.champion=baseline;
   if(!state.candidate){
-    state.candidate={id:'candidate-'+Date.now(),parameters:mutate(state.champion),result:blankResult(),games:[]};
+    const proposal=createTrainingCandidate(state.champion);\n    state.candidate={id:'candidate-'+Date.now(),parameters:proposal.parameters,mutation:proposal.mutation,result:blankResult(),games:[]};
   }
   const candidate=state.candidate;
   const batch=[];
@@ -141,7 +151,7 @@ async function main(){
     candidateId:candidate.id,decision:verdict,promoted,
     batch:{games:batch.length,wins:batch.filter(x=>x.outcome==='win').length,
       draws:batch.filter(x=>x.outcome==='draw').length,losses:batch.filter(x=>x.outcome==='loss').length},
-    cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
+    cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),\n    mutation:candidate.mutation||null,pairedMatches:summarizePairs(candidate.games),
     champion:state.champion,candidate:state.candidate?.parameters||null,
     note:'10-game checkpoints are reported separately. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
