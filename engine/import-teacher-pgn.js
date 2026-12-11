@@ -25,7 +25,7 @@ try {
 }
 const library = addTeacherGames(current, parsed.games);
 await fs.mkdir(new URL('.', libraryPath), { recursive: true });
-await fs.writeFile(libraryPath, JSON.stringify(library, null, 2) + '\\n');
+await fs.writeFile(libraryPath, JSON.stringify(library, null, 2) + '\n');
 console.log(JSON.stringify({
   importedGames: library.games.length - (current.games || []).length,
   parsedGames: parsed.games.length,
