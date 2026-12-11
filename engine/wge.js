@@ -215,13 +215,12 @@ function evaluate(p) {
         while(inside(target)) {
           const occupant=p.board[target];
           if(occupant==='.' || colorOf(occupant)!==c) {
-            const safe=!attacked(p,target,enemy(c))||attacked(p,target,c);
-            if(safe) mobility++;
+            mobility++;
             const tf=target&7, tr=target>>4;
             const df=Math.abs(tf-3.5), dr=Math.abs(tr-3.5);
             if(df<=1.5&&dr<=1.5) {
               const core=(df<=0.5&&dr<=0.5)?3:1.5;
-              centralInfluence[c]+=core*(safe?1:0.45);
+              centralInfluence[c]+=core*(occupant==='.'?1:0.65);
             }
           }
           if(occupant!=='.'||t==='n') break;
