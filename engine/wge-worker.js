@@ -13,7 +13,19 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     const limits=tiers[tier];
     if(!best || best.depth<3) best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
     if(!played || played.depth<3) played=WGE.bestMove(afterFen,{...limits,useBook:false,fastMode:true});
-    if(best.depth>=3 && played.depth>=3) break;
+
+    // A depth-3 result with a large apparent loss is not merely "good
+    // enough": it is exactly where selective search can mis-rank an unusual
+    // opening move. Spend the stronger tier on BOTH positions so the scores
+    // remain comparable, rather than immediately returning Unclear.
+    const currentDepth=best&&played?Math.min(best.depth,played.depth):0;
+    const currentLoss=best&&played?Math.max(0,Math.min(30000,best.score+played.score)):0;
+    const unstablePreliminary=currentDepth===3 && best.move!==uci && currentLoss>80;
+    if(unstablePreliminary && tier+1<tiers.length) {
+      best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
+      played=WGE.bestMove(afterFen,{...limits,useBook:false,fastMode:true});
+    }
+    if(best.depth>=3 && played.depth>=3 && !unstablePreliminary) break;
   }
   if(!best || !played || !best.depth || !played.depth)
     return {kind:'pending',lossCp:0,detail:'Недостаточно данных поиска'};
