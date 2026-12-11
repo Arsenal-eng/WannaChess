@@ -130,8 +130,12 @@ export function runMaterialStrategyTests(engine = WGE) {
     ['material lead activates simplification preference',!!aheadResult&&aheadResult.mode==='simplify'&&aheadResult.materialBalance>=300&&aheadResult.orderBonus>0],
     ['material deficit activates complication preference',!!behindResult&&behindResult.mode==='complicate'&&behindResult.materialBalance<=-300&&behindResult.orderBonus<0],
     ['equal material keeps neutral exchange policy',!!equalResult&&equalResult.mode==='neutral'&&equalResult.orderBonus===0],
-    ['MAS only affects capture ordering, not static evaluation',
-      engine.evaluate(engine.position(ahead))===engine.evaluate(engine.position(ahead))]
+    ['exchange diagnostics do not mutate static evaluation',(()=>{
+      const before=engine.evaluate(engine.position(ahead));
+      engine.analyzeExchangeStrategy(ahead,'a1a7');
+      const after=engine.evaluate(engine.position(ahead));
+      return before===after;
+    })()]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),samples:{ahead:aheadResult,behind:behindResult,equal:equalResult}};
