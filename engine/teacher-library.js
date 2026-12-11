@@ -117,6 +117,7 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
     for(const token of tokens) {
       if(['1-0','0-1','1/2-1/2','*'].includes(token))break;
       if(/^(1-0|0-1|1\/2-1\/2|\*)$/.test(token)||/^\.{3}$/.test(token))continue;
+      const positionFen=fen;
       const side=fen.split(' ')[1];
       const move=sanToUci(engine,fen,token);
       if(!move){failed='Could not resolve SAN "'+token+'" at ply '+(plies+1);break;}
@@ -165,7 +166,7 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
         if(!next){failed='Engine rejected move '+move;break;}
         fen=engine.toFEN(next);
       }
-      history.push(fen);
+      history.push(positionFen);
       plies++;
     }
     if(failed){errors.push({game:gameIndex+1,source,error:failed});continue;}
