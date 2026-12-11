@@ -95,7 +95,7 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
   const maxGames=Math.max(1,Math.min(500,Number(options.maxGames)||100));
   for(let gameIndex=0;gameIndex<blocks.length&&games.length<maxGames;gameIndex++) {
     const block=blocks[gameIndex],headers={};
-    for(const match of block.matchAll(/^\s*\[([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\]\s*$/gm))
+    for(const match of block.matchAll(/\[([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\]/g))
       headers[match[1]]=match[2].replace(/\\(["\\])/g,'$1');
     const source=normalizeTeacherSource(sourceOverride)||normalizeTeacherSource(
       [headers.White,headers.Black,headers.Event,headers.Site].filter(Boolean).join(' ')
@@ -109,7 +109,7 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
       errors.push({game:gameIndex+1,error:'Could not identify which color belongs to '+source+'.'});
       continue;
     }
-    const movetext=block.replace(/^\s*\[[^\r\n]*\]\s*$/gm,' ');
+    const movetext=block.replace(/\s*\[[A-Za-z0-9_]+\s+"(?:[^"\\]|\\.)*"\]\s*/g,' ');
     const tokens=stripMovetext(movetext).split(' ').filter(Boolean);
     let fen=engine.startFEN,plies=0;
     const positions=[],history=[];
