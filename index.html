@@ -281,11 +281,34 @@ document.getElementById('arenaReset').onclick=()=>{
  arenaToken++;arenaActive=false;arenaPaused=false;arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaPly=0;init();arenaRender();
 };
 document.getElementById('arenaPgn').onclick=()=>{
- const body=arenaMoves.map((m,i)=>(i%2===0?((i/2+1)+'. '):'')+m.san).join(' ');
  const result=arenaResult()||'*';
  const score=result.includes('белые')?'1-0':result.includes('чёрные')?'0-1':result.includes('Ничья')||result.includes('Пат')?'1/2-1/2':'*';
- const pgn='[Event "WannaChess WGE Arena"]\\n[White "WGE"]\\n[Black "WGE"]\\n[Result "'+score+'"]\\n\\n'+body+' '+score;
- if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(pgn).then(()=>{arenaStatsEl.textContent='PGN скопирован.';}).catch(()=>{arenaStatsEl.textContent=pgn;});
+ const date=new Date().toISOString().slice(0,10).replace(/-/g,'.');
+ const tags=[
+  '[Event "WannaChess WGE Arena"]',
+  '[Site "WannaChess"]',
+  '[Date "'+date+'"]',
+  '[Round "1"]',
+  '[White "WGE"]',
+  '[Black "WGE"]',
+  '[Result "'+score+'"]'
+ ];
+ const tokens=[];
+ arenaMoves.forEach((m,i)=>{
+  if(i%2===0)tokens.push((Math.floor(i/2)+1)+'.');
+  tokens.push(m.san);
+ });
+ tokens.push(score);
+ const lines=[];
+ let line='';
+ for(const token of tokens){
+  if(line&&(line+' '+token).length>80){lines.push(line);line=token;}
+  else line+=(line?' ':'')+token;
+ }
+ if(line)lines.push(line);
+ const pgn=tags.join('\n')+'\n\n'+lines.join('\n')+'\n';
+ if(navigator.clipboard&&navigator.clipboard.writeText)
+  navigator.clipboard.writeText(pgn).then(()=>{arenaStatsEl.textContent='PGN скопирован.';}).catch(()=>{arenaStatsEl.textContent=pgn;});
  else arenaStatsEl.textContent=pgn;
 };
 function init(){wgeGameToken++;wgeThinking=false;if(wgeWorker){wgeWorker.terminate();wgeWorker=null;}game=fresh();duckBase=null;document.getElementById('rulesNote').textContent=isCrazy()?'Crazyhouse: взятые фигуры переходят в резерв, откуда их можно выставлять на свободные клетки.':isAnti()?'Антишахматы: шахов и матов нет, взятия обязательны. Побеждает тот, кто избавился от всех фигур или не имеет ходов.':isRace()?'Гонки королей: только короли, шахов нет. Побеждает тот, кто первым приведёт короля на противоположную сторону.':isHorde()?'Орда: 36 белых пешек против обычной чёрной армии. Белые не имеют короля; чёрные побеждают, уничтожив всю орду.':isCustom7()?'Авторский вариант 7×7: воины ходят на одну клетку вперёд и бьют по диагонали; шут скользит по диагонали и ходит на одну вперёд; слоны прыгают через одну клетку по диагонали; форты идут на одну или две клетки по прямой без перепрыгивания; кентавры ходят как конь или король. Нет рокировки, en passant, шаха и мата. Победа взятием короля.':isChaturanga()?'Чатуранга для двух игроков: победа после взятия царя. Слон прыгает по диагонали через одну клетку; советник ходит на одну клетку по диагонали. Пешки ходят только на одну клетку. Рокировки, шаха и мата нет.':isAtomic()?'Ядерные шахматы: каждое взятие взрывает поле 3×3. Взявшая и взятая фигуры уничтожаются; соседние фигуры тоже, кроме пешек. Победа при уничтожении короля. Нельзя взрывом уничтожить своего короля.':isDuck()?'Шахматы с уткой: после каждого хода фигуры переместите утку на пустую клетку. Утка блокирует проход и занятие клетки; кони перепрыгивают её. Шаха и мата нет, побеждает взятие короля.':isThree()?'3-шаха: обычные шахматные правила. Первый, кто объявит шах три раза, побеждает. Двойной шах считается за один.':isHill()?'Царь горы: обычные шахматные правила. Приведите короля на d4, e4, d5 или e5, чтобы немедленно победить.': 'Поддерживаются: шах и мат, пат, рокировка, en passant, превращение пешки, ничья по правилам троекратного повторения и 50 ходов, недостаточный материал. Нелегальные ходы и оставление своего короля под шахом запрещены.';flipped=false;game._flipped=flipped;history=[game];selected=null;targets=[];pending=null;render();if(wgeTurn())playWGE();}
