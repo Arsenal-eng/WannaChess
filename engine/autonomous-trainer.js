@@ -11,7 +11,7 @@ const GAMES_PER_RUN = 10;
 const MAX_PLIES = 100;
 const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true };
 const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 18000, timeMs: 180, useBook: false, fastMode: true };
-const LEARNING_REVIEWS_PER_RUN = 6;
+const LEARNING_REVIEWS_PER_RUN = 24;
 
 const OPENINGS = [
   ['e2e4','e7e5','g1f3','b8c6'],
@@ -39,14 +39,15 @@ function resultFor(winner,candidateColor){
   if(!winner)return 'draw';
   return winner===candidateColor?'win':'loss';
 }
-function playGame(gameNo,candidate,champion){
+function playGame(gameNo,candidate,champion,candidateId){
   const setup=trainingGameSetup(gameNo,OPENINGS.length);
   const candidateColor=setup.candidateColor;
   let fen=openingFen(setup.openingIndex),plies=0;
   const history=[],positions=[];
+  let fallbackMoves=0;
   const finish=(outcome,reason)=>({
     gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,
-    outcome,plies,reason,positions
+    outcome,plies,reason,positions,fallbackMoves
   });
   while(plies<MAX_PLIES){
     const status=WGE.gameStatus(fen,history);
@@ -56,11 +57,23 @@ function playGame(gameNo,candidate,champion){
     const side=fen.split(' ')[1];
     const actor=side===candidateColor?'candidate':'champion';
     WGE.setEvaluationParameters(actor==='candidate'?candidate:champion);
-    const move=WGE.bestMove(fen,SEARCH);
-    if(!move.move)return finish('draw','no-legal-move');
-    positions.push({
-      id:candidate.id+'-g'+gameNo+'-p'+plies,
-      fen,move:move.move,side,actor,candidateId:candidate.id,
+    let move=WGE.bestMove(fen,SEARCH);
+    if(!move.move) {
+      const legalMoves=WGE.legalMoves(fen);
+      if(!legalMoves.length) {
+        const terminal=WGE.gameStatus(fen,history);
+        if(terminal.terminal)return finish(resultFor(terminal.winner,candidateColor),terminal.reason||terminal.status);
+        throw new Error('WGE returned no move in a non-terminal position: '+fen);
+      }
+      // A search that times out before completing depth 1 is not a draw.
+      // Retry a bounded one-ply search; if that also fails, abort the batch.
+      move=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true});
+      if(!move.move)throw new Error('WGE search failed to produce a legal move after retry: '+fen);
+      fallbackMoves++;
+    }
+    if(plies===12 || plies===41) positions.push({
+      id:candidateId+'-g'+gameNo+'-p'+plies,
+      fen,move:move.move,side,actor,candidateId,
       gameNo,ply:plies,recordedAt:new Date().toISOString()
     });
     history.push(fen);
@@ -80,11 +93,22 @@ function reviewLearningPositions(memory,champion){
     const best=WGE.bestMove(item.fen,REVIEW_SEARCH);
     const played=WGE.bestMove(item.fen,{...REVIEW_SEARCH,searchMoves:[item.move]});
     let category='inconclusive',lossCp=null,reviewDepth=Math.min(best.depth||0,played.depth||0);
-    if(best.move&&played.move&&reviewDepth>=2&&Number.isFinite(best.score)&&Number.isFinite(played.score)){
+    const integrity=WGE.analyzeDefensiveIntegrity(item.fen,item.side)[item.side];
+    const motifs=[];
+    if(integrity?.kingInCheck)motifs.push('king-in-check');
+    if((integrity?.hangingValue||0)>0)motifs.push('hanging-major-piece');
+    if((integrity?.overloadedValue||0)>0)motifs.push('overloaded-defense');
+    if((integrity?.kingZoneAttacks||0)>=4)motifs.push('king-zone-pressure');
+    if(!motifs.length)motifs.push('no-obvious-defensive-motif');
+    const fullmove=Number(item.fen.split(' ')[5])||1;
+    const phaseInfo=WGE.endgameInfo(item.fen);
+    const positionPhase=phaseInfo.phase<=8?'endgame':fullmove<=10?'opening':'middlegame';
+    if(best.move&&played.move===item.move&&best.depth===played.depth&&reviewDepth>=REVIEW_SEARCH.depth&&Number.isFinite(best.score)&&Number.isFinite(played.score)){
+      // Both root scores are from the side-to-move perspective and use the same search depth.
       lossCp=Math.max(0,best.score-played.score);
       category=lossCp>=250?'blunder':lossCp>=100?'mistake':lossCp>=50?'inaccuracy':'sound';
     }
-    reviews.push({id:item.id,bestMove:best.move,lossCp,reviewDepth,category,reviewedAt:new Date().toISOString()});
+    reviews.push({id:item.id,bestMove:best.move,lossCp,reviewDepth,category,motifs,positionPhase,reviewedAt:new Date().toISOString()});
   }
   return reviews;
 }
@@ -152,7 +176,7 @@ async function main(){
   const batch=[],newPositions=[];
   for(let n=0;n<GAMES_PER_RUN;n++){
     const gameNo=candidate.result.games+1;
-    const game=playGame(gameNo,candidate.parameters,state.champion);
+    const game=playGame(gameNo,candidate.parameters,state.champion,candidate.id);
     addResult(candidate.result,game);
     const {positions,...gameSummary}=game;
     candidate.games.push(gameSummary);
@@ -184,12 +208,13 @@ async function main(){
     createdAt:state.updatedAt,engineVersion:WGE.version,
     candidateId:candidate.id,decision:verdict,promoted,
     batch:{games:batch.length,wins:batch.filter(x=>x.outcome==='win').length,
-      draws:batch.filter(x=>x.outcome==='draw').length,losses:batch.filter(x=>x.outcome==='loss').length},
+      draws:batch.filter(x=>x.outcome==='draw').length,losses:batch.filter(x=>x.outcome==='loss').length,
+      fallbackMoves:batch.reduce((sum,x)=>sum+(x.fallbackMoves||0),0)},
     cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
     mutation:candidate.mutation||null,pairedMatches:summarizePairs(candidate.games),
     learning:{...learningSummary,reviewsThisRun:learningResult.applied,reviewBatch:learningReviews},
     champion:state.champion,candidate:state.candidate?.parameters||null,
-    note:'A bounded learning memory records played positions and reviews up to six per run against the current Champion at depth 3. This creates a prioritized error dataset but does not automatically alter evaluation parameters. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
+    note:'A bounded learning memory samples up to two positions per game and reviews up to 24 per run against the current Champion at equal depth 3. Reviews attach defensive-context motifs and aggregate recurring patterns; patterns are diagnostic and do not automatically alter evaluation parameters. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
   await writeJson(REPORT_PATH,report);
   WGE.setEvaluationParameters(state.champion);
