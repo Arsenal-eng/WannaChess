@@ -909,6 +909,30 @@ function deflectionThreatBonus(before,after,side) {
   const count=deflectionTargets(before,after,side).length;
   return count>=2?24000:count===1?12000:0;
 }
+// Material Advantage Strategy (MAS) is a move-ordering preference, not
+// an evaluation bonus. Full search remains responsible for proving tactics.
+function exchangeStrategy(p,m,knownSee=null) {
+  const gain=knownSee===null?see(p,m):knownSee;
+  const balance=materialFor(p,p.turn)-materialFor(p,enemy(p.turn));
+  const ahead=Math.max(0,Math.min(1,(balance-180)/420));
+  const behind=Math.max(0,Math.min(1,(-balance-180)/420));
+  let orderBonus=0, mode='neutral';
+  if(ahead>0) {
+    mode='simplify';
+    // When ahead, favor sound exchanges and slightly demote speculative
+    // losing exchanges. Never demote a capture that wins clear material.
+    if(gain>=-15)orderBonus=Math.round(9000*ahead);
+    else orderBonus=-Math.round(Math.min(7000,Math.max(0,-gain)*9)*ahead);
+  } else if(behind>0) {
+    mode='complicate';
+    // When behind, keep pieces on the board if the capture merely trades
+    // equal material. Winning captures remain strongly preferred.
+    const neutrality=Math.max(0,1-Math.max(0,gain)/140);
+    orderBonus=-Math.round(7500*behind*neutrality);
+    if(gain>=120)orderBonus+=Math.round(Math.min(9000,(gain-100)*18)*behind);
+  }
+  return {materialBalance:balance,see:gain,mode,orderBonus};
+}
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m);
   if(ttMove && id===moveId(ttMove)) return 2000000000;
@@ -916,7 +940,8 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const child=make(p,m), tactical=ctx&&ctx.fastMode?0:tacticalMoveOrderBonus(p,m,child);
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+tactical;
+    const mas=exchangeStrategy(p,m,exchange);
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+tactical;
   }
   const checkBonus=inCheck(child,child.turn)?25000:0;
   const cctBonus=ctx&&ctx.fastMode?0:cctMoveOrderBonus(p,child,p.turn);
@@ -1306,13 +1331,19 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.23.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.24.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
   endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p),insufficientMaterial:insufficientMaterial(p)};},
+  analyzeExchangeStrategy:(fen,move)=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const candidate=legal(pos).find(item=>uci(item)===move);
+    if(!candidate)return null;
+    return {move,...exchangeStrategy(pos,candidate)};
+  },
   analyzeCCT:fen=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const side=pos.turn, checks=[],captures=[],threats=[],safeReplies=[];
