@@ -24,19 +24,17 @@ async function playGame(gameNo,resume){
   if(plies%5===0)self.postMessage({type:'progress',gameNo,plies});
   await pause();
  }
- if(stopped){
-  self.postMessage({type:'checkpoint',gameNo,fen,plies,positions,status:'paused',terminal:'paused'});
-  return false;
- }
+ if(stopped){self.postMessage({type:'checkpoint',gameNo,fen,plies,positions,status:'paused',terminal:'paused'});return false;}
  self.postMessage({type:'game',gameNo,fen,plies,positions,terminal});
  return true;
 }
 async function run(config){
  stopped=false;
  const resume=config.resume||null;
- let firstGame=resume?resume.gameNo:1;
- for(let gameNo=firstGame;gameNo<=5&&!stopped;gameNo++){
-  const ok=await playGame(gameNo,gameNo===firstGame?resume:null);
+ const firstGame=resume?resume.gameNo:(Number(config.nextGame)||1);
+ for(let offset=0;offset<5&&!stopped;offset++){
+  const gameNo=firstGame+offset;
+  const ok=await playGame(gameNo,offset===0?resume:null);
   if(!ok)break;
   await pause();
  }
