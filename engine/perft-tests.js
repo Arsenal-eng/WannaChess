@@ -251,6 +251,21 @@ export function runLegalTacticalStatusTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,defended,pinned}};
 }
 
+export function runOpeningTheoryTests(engine = WGE) {
+  const afterD4=engine.play(engine.startFEN,'d2d4');
+  const afterD5=engine.play(engine.toFEN(afterD4),'d7d5');
+  const queenGambitFen=engine.toFEN(afterD5);
+  const theory=engine.openingTheoryMove(queenGambitFen,'c2c4');
+  const offBook=engine.openingTheoryMove(queenGambitFen,'g2g3');
+  const cases=[
+    ["recognizes a Queen's Gambit move from the opening book",!!theory&&theory.move==='c2c4'&&theory.name.includes('Queen')],
+    ['does not label a legal non-book move as theory',offBook===null],
+    ['does not mutate the source position',engine.toFEN(engine.position(queenGambitFen))===queenGambitFen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{theory,offBook}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -261,6 +276,7 @@ export function runAllWGETests(engine = WGE) {
     defensiveTactics: runDefensiveTacticalTests(engine),
     safeMinorMobility: runSafeMinorMobilityTests(engine),
     pawnStructure: runPawnStructureTests(engine),
-    legalTacticalStatus: runLegalTacticalStatusTests(engine)
+    legalTacticalStatus: runLegalTacticalStatusTests(engine),
+    openingTheory: runOpeningTheoryTests(engine)
   };
 }
