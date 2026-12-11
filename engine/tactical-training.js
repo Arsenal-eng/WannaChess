@@ -1,8 +1,6 @@
 // Tactical line tracing and drill extraction for autonomous WGE learning.
 // This records motifs along a searched principal variation; it does not claim
 // that a motif is forced or winning without deeper verification.
-const MOTIF_KEYS = ['fork','discoveredAttacks','pins','deflections','givesCheck'];
-
 export function analyzeTacticalLine(engine, fen, line) {
   let currentFen = fen;
   const steps = [];
@@ -26,6 +24,7 @@ export function analyzeTacticalLine(engine, fen, line) {
 
 export function buildTacticalDrills(reviewed, limit = 200) {
   const safeLimit = Math.max(0, Math.min(500, Math.floor(limit)));
+  if (!safeLimit) return [];
   return (Array.isArray(reviewed) ? reviewed : [])
     .filter(item => item && ['blunder','mistake'].includes(item.category) &&
       Number(item.lossCp) >= 100 && typeof item.bestMove === 'string' &&
