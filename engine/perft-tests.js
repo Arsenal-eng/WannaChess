@@ -184,6 +184,7 @@ export function runAllWGETests(engine = WGE) {
     specialMoves: runSpecialMoveTests(engine),
     gameStatus: runGameStatusTests(engine),
     materialStrategy: runMaterialStrategyTests(engine),
-    positionalExchange: runPositionalExchangeTests(engine),\n    defensiveTactics: runDefensiveTacticalTests(engine)
+    positionalExchange: runPositionalExchangeTests(engine),
+    defensiveTactics: runDefensiveTacticalTests(engine)
   };
 }
