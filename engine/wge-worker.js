@@ -22,8 +22,9 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     const currentLoss=best&&played?Math.max(0,Math.min(30000,best.score+played.score)):0;
     const unstablePreliminary=currentDepth===3 && best.move!==uci && currentLoss>80;
     if(unstablePreliminary && tier+1<tiers.length) {
-      best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
-      played=WGE.bestMove(afterFen,{...limits,useBook:false,fastMode:true});
+      const strongerLimits=tiers[tier+1];
+      best=WGE.bestMove(beforeFen,{...strongerLimits,useBook:false,fastMode:true});
+      played=WGE.bestMove(afterFen,{...strongerLimits,useBook:false,fastMode:true});
     }
     if(best.depth>=3 && played.depth>=3 && !unstablePreliminary) break;
   }
