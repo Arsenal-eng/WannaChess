@@ -28,6 +28,7 @@
 
 - `engine/teacher-library.js` imports PGN games with source attribution for Stockfish 19, Mittens, and Torch. It resolves SAN to legal WGE moves, records positions, phases, tactical motifs and material commitments, and keeps separate source-specific style summaries.
 - `engine/import-teacher-pgn.js` imports a PGN file into `engine/training/teacher-library.json`: `node engine/import-teacher-pgn.js Mittens games.pgn` or `Torch games.pgn`. Up to 100 games / 10 MB per batch are accepted. Unknown or ambiguous sources are rejected rather than guessed.
+- Phone-friendly import: open [Import teacher PGNs](https://github.com/Arsenal-eng/WannaChess/actions/workflows/import-teacher-pgn.yml), choose **Run workflow**, select the source, paste the PGN text and run. The workflow validates SAN/legal moves and commits new games to the persistent teacher library. Each submission accepts up to 60 KB of PGN text.
 - Imported moves are examples, not target moves. They are not blindly copied into the opening book or evaluation function. Style-aware parameter tuning remains disabled until there is enough independently reviewed material to establish reliable patterns.
 
 ## Автономное обучение WGE
