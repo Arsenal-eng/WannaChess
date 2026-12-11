@@ -26,6 +26,7 @@ h1{margin:0 0 12px;font-size:26px}.board-wrap{width:100%;max-width:620px}
 .square .coord{position:absolute;font-size:10px;font-weight:700;opacity:.7;left:4px;top:2px;z-index:2}
 aside{background:var(--panel);padding:16px;border-radius:10px;min-width:0}
 #status{font-weight:700;margin-bottom:12px;min-height:48px}
+.weyt-card{display:flex;align-items:center;gap:12px;padding:10px;margin-bottom:14px;background:#171d25;border:1px solid #394452;border-radius:10px}.weyt-card img{width:82px;height:82px;flex:0 0 82px;object-fit:contain;background:#fff;border-radius:9px}.weyt-name{font-size:17px;font-weight:800;letter-spacing:.2px}.weyt-short{font-size:12px;color:#aab4c0;margin-top:3px}.weyt-tag{display:inline-block;margin-top:6px;padding:2px 7px;border-radius:20px;background:#263a50;color:#b9d8ff;font-size:10px;font-weight:800;letter-spacing:.7px}
 .variant-picker{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;color:var(--muted);font-size:14px}.variant-picker select{background:#394452;color:var(--text);border:1px solid #536171;border-radius:7px;padding:8px 10px;font:inherit}.wge-toggle{display:inline-flex;align-items:center;gap:6px;color:#e7c56e;font-weight:700;white-space:nowrap}.wge-toggle input{accent-color:#d7a84b;width:17px;height:17px}.wge-sticker{display:inline-block;margin-left:5px;padding:1px 5px;border-radius:5px;font:700 10px system-ui;vertical-align:1px;background:#394452;color:#e6edf5}.wge-sticker.brilliant,.wge-sticker.best{background:#285b42;color:#d9ffe8}.wge-sticker.excellent,.wge-sticker.good{background:#334f70;color:#dcecff}.wge-sticker.inaccuracy,.wge-sticker.mistake{background:#725a2b;color:#fff0c4}.wge-sticker.blunder{background:#792f36;color:#ffe1e3}.controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 button.control{background:#394452;color:var(--text);border:1px solid #536171;border-radius:7px;padding:9px 12px;cursor:pointer}
 button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-allowed}
@@ -47,6 +48,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <p class="note">Выбери фигуру, затем клетку назначения. Подсветка показывает легальные ходы, а не просто геометрически возможные перемещения.</p>
 </section>
 <aside>
+<div class="weyt-card"><img src="./assets/weyt.svg" alt="Weyt, чёрный кот с голубым и жёлтым глазами"><div><div class="weyt-name">Weytyeug</div><div class="weyt-short">Weyt · шахматный движок</div><span class="weyt-tag">WGE</span></div></div>
 <div id="status">Загрузка шахматного движка…</div>
 <div class="controls">
 <button class="control" id="undo">↶ Назад</button>
