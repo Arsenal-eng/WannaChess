@@ -945,7 +945,14 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true) 
   if(allowNull && !pvNode && !checked && !zugzwangSensitive(p) && depth>=3 &&
      beta<MATE-100 && beta>-MATE+100 && p.half<90 && hasNullMoveMaterial(p)) {
     const reduction=2+Math.floor(depth/5);
-    const nullScore=-search(makeNull(p),depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false);
+    const nullPosition=makeNull(p);
+    // A null move is a pruning experiment, not a real game move. Keep its
+    // repetition history isolated from the legal principal search path.
+    const savedPath=ctx.pathCounts;
+    ctx.pathCounts=new Map([[repetitionKey(nullPosition),1]]);
+    let nullScore;
+    try { nullScore=-search(nullPosition,depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false); }
+    finally { ctx.pathCounts=savedPath; }
     if(nullScore>=beta) {
       storeTT(tt,key,{depth,score:nullScore,flag:'lower',move:cached&&cached.move});
       ctx.nullCutoffs++;
