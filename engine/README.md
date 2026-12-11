@@ -1,4 +1,4 @@
-## Review 0.17.7: deeper confirmation for unstable opening grades
+## WGE 0.18.0: minor-piece activity and central influence
 
 - Brilliant classification is now restricted to a genuinely accepted material sacrifice: the opponent's best reply must take at least a minor piece, the sacrifice exposure must be at least 300 centipawns, and the continuation search must preserve the pre-move evaluation within 20 centipawns.
 - A piece merely being geometrically capturable is no longer enough. If the opponent's best reply declines the capture, the move cannot be labelled Brilliant by this detector.
@@ -6,11 +6,12 @@
 - Board review now places a compact symbol directly on the piece that made the move: ✦ Brilliant, ★ Best, ◆ Excellent, ✓ Good, ?! Inaccuracy, ! Mistake, × Blunder. The badge follows the annotated piece when it moves, disappears if it is captured, and can be inspected through its tooltip; it does not intercept board clicks.
 - This remains a depth-limited engine opinion, not an official Chess.com classification or an Elo claim.
 
-## Search 0.17.6 adaptive review and Italian opening repertoire
+## Search 0.17.7 adaptive review and Italian opening repertoire
 
 - Move review explicitly disables the opening book. The engine compares all legal root moves instead of allowing a repertoire shortlist to bias the verdict.
 - Review uses two bounded search tiers. It starts at depth 5 with 160,000 nodes / 2.8 seconds per position; if either side fails to reach depth 3, only the incomplete side is retried at 320,000 nodes / 4.6 seconds. Review uses a lean move-ordering path and capture-focused quiescence to keep analysis responsive. Depth-3 results are preliminary; larger swings remain Unclear.
 - Review results include depth before and after the played move, nodes searched in each position, and the tier used. Depth 3 can produce a cautious preliminary Best/Excellent/Good result. If a depth-3 comparison suggests a loss greater than 0.80 pawns, the worker now reruns BOTH the before- and after-move positions with the stronger tier before deciding; this avoids treating a fragile shallow ranking as a final Unclear. If the deeper comparison is still shallow or unstable, it remains Unclear. Brilliant still requires the deeper accepted-sacrifice confirmation.
+- Position evaluation now adds phase-scaled minor-piece mobility and central-square influence. Knights and bishops receive modest credit for reachable squares and pressure on d4/e4/d5/e5 and nearby central squares; the score is capped per piece and is intended to reward useful development rather than merely moving a piece off its starting square. This is a heuristic signal, not a claim that every central attack is safe or strategically correct.
 - Sacrifice confirmation in review also runs with the opening book disabled.
 - The opening repertoire now includes Giuoco Pianissimo, the classical Giuoco Piano centre, Evans Gambit, Two Knights Defense (including 4.d4), and Hungarian Defense branches, alongside the existing Fried Liver lines. All curated opening families can compete at the root instead of the previous global priority rule effectively locking the engine into only the highest-priority family.
 - Service-worker cache was bumped to wannachess-offline-v43.
@@ -21,7 +22,7 @@
 Independent classical-chess engine prototype, kept separate from the existing WannaChess variant/game code.
 
 ## Current prototype
-`wge.js` is an ES module and exposes `WGE` (version `0.17.6`). The search includes PVS, aspiration windows, SEE, TT move ordering, killer/history heuristics, LMR, guarded null-move pruning, check extensions, tactical quiescence, CCT and tactical-motif diagnostics, plus endgame and sacrifice analysis. It remains experimental; playing strength has not been measured in a statistically meaningful match suite.
+`wge.js` is an ES module and exposes `WGE` (version `0.17.6`). The search includes PVS, aspiration windows, SEE, TT move ordering, killer/history heuristics, LMR, guarded null-move pruning, check extensions, tactical quiescence, CCT and tactical-motif diagnostics, phase-scaled minor-piece mobility and central influence, plus endgame and sacrifice analysis. It remains experimental; playing strength has not been measured in a statistically meaningful match suite.
 
 ## Validation notes
 - Existing move-generation and search tests remain regression targets: start position perft depth 3 = 8902; Kiwipete depth 3 = 97862; mate-in-one must remain verified.
