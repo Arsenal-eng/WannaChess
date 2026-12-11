@@ -1,4 +1,5 @@
 import { WGE } from './wge.js';
+import { trainingGameSetup } from './training-game-setup.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -374,6 +375,23 @@ export function runEvaluationParameterTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),original,base,tuned};
 }
 
+
+export function runAutonomousTrainingScheduleTests() {
+  const first=trainingGameSetup(1,8),second=trainingGameSetup(2,8);
+  const third=trainingGameSetup(3,8),fourth=trainingGameSetup(4,8);
+  const wrapA=trainingGameSetup(15,8),wrapB=trainingGameSetup(16,8);
+  const next=trainingGameSetup(17,8);
+  const cases=[
+    ['paired games use the same opening',first.openingIndex===second.openingIndex&&third.openingIndex===fourth.openingIndex],
+    ['paired games swap candidate colors',first.candidateColor!==second.candidateColor&&third.candidateColor!==fourth.candidateColor],
+    ['successive pairs advance through the opening set',first.openingIndex===0&&third.openingIndex===1],
+    ['opening rotation wraps after all fixed openings',wrapA.openingIndex===7&&wrapB.openingIndex===7&&next.openingIndex===0],
+    ['rejects invalid game numbers',(()=>{try{trainingGameSetup(0,8);return false;}catch{return true;}})()]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name)};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -391,6 +409,7 @@ export function runAllWGETests(engine = WGE) {
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
-    evaluationParameters: runEvaluationParameterTests(engine)
+    evaluationParameters: runEvaluationParameterTests(engine),
+    autonomousTrainingSchedule: runAutonomousTrainingScheduleTests()
   };
 }
