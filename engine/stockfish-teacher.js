@@ -12,16 +12,16 @@ export function scoreToCentipawns(kind, value) {
 
 export function parseStockfishInfo(line) {
   if (typeof line !== 'string' || !line.startsWith('info ')) return null;
-  const depthMatch = line.match(/\\bdepth\\s+(\\d+)/);
-  const scoreMatch = line.match(/\\bscore\\s+(cp|mate)\\s+(-?\\d+)/);
+  const depthMatch = line.match(/\bdepth\s+(\d+)/);
+  const scoreMatch = line.match(/\bscore\s+(cp|mate)\s+(-?\d+)/);
   if (!depthMatch || !scoreMatch) return null;
-  const pvMatch = line.match(/\\bpv\\s+(.+)$/);
+  const pvMatch = line.match(/\bpv\s+(.+)$/);
   return {
     depth: Number(depthMatch[1]),
     scoreCp: scoreToCentipawns(scoreMatch[1], scoreMatch[2]),
     scoreType: scoreMatch[1],
-    pv: pvMatch ? pvMatch[1].trim().split(/\\s+/).slice(0, 16) : [],
-    bound: /\\b(lowerbound|upperbound)\\b/.test(line)
+    pv: pvMatch ? pvMatch[1].trim().split(/\s+/).slice(0, 16) : [],
+    bound: /\b(lowerbound|upperbound)\b/.test(line)
   };
 }
 
@@ -35,7 +35,7 @@ export function classifyTeacherLoss(lossCp) {
 
 function parseSearch(lines) {
   const bestLine = [...lines].reverse().find(line => line.startsWith('bestmove '));
-  const bestMove = bestLine?.split(/\\s+/)[1] || null;
+  const bestMove = bestLine?.split(/\s+/)[1] || null;
   const info = lines.map(parseStockfishInfo).filter(item => item && !item.bound && item.pv.length);
   info.sort((a,b) => b.depth-a.depth);
   const deepest = info[0] || null;
@@ -96,7 +96,7 @@ export class StockfishTeacher {
     if (!this.child || this.child.killed || !this.child.stdin.writable) {
       throw new Error('Stockfish process is not running');
     }
-    this.child.stdin.write(command+'\\n');
+    this.child.stdin.write(command+'\n');
   }
 
   async start() {
@@ -104,7 +104,7 @@ export class StockfishTeacher {
     this.child=spawn(this.binaryPath,[],{stdio:['pipe','pipe','pipe']});
     this.child.stdout.on('data',chunk=>{
       this.buffer+=chunk.toString();
-      const lines=this.buffer.split(/\\r?\\n/);
+      const lines=this.buffer.split(/\r?\n/);
       this.buffer=lines.pop()||'';
       for(const line of lines)this.emitLine(line);
     });
@@ -123,7 +123,7 @@ export class StockfishTeacher {
     const uciReady=this.waitFor(line=>line==='uciok',20000);
     this.write('uci');
     await uciReady;
-    if(!/^Stockfish 19(?:\\s|$)/.test(this.engineName||'')) {
+    if(!/^Stockfish 19(?:\s|$)/.test(this.engineName||'')) {
       throw new Error('Expected official Stockfish 19, received: '+(this.engineName||'unknown engine'));
     }
     this.write('setoption name Threads value 1');
@@ -186,7 +186,7 @@ export class StockfishTeacher {
   close() {
     this.closed=true;
     if(this.child&&!this.child.killed){
-      try{this.child.stdin.write('quit\\n');}catch{}
+      try{this.child.stdin.write('quit\n');}catch{}
       this.child.kill();
     }
     for(const waiter of this.waiters){clearTimeout(waiter.timer);waiter.reject(new Error('Stockfish teacher closed'));}
@@ -211,6 +211,6 @@ export async function runStockfishSmokeTest(binaryPath = process.env.STOCKFISH_P
 }
 
 if(process.argv[1]?.endsWith('stockfish-teacher.js')&&process.argv.includes('--smoke-test')) {
-  runStockfishSmokeTest().then(result=>process.stdout.write(JSON.stringify(result)+'\\n'))
-    .catch(error=>{process.stderr.write(error.stack+'\\n');process.exitCode=1;});
+  runStockfishSmokeTest().then(result=>process.stdout.write(JSON.stringify(result)+'\n'))
+    .catch(error=>{process.stderr.write(error.stack+'\n');process.exitCode=1;});
 }
