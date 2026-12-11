@@ -26,14 +26,22 @@ export function buildTacticalDrills(reviewed, limit = 200) {
   const safeLimit = Math.max(0, Math.min(500, Math.floor(limit)));
   if (!safeLimit) return [];
   return (Array.isArray(reviewed) ? reviewed : [])
-    .filter(item => item && ['blunder','mistake'].includes(item.category) &&
-      Number(item.lossCp) >= 100 && typeof item.bestMove === 'string' &&
-      Array.isArray(item.bestLine) && item.bestLine.length > 0 &&
-      Array.isArray(item.bestLineMotifs) && item.bestLineMotifs.length > 0)
-    .slice(-safeLimit)
-    .map(item => ({id:item.id,fen:item.fen,solution:item.bestMove,
-      solutionLine:item.bestLine.slice(0,12),history:Array.isArray(item.history)?item.history.slice(-150):[],
-      motifs:item.bestLineMotifs.slice(0,12),
-      phase:item.positionPhase,difficulty:item.category,lossCp:item.lossCp,
-      sourceActor:item.actor}));
+    .map(item => {
+      if (!item) return null;
+      const teacher = item.teacher && item.teacher.source === 'Stockfish 19' ? item.teacher : null;
+      const category = teacher ? teacher.category : item.category;
+      const lossCp = teacher ? teacher.lossCp : item.lossCp;
+      const solution = teacher ? teacher.bestMove : item.bestMove;
+      const solutionLine = teacher ? teacher.bestPv : item.bestLine;
+      const motifs = teacher ? teacher.bestLineMotifs : item.bestLineMotifs;
+      if (!['blunder','mistake'].includes(category) || Number(lossCp) < 100 ||
+          typeof solution !== 'string' || !Array.isArray(solutionLine) || !solutionLine.length ||
+          !Array.isArray(motifs) || !motifs.length) return null;
+      return {id:item.id,fen:item.fen,solution,solutionLine:solutionLine.slice(0,12),
+        history:Array.isArray(item.history)?item.history.slice(-150):[],motifs:motifs.slice(0,12),
+        phase:item.positionPhase,difficulty:category,lossCp,sourceActor:item.actor,
+        sourceEngine:teacher?'Stockfish 19':'WGE'};
+    })
+    .filter(Boolean)
+    .slice(-safeLimit);
 }
