@@ -2,14 +2,14 @@
 
 - Brilliant classification is now restricted to a genuinely accepted material sacrifice: the opponent's best reply must take at least a minor piece, the sacrifice exposure must be at least 300 centipawns, and the continuation search must preserve the pre-move evaluation within 20 centipawns.
 - A piece merely being geometrically capturable is no longer enough. If the opponent's best reply declines the capture, the move cannot be labelled Brilliant by this detector.
-- Review worker depth and node budget were increased; the sacrifice confirmation uses a deeper bounded search. Timeouts were lengthened to accommodate the extra analysis. If either side's review search fails to reach depth 4, the move is labelled Unclear instead of receiving an overconfident quality label. Incomplete searches do not earn Brilliant.
+- Review worker depth and node budget were increased; the sacrifice confirmation uses a deeper bounded search. Timeouts were lengthened to accommodate the extra analysis. Review can return a cautious preliminary grade at depth 3; positions with shallower or unstable searches remain Unclear. Incomplete searches do not earn Brilliant.
 - Board review now places a compact symbol directly on the piece that made the move: ✦ Brilliant, ★ Best, ◆ Excellent, ✓ Good, ?! Inaccuracy, ! Mistake, × Blunder. The badge follows the annotated piece when it moves, disappears if it is captured, and can be inspected through its tooltip; it does not intercept board clicks.
 - This remains a depth-limited engine opinion, not an official Chess.com classification or an Elo claim.
 
 ## Search 0.17.4 adaptive review and Italian opening repertoire
 
 - Move review explicitly disables the opening book. The engine compares all legal root moves instead of allowing a repertoire shortlist to bias the verdict.
-- Review uses two bounded search tiers. It starts at depth 5 with 160,000 nodes / 2.8 seconds per position; if either side fails to reach depth 4, only the incomplete side is retried at 320,000 nodes / 4.6 seconds.
+- Review uses two bounded search tiers. It starts at depth 5 with 160,000 nodes / 2.8 seconds per position; if either side fails to reach depth 3, only the incomplete side is retried at 320,000 nodes / 4.6 seconds. Depth-3 results are preliminary; larger swings remain Unclear.
 - Review results include depth before and after the played move, nodes searched in each position, and the tier used. Depth 3 can produce a cautious preliminary Best/Excellent/Good result; a shallow result with a larger evaluation swing remains Unclear. Brilliant still requires the deeper accepted-sacrifice confirmation.
 - Sacrifice confirmation in review also runs with the opening book disabled.
 - The opening repertoire now includes Giuoco Pianissimo, the classical Giuoco Piano centre, Evans Gambit, Two Knights Defense (including 4.d4), and Hungarian Defense branches, alongside the existing Fried Liver lines. All curated opening families can compete at the root instead of the previous global priority rule effectively locking the engine into only the highest-priority family.
