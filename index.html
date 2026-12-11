@@ -57,9 +57,10 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <label class="note toggle"><input type="checkbox" id="invertbymove"> invertbymove</label>
 </div>
 <h3>Ходы</h3><div id="moves">Пока ходов нет.</div><h3>WGE Arena · движок против движка</h3>
+<label class="note">Чёрные: <select id="arenaOpponent" class="control"><option value="wge">WGE</option><option value="stockfish">Stockfish 19 Lite · WASM</option></select></label>
 <div class="controls"><button class="control" id="arenaStart">▶ Начать бой</button><button class="control" id="arenaPause" disabled>Ⅱ Пауза</button><button class="control" id="arenaReset">↻ Сброс</button><button class="control" id="arenaPgn" disabled>Копировать PGN</button></div>
-<div class="note" id="arenaStats">Два WGE сразятся в классической партии. Глубина поиска: 4.</div>
-<label class="note">Глубина обоих движков: <select id="arenaDepth" class="control"><option value="2">2 · быстро</option><option value="3">3</option><option value="4" selected>4 · стандарт</option><option value="5">5 · медленно</option><option value="6">6 · очень медленно</option></select></label>
+<div class="note" id="arenaStats">Белые: WGE · чёрные: WGE. Глубина поиска: 4.</div>
+<label class="note">Глубина поиска: <select id="arenaDepth" class="control"><option value="2">2 · быстро</option><option value="3">3</option><option value="4" selected>4 · стандарт</option><option value="5">5 · медленно</option><option value="6">6 · очень медленно</option></select></label>
 <div class="note" id="arenaLog" style="max-height:180px;overflow:auto;background:#151b22;padding:10px;border-radius:7px;margin-top:8px">Партия ещё не началась.</div>
 <p class="note" id="rulesNote">Поддерживаются: шах и мат, пат, рокировка, en passant, превращение пешки, ничья по правилам троекратного повторения, 50/75 ходов, недостаточный материал. Нелегальные ходы и оставление своего короля под шахом запрещены.</p>
 <p class="note">Полностью автономная версия: движок встроен в этот файл, интернет не требуется.</p>
@@ -197,7 +198,7 @@ async function playWGE(){
   }
 }
 
-let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0;
+let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaSfWorker=null,arenaSfReady=false,arenaSfReadyPromise=null,arenaSfWaiters=[],arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0,arenaMode='wge';
 const arenaStatsEl=document.getElementById('arenaStats'),arenaLogEl=document.getElementById('arenaLog');
 function arenaResult(){
  const ms=legal(game);
@@ -214,12 +215,74 @@ function arenaRender(){
  pause.disabled=!arenaActive;
  pause.textContent='Ⅱ Пауза';
  document.getElementById('arenaPgn').disabled=!arenaMoves.length;
- arenaStatsEl.textContent='Ходов: '+arenaPly+' · полуходов: '+arenaMoves.length+' · позиций рассчитано: '+arenaNodes.toLocaleString('ru-RU')+(arenaPaused?' · пауза':arenaActive?' · расчёт':'');
+ document.getElementById('arenaOpponent').disabled=arenaActive||arenaPaused;
+ const names=arenaMode==='stockfish'?'WGE vs Stockfish 19 Lite':'WGE vs WGE';
+ arenaStatsEl.textContent=names+' · ходов: '+arenaPly+' · полуходов: '+arenaMoves.length+' · позиций рассчитано: '+arenaNodes.toLocaleString('ru-RU')+(arenaPaused?' · пауза':arenaActive?' · расчёт':'');
  arenaLogEl.textContent=arenaMoves.length?arenaMoves.map((m,i)=>(i%2===0?((i/2+1)+'. '):'')+m.san).join('  '):'Партия ещё не началась.';
 }
 function arenaStopWorker(){if(arenaWorker){arenaWorker.terminate();arenaWorker=null;}}
+function arenaStopStockfish(){
+ if(arenaSfWorker){arenaSfWorker.terminate();arenaSfWorker=null;}
+ arenaSfReady=false;arenaSfReadyPromise=null;
+ const pending=arenaSfWaiters.splice(0);
+ for(const waiter of pending){clearTimeout(waiter.timer);waiter.reject(new Error('Stockfish остановлен'));}
+}
+function arenaStopAllWorkers(){arenaStopWorker();arenaStopStockfish();}
+function arenaSfWaitFor(predicate,timeoutMs=30000){
+ return new Promise((resolve,reject)=>{
+  const waiter={predicate,resolve,reject,timer:setTimeout(()=>{
+   const i=arenaSfWaiters.indexOf(waiter);if(i>=0)arenaSfWaiters.splice(i,1);
+   reject(new Error('Тайм-аут ответа Stockfish'));
+  },timeoutMs)};
+  arenaSfWaiters.push(waiter);
+ });
+}
+function arenaSfHandleMessage(event){
+ const raw=event.data;
+ const line=typeof raw==='string'?raw:(raw&&typeof raw.line==='string'?raw.line:'');
+ if(!line)return;
+ if(line.startsWith('info ')){
+  const depth=Number((line.match(/\\bdepth (\\d+)/)||[])[1]||0);
+  const nodes=Number((line.match(/\\bnodes (\\d+)/)||[])[1]||0);
+  if(depth||nodes)arenaStatsEl.textContent='WGE vs Stockfish 19 Lite · чёрные думают · глубина '+depth+' · узлов '+nodes.toLocaleString('ru-RU')+' · ходов '+arenaPly;
+ }
+ for(let i=arenaSfWaiters.length-1;i>=0;i--){
+  const waiter=arenaSfWaiters[i];
+  if(waiter.predicate(line)){arenaSfWaiters.splice(i,1);clearTimeout(waiter.timer);waiter.resolve(line);}
+ }
+}
+function arenaSfFail(error){
+ const pending=arenaSfWaiters.splice(0);
+ for(const waiter of pending){clearTimeout(waiter.timer);waiter.reject(error instanceof Error?error:new Error(String(error)));}
+}
+async function arenaSfEnsure(){
+ if(arenaSfReady&&arenaSfWorker)return;
+ if(arenaSfReadyPromise)return arenaSfReadyPromise;
+ arenaSfReadyPromise=(async()=>{
+  const worker=new Worker('./engine/stockfish-bridge.js');
+  arenaSfWorker=worker;
+  worker.onmessage=arenaSfHandleMessage;
+  worker.onerror=event=>arenaSfFail(new Error(event.message||'Ошибка загрузки Stockfish'));
+  let response=arenaSfWaitFor(line=>line==='uciok',45000);worker.postMessage('uci');await response;
+  response=arenaSfWaitFor(line=>line==='readyok',30000);worker.postMessage('isready');await response;
+  arenaSfReady=true;
+ })();
+ try{await arenaSfReadyPromise;}catch(error){arenaStopStockfish();throw error;}
+}
+async function arenaStockfishMove(position,token){
+ await arenaSfEnsure();
+ if(token!==arenaToken||!arenaActive)throw new Error('Партия остановлена');
+ const depth=Number(document.getElementById('arenaDepth').value);
+ const bestMovePromise=arenaSfWaitFor(line=>line.startsWith('bestmove '),90000);
+ arenaSfWorker.postMessage('position fen '+gameToFEN(position));
+ arenaSfWorker.postMessage('go depth '+depth);
+ const line=await bestMovePromise;
+ const move=(line.split(/\\s+/)[1]||'').trim();
+ const nodes=Number((line.match(/\\bnodes (\\d+)/)||[])[1]||0);
+ return {move,nodes,depth};
+}
 function arenaFinish(message){
- arenaActive=false;arenaPaused=false;arenaStopWorker();arenaRender();
+ arenaActive=false;arenaPaused=false;arenaStopAllWorkers();arenaRender();
  if(message)arenaStatsEl.textContent+=' · '+message;
 }
 async function arenaRequest(){
@@ -227,43 +290,54 @@ async function arenaRequest(){
  const token=arenaToken,position=game;
  const terminal=arenaResult();if(terminal){arenaFinish(terminal);return;}
  arenaStopWorker();
- let result=null,workerError='';
- try{
-  const worker=new Worker('./engine/wge-worker.js',{type:'module'});arenaWorker=worker;
-  result=await new Promise((resolve,reject)=>{
-   const timeout=setTimeout(()=>reject(new Error('Worker timeout')),12000);
-   worker.onmessage=e=>{
-    const d=e.data||{};
-    if(d.type==='progress'){
-     arenaStatsEl.textContent='Ходов: '+arenaPly+' · позиций рассчитано: '+(arenaNodes+(d.nodes||0)).toLocaleString('ru-RU')+' · '+(position.t===1?'белые':'чёрные')+' думают, глубина '+(d.depth||0);
-     return;
-    }
-    if(d.type==='done'){clearTimeout(timeout);if(d.error)reject(new Error(d.error));else resolve(d.result);}
-   };
-   worker.onerror=e=>{clearTimeout(timeout);reject(new Error(e.message||'Ошибка Worker'));};
-   worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500}});
-  });
-  worker.terminate();if(arenaWorker===worker)arenaWorker=null;
- }catch(error){
-  workerError=error&&error.message?error.message:String(error);
-  arenaStopWorker();
-  if(token!==arenaToken||!arenaActive)return;
+ let result=null;
+ const useStockfish=arenaMode==='stockfish'&&position.t===-1;
+ if(useStockfish){
   try{
-   arenaStatsEl.textContent='Worker недоступен, запускаю резервный расчёт…';
-   const module=await import('./engine/wge.js');
-   if(token!==arenaToken||!arenaActive||game!==position)return;
-   result=module.WGE.bestMove(gameToFEN(position),{depth:Math.min(3,Number(document.getElementById('arenaDepth').value)),maxNodes:60000,timeMs:1400});
-  }catch(fallbackError){
-   if(token===arenaToken)arenaFinish('Ошибка запуска: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError))+' (Worker: '+workerError+')');
+   result=await arenaStockfishMove(position,token);
+  }catch(error){
+   if(token===arenaToken&&arenaActive)arenaFinish('Stockfish не запустился: '+(error&&error.message?error.message:String(error)));
    return;
+  }
+ }else{
+  let workerError='';
+  try{
+   const worker=new Worker('./engine/wge-worker.js',{type:'module'});arenaWorker=worker;
+   result=await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(new Error('Worker timeout')),12000);
+    worker.onmessage=e=>{
+     const d=e.data||{};
+     if(d.type==='progress'){
+      arenaStatsEl.textContent='WGE vs '+(arenaMode==='stockfish'?'Stockfish 19 Lite':'WGE')+' · '+(position.t===1?'белые':'чёрные')+' думают · глубина '+(d.depth||0)+' · узлов '+(d.nodes||0).toLocaleString('ru-RU');
+      return;
+     }
+     if(d.type==='done'){clearTimeout(timeout);if(d.error)reject(new Error(d.error));else resolve(d.result);}
+    };
+    worker.onerror=e=>{clearTimeout(timeout);reject(new Error(e.message||'Ошибка Worker'));};
+    worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500}});
+   });
+   worker.terminate();if(arenaWorker===worker)arenaWorker=null;
+  }catch(error){
+   workerError=error&&error.message?error.message:String(error);
+   arenaStopWorker();
+   if(token!==arenaToken||!arenaActive)return;
+   try{
+    arenaStatsEl.textContent='Worker WGE недоступен, запускаю резервный расчёт…';
+    const module=await import('./engine/wge.js');
+    if(token!==arenaToken||!arenaActive||game!==position)return;
+    result=module.WGE.bestMove(gameToFEN(position),{depth:Math.min(3,Number(document.getElementById('arenaDepth').value)),maxNodes:60000,timeMs:1400});
+   }catch(fallbackError){
+    if(token===arenaToken)arenaFinish('Ошибка WGE: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError))+' (Worker: '+workerError+')');
+    return;
+   }
   }
  }
  if(token!==arenaToken||!arenaActive||game!==position)return;
- if(!result||!result.move){arenaFinish('Движок не вернул ход. '+(workerError?'Worker: '+workerError:''));return;}
+ if(!result||!result.move){arenaFinish((useStockfish?'Stockfish':'WGE')+' не вернул ход.');return;}
  arenaNodes+=result.nodes||0;
  const u=result.move,from=idx(u.slice(0,2)),to=idx(u.slice(2,4)),promo=u[4]||'';
  const m=legal(game).find(x=>x[0]===from&&x[1]===to&&(x[2]||'')===promo);
- if(!m){arenaFinish('WGE предложил нелегальный ход: '+u);return;}
+ if(!m){arenaFinish((useStockfish?'Stockfish':'WGE')+' предложил нелегальный ход: '+u);return;}
  arenaMoves.push({uci:u,san:san(game,m),fen:gameToFEN(game)});
  arenaPly++;move(m);arenaRender();
  const end=arenaResult();
@@ -273,15 +347,15 @@ async function arenaRequest(){
 document.getElementById('arenaStart').onclick=()=>{
  if(variant()!=='classic'){document.getElementById('variant').value='classic';wgeOnEl.checked=false;wgeOnEl.disabled=false;wgeSideEl.disabled=true;}
  if(wgeOnEl.checked){wgeOnEl.checked=false;wgeSideEl.disabled=true;}
- arenaToken++;arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaPaused=false;arenaActive=true;
+ arenaToken++;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaPaused=false;arenaActive=true;arenaMode=document.getElementById('arenaOpponent').value;
  init();arenaRender();arenaRequest();
 };
 document.getElementById('arenaPause').onclick=()=>{
  if(!arenaActive)return;
- arenaPaused=true;arenaActive=false;arenaToken++;arenaStopWorker();arenaRender();
+ arenaPaused=true;arenaActive=false;arenaToken++;arenaStopAllWorkers();arenaRender();
 };
 document.getElementById('arenaReset').onclick=()=>{
- arenaToken++;arenaActive=false;arenaPaused=false;arenaStopWorker();arenaMoves=[];arenaNodes=0;arenaPly=0;init();arenaRender();
+ arenaToken++;arenaActive=false;arenaPaused=false;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;document.getElementById('arenaOpponent').disabled=false;init();arenaRender();
 };
 document.getElementById('arenaPgn').onclick=()=>{
  const result=arenaResult()||'*';
@@ -293,7 +367,7 @@ document.getElementById('arenaPgn').onclick=()=>{
   '[Date "'+date+'"]',
   '[Round "1"]',
   '[White "WGE"]',
-  '[Black "WGE"]',
+  '[Black "'+(arenaMode==='stockfish'?'Stockfish 19 Lite (Stockfish.js 19.0.2)':'WGE')+'"]',
   '[Result "'+score+'"]'
  ];
  const tokens=[];
