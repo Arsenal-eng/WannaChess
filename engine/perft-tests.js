@@ -650,6 +650,19 @@ export function runDefensiveStructureMoveAuditTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{audit,start}};
 }
 
+export function runLegalTacticalSafetyTests(engine=WGE) {
+  const fen='3rr1k1/8/8/8/8/8/3QR3/4K3 w - - 0 1';
+  const report=engine.analyzeTacticalSafety(fen,'w');
+  const queen=report.w.vulnerable.find(item=>item.square==='d2');
+  requireTest(!!queen,'finds the attacked white queen on d2');
+  requireTest(queen.defenders.length===0,
+    'does not count the e2 rook as a legal defender while it is pinned to the king');
+  const start=engine.analyzeTacticalSafety(engine.startFEN);
+  requireTest(Number.isFinite(start.w.risk)&&Number.isFinite(start.b.risk),
+    'returns finite safety totals for both sides in the starting position');
+  return {passed:true,queen,whiteRisk:report.w.risk,blackRisk:report.b.risk};
+}
+
 export function runDefensiveIntegrityTests(engine = WGE) {
   const hangingQueen='7k/8/8/5n2/3Q4/8/8/7K w - - 0 1';
   const defendedQueen='7k/8/8/5n2/3Q4/8/8/3R3K w - - 0 1';
@@ -1375,7 +1388,7 @@ export function runAllWGETests(engine = WGE) {
     queenSafetyRegression: runQueenSafetyRegressionTests(engine),
     recordedGameTacticalSafety: runRecordedGameTacticalSafetyTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
-    defensiveIntegrity: runDefensiveIntegrityTests(engine),
+    legalTacticalSafety: runLegalTacticalSafetyTests(engine),\n    defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
     prophylacticThreatForecast: runProphylacticThreatForecastTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
