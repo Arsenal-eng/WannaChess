@@ -1254,6 +1254,8 @@ export function runRecordedGameTacticalSafetyTests(engine=WGE) {
   const mateThreat=engine.bestMove(mateThreatPosition,{
     depth:3,maxDepth:3,maxNodes:300000,timeMs:8500,useBook:false
   });
+  requireTest(mateThreat.move!=='h2h3'&&mateThreat.depth>=2,
+    'search keeps deepening after a losing mate score and finds a move that avoids immediate mate');
   return {passed:true,bishopChoice:bishopChoice.move,
     promotionThreat:promotionThreat.move,re8Choice:re8Choice.move,
     mateThreat:{move:mateThreat.move,depth:mateThreat.depth,nodes:mateThreat.nodes,
