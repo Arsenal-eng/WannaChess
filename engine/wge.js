@@ -2281,10 +2281,7 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
       }
     }
     moveIndex++;
-    if(score>best){
-      best=score;bestMove=m;
-      ctx.partialRootBest={move:m,score,depth};
-    }
+    if(score>best){best=score;bestMove=m;}
     if(score>alpha)alpha=score;
     if(alpha>=beta) {
       if(quiet)rememberQuiet(ctx,m,ply,depth,p.turn);
@@ -2308,6 +2305,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   // The root may claim the 50-move draw, but a searched win is preferable.
   const canClaimFifty=p.half>=100;
   let best=canClaimFifty?0:-Infinity,bestMove=null,index=0;
+  if(depth===1)ctx.partialRootBest=null;
   if(canClaimFifty)alpha=Math.max(alpha,0);
   if(alpha>=beta)return {move:null,score:alpha};
   for(const m of orderedMoves) {
@@ -2344,7 +2342,10 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
       if(score>alpha && score<beta) score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,1,true);
     }
     index++;
-    if(score>best){best=score;bestMove=m;}
+    if(score>best){
+      best=score;bestMove=m;
+      ctx.partialRootBest={move:m,score,depth};
+    }
     if(score>alpha)alpha=score;
     if(alpha>=beta)break;
   }
