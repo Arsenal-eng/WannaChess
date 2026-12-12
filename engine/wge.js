@@ -1766,34 +1766,36 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   let safety=0;
   if(ctx&&!ctx.fastMode&&ply===0) {
     if(!ctx.queenCheckCache)ctx.queenCheckCache=new Map();
-    if(ctx.queenCheckCache.has(id))safety+=ctx.queenCheckCache.get(id);
-    else {const audit=checkingQueenTempoAudit(p,m);ctx.queenCheckCache.set(id,audit.penalty);safety+=audit.penalty;}
+    if(!ctx.queenCheckCache.has(id))
+      ctx.queenCheckCache.set(id,checkingQueenTempoAudit(p,m).penalty);
+    safety+=ctx.queenCheckCache.get(id);
 
     if(!ctx.rootSafetyCache)ctx.rootSafetyCache=new Map();
-    if(ctx.rootSafetyCache.has(id))safety=ctx.rootSafetyCache.get(id);
-    else {
-      safety=fourPlySafetyOrderPenalty(p,m,child,p.turn);
-      ctx.rootSafetyCache.set(id,safety);
-    }
+    if(!ctx.rootSafetyCache.has(id))
+      ctx.rootSafetyCache.set(id,fourPlySafetyOrderPenalty(p,m,child,p.turn));
+    safety+=ctx.rootSafetyCache.get(id);
   }
+  // The opening book is a move-order hint only. It must never lock the root
+  // to a single randomly selected move and bypass the engine's comparison.
+  const bookBonus=ctx&&ply===0&&ctx.bookPreferredMove===id?1800:0;
   if(isTTMove)return 2000000000-safety;
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
     const positional=positionalExchangeIntel(p,m,exchange);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical-safety;
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus-safety;
   }
   // A check is not automatically a good move. Keep routine checks ahead of
   // quiet moves without letting easily parried checks dominate ordering.
   const checkBonus=inCheck(child,child.turn)?6500:0;
   const cctBonus=ctx&&ctx.fastMode?0:cctMoveOrderBonus(p,child,p.turn);
   if(ctx && ctx.killers[ply]) {
-    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus-safety;
-    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus-safety;
+    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus-safety;
+    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus-safety;
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
-    return history+checkBonus+tactical+cctBonus-safety;
+    return history+checkBonus+tactical+cctBonus+bookBonus-safety;
   }
-  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus-safety;
+  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus-safety;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
@@ -2137,36 +2139,23 @@ function bestMove(fen=START_FEN, options={}) {
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
   if(!legalRoot.length) return {move:null,score:inCheck(p)?-MATE:0,depth:0,nodes:0,fen:toFEN(p)};
   let allowedMoves=legalRoot;
-  // Optional root restriction is used by move review to compare a played
-  // move against the unrestricted best move from the exact same position.
-  // It intentionally bypasses the opening book.
+  // Optional root restriction is used only by explicit move-review requests.
+  // Normal opening-book recommendations never remove legal alternatives.
   if(Array.isArray(options.searchMoves)) {
     const requested=new Set(options.searchMoves);
     allowedMoves=legalRoot.filter(m=>requested.has(uci(m)));
     if(!allowedMoves.length)
       return {move:null,score:0,depth:0,nodes:0,error:'No legal root move matched searchMoves',fen:toFEN(p)};
   }
-  let openingPick=options.searchMoves?null:(options.useBook===false?null:randomizedBookMove(p,book));
-  if(!options.searchMoves && book.length) {
-    const bookSet=new Set(book.map(x=>x.move));
-    let preferred=legalRoot.filter(m=>bookSet.has(uci(m)));
-    const audited=preferred.map(move=>({move,audit:checkingQueenTempoAudit(p,move)}));
-    const safe=audited.filter(item=>item.audit.penalty===0);
-    if(safe.length)preferred=safe.map(item=>item.move);
-    else if(audited.some(item=>item.audit.penalty>0)) {
-      // If every book move loses a tempo, leave the book and let search choose
-      // from the full legal set instead of preserving the least-bad bad move.
-      const bad=new Set(audited.filter(item=>item.audit.penalty>0).map(item=>uci(item.move)));
-      preferred=legalRoot.filter(move=>!bad.has(uci(move)));
-    }
-    if(openingPick&&!preferred.some(move=>uci(move)===openingPick.move))openingPick=null;
-    if(openingPick) {
-      const selected=preferred.find(m=>uci(m)===openingPick.move);
-      if(selected)allowedMoves=[selected];
-      else openingPick=null;
-    }
-    if(!openingPick&&preferred.length)allowedMoves=preferred;
+  const openingRoll=Number.isFinite(options.openingRoll)?options.openingRoll:Math.random();
+  let openingPick=options.searchMoves||options.useBook===false?null:
+    randomizedBookMove(p,book,openingRoll);
+  if(openingPick) {
+    const selected=legalRoot.find(m=>uci(m)===openingPick.move);
+    if(!selected)openingPick=null;
+    else if(checkingQueenTempoAudit(p,selected).penalty>0)openingPick=null;
   }
+  ctx.bookPreferredMove=openingPick?openingPick.move:null;
   for(let d=1;d<=maxDepth;d++) {
     ctx.depth=d;
     try {
@@ -2193,7 +2182,7 @@ function bestMove(fen=START_FEN, options={}) {
   const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,openingChoice:openingPick?openingPick.name:null,
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
