@@ -488,11 +488,12 @@ function minorPieceComparisonProfile(p,color) {
         if(targetPc===enemyPawn)sameColorEnemyPawns++;
       }
       for(const d of BISHOP) {
-        let first=true;
+        let first=true,rayLength=0;
         for(let target=sq+d;inside(target);target+=d) {
           const occupant=p.board[target];
           if(occupant==='.') {
             mobility++;
+            rayLength++;
             const tr=target>>4,tf=target&7;
             if(tf>=2&&tf<=5&&tr>=2&&tr<=5)centralReach++;
           } else {
@@ -505,10 +506,10 @@ function minorPieceComparisonProfile(p,color) {
           }
           first=false;
         }
-        // A clear long diagonal is a useful latent route, not a claim that
-        // every square on it is tactically safe.
-        const edgeDistance=Math.min(7-(sq&7),7-(sq>>4),(sq&7),(sq>>4));
-        if(edgeDistance>=2)openLongDiagonal++;
+        // Count a genuinely open long ray, not merely a bishop's distance
+        // from the board edge. The old test counted all four diagonals even
+        // when a pawn or piece blocked them immediately.
+        if(rayLength>=3)openLongDiagonal++;
       }
       const attackedNow=attacked(p,sq,enemy(color));
       const defended=attackedNow&&attacked(p,sq,color);
@@ -524,10 +525,19 @@ function minorPieceComparisonProfile(p,color) {
   }
   const knightScore=knights.reduce((sum,item)=>sum+item.score,0);
   const bishopScore=bishops.reduce((sum,item)=>sum+item.score,0);
-  const total=Math.max(-120,Math.min(120,Math.round((knightScore+bishopScore)*0.22)));
-  const preference=knightScore>bishopScore+12?'knight':
-    bishopScore>knightScore+12?'bishop':'balanced';
-  return {color,knightScore,bishopScore,preference,lightSquareBishopScore:Math.round(bishopColors.light),
+  // Compare average piece quality, not the sum of all pieces of each type.
+  // Otherwise two mediocre knights automatically outweigh one strong bishop.
+  const knightAverage=knights.length?knightScore/knights.length:0;
+  const bishopAverage=bishops.length?bishopScore/bishops.length:0;
+  const total=Math.max(-120,Math.min(120,Math.round(
+    (knightAverage+bishopAverage)*0.22)));
+  const preference=knights.length&&bishops.length
+    ?knightAverage>bishopAverage+12?'knight':
+      bishopAverage>knightAverage+12?'bishop':'balanced'
+    :'balanced';
+  return {color,knightScore,bishopScore,knightAverage:Math.round(knightAverage*10)/10,
+    bishopAverage:Math.round(bishopAverage*10)/10,knightCount:knights.length,
+    bishopCount:bishops.length,preference,lightSquareBishopScore:Math.round(bishopColors.light),
     darkSquareBishopScore:Math.round(bishopColors.dark),centerClosed,
     knights,bishops,total};
 }
@@ -596,15 +606,7 @@ function evaluate(p) {
   const centralInfluence={w:0,b:0};
   const centralPawns={w:[],b:[]};
   const pawns={w:[],b:[]};
-  const pawnSquareColors={w:[0,0],b:[0,0]};
   const knightOutposts={w:0,b:0},bishopColorComplex={w:0,b:0};
-  for(let sq=0;sq<128;sq++) {
-    if(!inside(sq)){sq+=7;continue;}
-    const pc=p.board[sq];
-    if(pc==='.'||pc.toLowerCase()!=='p')continue;
-    const side=colorOf(pc),color=((sq>>4)+(sq&7))&1;
-    pawnSquareColors[side][color]++;
-  }
   let closedCenter=false;
   for(const c of ['w','b']) {
     const dir=c==='w'?-16:16;
@@ -675,10 +677,26 @@ function evaluate(p) {
         const advanced=c==='w'?row<=4:row>=3;
         if(advanced&&supported&&!challenged)knightOutposts[c]+=10;
       } else {
-        const squareColor=(row+file)&1;
-        const ownPawns=pawnSquareColors[c][squareColor];
-        const enemyPawns=pawnSquareColors[enemy(c)][squareColor];
-        bishopColorComplex[c]+=Math.max(-6,Math.min(6,enemyPawns-ownPawns))*1.5;
+        // Judge this bishop by the diagonals it can actually see. A pawn on
+        // the bishop's colour complex is not automatically a target if a
+        // chain of pieces blocks every route to it.
+        let reachableEnemyPawns=0,ownPawnBlocks=0,openLongRays=0;
+        for(const d of BISHOP) {
+          let clearSquares=0;
+          for(let target=s+d;inside(target);target+=d) {
+            const occupant=p.board[target];
+            if(occupant==='.') { clearSquares++; continue; }
+            if(colorOf(occupant)!==c) {
+              if(occupant.toLowerCase()==='p')reachableEnemyPawns++;
+            } else if(occupant.toLowerCase()==='p'&&clearSquares===0) {
+              ownPawnBlocks++;
+            }
+            break;
+          }
+          if(clearSquares>=3)openLongRays++;
+        }
+        bishopColorComplex[c]+=reachableEnemyPawns*2.0-ownPawnBlocks*2.5+
+          openLongRays*0.75;
       }
     }
   }
@@ -3000,7 +3018,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.66.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.67.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
