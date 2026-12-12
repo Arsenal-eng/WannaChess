@@ -1,5 +1,15 @@
 import { WGE } from './wge.js';
 
+export function directlyPunishedHangingPiece(afterFen, playedPv, newlyHanging) {
+  if(!Array.isArray(playedPv)||playedPv.length<2||!Array.isArray(newlyHanging))return null;
+  const reply=playedPv[1];
+  if(typeof reply!=='string'||reply.length<4)return null;
+  const target=newlyHanging.find(piece=>piece&&piece.risk==='hanging'&&piece.square===reply.slice(2,4));
+  if(!target)return null;
+  const legalReply=WGE.legalMoves(afterFen).find(move=>move.uci===reply);
+  return legalReply?{...target,reply}:null;
+}
+
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
   if(options.theoryMode) {
     const theory=WGE.openingTheoryMove(beforeFen,uci);
@@ -32,7 +42,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
       best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:true});
       played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:true,searchMoves:[uci]});
     }
-    if(best.depth>=3 && best.depth===played.depth) break;
+    if(best.depth>=limits.depth && best.depth===played.depth) break;
+    // If both searches only reached depth 3, continue to the larger budget tier.
   }
   if(!best || !played || !best.depth || !played.depth)
     return {kind:'unclear',lossCp:0,detail:'Недостаточно данных поиска.'};
@@ -55,9 +66,11 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const lossCp=Math.max(0,Math.min(30000,best.score-played.score));
   const isBest=best.move===uci;
   const isPreliminary=depth===3;
-  if(isPreliminary && !isBest && lossCp>80)
+  const preliminaryCaptureProof=isPreliminary&&!isBest&&lossCp>80
+    ?directlyPunishedHangingPiece(afterFen,played.pv,newlyHanging):null;
+  if(isPreliminary && !isBest && lossCp>80 && !preliminaryCaptureProof)
     return {kind:'unclear',lossCp,...diagnostics,
-      detail:'Предварительная оценка на глубине 3 слишком нестабильна для вердикта. Потеря: '+(lossCp/100).toFixed(2)+' пешки.'};
+      detail:'Предварительная оценка на глубине 3 слишком нестабильна для вердикта: прямое взятие оставленной фигуры в лучшем ответе не подтверждено. Потеря: '+(lossCp/100).toFixed(2)+' пешки.'};
 
   let kind;
   if(isBest) kind='best';
@@ -71,6 +84,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
 
   let detail='Потеря относительно лучшего найденного хода: '+(lossCp/100).toFixed(2)+' пешки. Лучший вариант WGE: '+best.move+'.';
   if(newlyHanging.length)detail+=' DIS: ход оставляет под легальным ударом новые фигуры: '+newlyHanging.map(piece=>piece.piece.toUpperCase()+' на '+piece.square).join(', ')+'.';
+  if(preliminaryCaptureProof)detail+=' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.';
   detail+=(isPreliminary?' Предварительная оценка.':'')+' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
@@ -85,7 +99,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   return {kind,lossCp,...diagnostics,detail};
 }
 
-self.onmessage = event => {
+if(typeof self!=='undefined')self.onmessage = event => {
   try {
     const data=event.data||{};
     if(data.kind==='positionEvaluation') {
