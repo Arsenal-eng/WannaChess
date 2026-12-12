@@ -448,15 +448,15 @@ export function runOpeningIntelligenceTests(engine = WGE) {
   const developed='rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
   const startPlan=engine.analyzeOpeningPlan(start);
   const developedPlan=engine.analyzeOpeningPlan(developed);
-  const cycle=[
-    start,
-    'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1',
-    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 2 2',
-    'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 3 2'
-  ];
-  const repeated=engine.bestMove(cycle[3],{
+  const cycle=[start];
+  for(const move of ['g1f3','g8f6','f3g1','f6g8']) {
+    const next=engine.play(cycle[cycle.length-1],move);
+    if(!next)throw new Error('Invalid opening-cycle test move: '+move);
+    cycle.push(engine.toFEN(next));
+  }
+  const repeated=engine.bestMove(cycle[4],{
     depth:1,maxDepth:1,timeMs:900,maxNodes:30000,useBook:false,
-    history:cycle.slice(0,3),searchMoves:['g1f3','b1c3','d2d4','e2e4']
+    history:cycle.slice(0,4),searchMoves:['g1f3','b1c3','d2d4','e2e4']
   });
   const clean=engine.bestMove(start,{
     depth:1,maxDepth:1,timeMs:900,maxNodes:30000,useBook:false
