@@ -2620,7 +2620,7 @@ function bestMove(fen=START_FEN, options={}) {
 
   let strategicVariety=null;
   const currentPhase=gamePhase(p).phase;
-  if(best&&completedDepth>=2&&currentPhase>8&&currentPhase<=16&&
+  if(best&&completedDepth>=2&&currentPhase>8&&!isOpeningPhase(p)&&
      !inCheck(p)&&!options.searchMoves) {
     const bestAudit=strategicPlanMoveAudit(p,make(p,best),best,ctx.openingMoveHistory);
     strategicVariety={move:uci(best),plan:bestAudit.plan,repeatCount:bestAudit.repeatCount,
@@ -2669,7 +2669,7 @@ function bestMove(fen=START_FEN, options={}) {
   }
   const exposure=best?sacrificeExposure(p,best):null;
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
-  if(best&&openingVariety?.accepted)
+  if(best&&(openingVariety?.accepted||strategicVariety?.accepted))
     storeTT(tt,hash(p),{depth:completedDepth,score,flag:'exact',move:best});
   const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
