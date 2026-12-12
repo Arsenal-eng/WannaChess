@@ -85,3 +85,11 @@ The autonomous trainer now uses one-factor-at-a-time candidate generation: each 
 - A qualifying move receives one extra ply, subject to the existing per-line extension budget. This is deliberately bounded to avoid uncontrolled search growth.
 - Search results expose `tacticalExposureExtensions` and a capped `tacticalExposureSamples` list for diagnostics. Root-only exposure reporting remains available separately.
 - Regression tests cover a non-root knight move that walks onto a square where it can be legally captured.
+
+
+## WGE 0.53 · Defensive Structure Awareness
+
+- Root move ordering now audits whether a candidate abandons an overloaded key defender, breaks mutual piece support, or opens a latent enemy slider line onto a valuable target.
+- Structural concessions receive a bounded ordering penalty only. They are never illegal-move filters and the full search can still choose them when tactics justify the cost.
+- Search results expose `rootDefensiveStructureAudits`; the public `analyzeDefensiveStructureMove(fen, move)` API reports the same structural deltas for move review.
+- Regression tests cover legal/illegal candidate handling, bounded penalties and quiet opening moves.
