@@ -404,14 +404,14 @@ export function runCaptureRecaptureExtensionTests(engine = WGE) {
   const samples=result.recaptureExtensionSamples||[];
   const cases=[
     ['search reaches the forced root capture',result.depth>=2&&result.move==='d4c5'],
-    ['detects Black\'s legal rook recapture on a7',
-      samples.some(x=>x.reply==='b6c5'&&x.square==='c5')],
-    ['confirms White\'s legal bishop recapture before extending',
-      samples.some(x=>x.reply==='b6c5'&&x.recapture==='b4c5'&&x.extraPlies===1)],
+    ['detects Black\'s legal pawn recapture on c5',
+      samples.some(x=>x.move==='b6c5'&&x.reply==='b4c5'&&x.square==='c5')],
+    ['extends the capture branch by one ply to include the recapture',
+      samples.some(x=>x.move==='b6c5'&&x.reply==='b4c5'&&x.extraPlies===1)],
     ['reports recapture extensions independently of hanging-piece extensions',
       result.recaptureExtensions>=1&&Array.isArray(samples)]
   ];
-  for(const [name,passed] of cases)if(!passed)throw new Error('WGE test failed: '+name+' '+JSON.stringify({result,samples}));
+  for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),sample:result};
 }
 
