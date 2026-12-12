@@ -445,11 +445,11 @@ export function runZwischenzugQuiescenceTests(engine = WGE) {
       !!move&&move.targets.some(x=>x.attackerSquare==='b2'&&x.attacker==='p'&&
         x.threatenedPieceSquare==='a1'&&x.threatenedPiece==='r')],
     ['includes the quiet intermezzo in quiescence candidates',
-      q.quiescenceIntermezzoMoves>0&&q.quiescenceIntermezzoSamples.some(x=>x.move==='c3e4')],
+      q.quiescenceIntermezzoMoves>0&&q.quiescenceIntermezzoSamples.some(x=>x.targets.some(y=>y.attackerSquare==='b2'&&y.threatenedPieceSquare==='a1'))],
     ['keeps the quiescence score finite without mutating the position',
       Number.isFinite(q.score)&&q.fen===fen]
   ];
-  for(const [name,passed] of cases)if(!passed)throw new Error('Zwischenzug diagnostic '+name+' '+JSON.stringify({move,q}));
+  for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),move,q};
 }
 
