@@ -1725,6 +1725,38 @@ function positionalExchangeIntel(p,m,knownSee=null) {
   return {victimActivity,attackerActivity,pawnStructureDelta,phaseBefore,phaseAfter,
     phaseChange:phaseBefore-phaseAfter,positionalDelta};
 }
+function checkingQueenTempoAudit(p,m) {
+  const child=make(p,m), side=p.turn, foe=enemy(side);
+  if(!inCheck(child,foe))return {penalty:0,checkingQueen:null,pawnChases:[],safeQueenEscapes:0};
+  const king=kingSquare(child,foe);
+  let queenSq=-1;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=child.board[sq];
+    if(pc===(side==='w'?'Q':'q')&&pieceAttacksSquare(child.board,sq,king,pc)) {queenSq=sq;break;}
+  }
+  if(queenSq<0)return {penalty:0,checkingQueen:null,pawnChases:[],safeQueenEscapes:0};
+  const pawnChases=[];
+  for(const reply of legal(child)) {
+    const pawn=child.board[reply.from];
+    if(pawn!==(foe==='w'?'P':'p'))continue;
+    const after=make(child,reply);
+    if(inCheck(after,foe))continue;
+    const queen=after.board[queenSq];
+    if(queen!==(side==='w'?'Q':'q')||!pieceAttacksSquare(after.board,reply.to,queenSq,pawn))continue;
+    let safeQueenEscapes=0;
+    for(const escape of legal(after)) {
+      if(escape.from!==queenSq)continue;
+      const destination=make(after,escape);
+      if(!attacked(destination,escape.to,foe))safeQueenEscapes++;
+    }
+    pawnChases.push({reply:uci(reply),queenSquare:sqName(queenSq),pawnSquare:sqName(reply.to),safeQueenEscapes});
+  }
+  if(!pawnChases.length)return {penalty:0,checkingQueen:sqName(queenSq),pawnChases,safeQueenEscapes:0};
+  const forcedTempo=pawnChases.some(x=>x.safeQueenEscapes>0);
+  return {penalty:forcedTempo?11500:17500,checkingQueen:sqName(queenSq),pawnChases,
+    safeQueenEscapes:Math.max(...pawnChases.map(x=>x.safeQueenEscapes))};
+}
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
@@ -1733,6 +1765,10 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // It checks our pieces through forcing replies and counter-responses.
   let safety=0;
   if(ctx&&!ctx.fastMode&&ply===0) {
+    if(!ctx.queenCheckCache)ctx.queenCheckCache=new Map();
+    if(ctx.queenCheckCache.has(id))safety+=ctx.queenCheckCache.get(id);
+    else {const audit=checkingQueenTempoAudit(p,m);ctx.queenCheckCache.set(id,audit.penalty);safety+=audit.penalty;}
+
     if(!ctx.rootSafetyCache)ctx.rootSafetyCache=new Map();
     if(ctx.rootSafetyCache.has(id))safety=ctx.rootSafetyCache.get(id);
     else {
@@ -2111,15 +2147,19 @@ function bestMove(fen=START_FEN, options={}) {
       return {move:null,score:0,depth:0,nodes:0,error:'No legal root move matched searchMoves',fen:toFEN(p)};
   }
   let openingPick=options.searchMoves?null:(options.useBook===false?null:randomizedBookMove(p,book));
-  if(openingPick) {
-    const selected=legalRoot.find(m=>uci(m)===openingPick.move);
-    if(selected) allowedMoves=[selected];
-    else openingPick=null;
-  }
-  if(!options.searchMoves && book.length && !openingPick) {
+  if(!options.searchMoves && book.length) {
     const bookSet=new Set(book.map(x=>x.move));
-    const preferred=legalRoot.filter(m=>bookSet.has(uci(m)));
-    if(preferred.length) allowedMoves=preferred;
+    let preferred=legalRoot.filter(m=>bookSet.has(uci(m)));
+    const audited=preferred.map(move=>({move,audit:checkingQueenTempoAudit(p,move)}));
+    const safe=audited.filter(item=>item.audit.penalty<15000);
+    if(safe.length)preferred=safe.map(item=>item.move);
+    if(openingPick&&!preferred.some(move=>uci(move)===openingPick.move))openingPick=null;
+    if(openingPick) {
+      const selected=preferred.find(m=>uci(m)===openingPick.move);
+      if(selected)allowedMoves=[selected];
+      else openingPick=null;
+    }
+    if(!openingPick&&preferred.length)allowedMoves=preferred;
   }
   for(let d=1;d<=maxDepth;d++) {
     ctx.depth=d;
@@ -2161,7 +2201,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.45.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.46.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
@@ -2192,7 +2232,13 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.45.0', startFEN
     const sides=color?[color]:['w','b'];
     return Object.fromEntries(sides.map(side=>[side,defensiveStructureProfile(pos,side)]));
   },
-  analyzeProphylaxis:(fen,move=null)=>{
+  analyzeCheckingMove:(fen,move)=>{
+     const pos=typeof fen==='string'?position(fen):clone(fen);
+     const candidate=legal(pos).find(item=>uci(item)===move);
+     if(!candidate)return null;
+     return {move,...checkingQueenTempoAudit(pos,candidate)};
+   },
+   analyzeProphylaxis:(fen,move=null)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const side=pos.turn;
     if(move) {
