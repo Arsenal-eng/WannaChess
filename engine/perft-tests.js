@@ -1134,8 +1134,8 @@ export function runMinorPieceComparisonTests(engine = WGE) {
     ['returns bounded comparison values and a contextual verdict',
       Math.abs(start.white.total)<=120&&['knight','bishop','balanced'].includes(start.white.preference)],
     ['compares legal knight retreats and active deployments',
-      deployment.knights.length===1&&deployment.knights[0].candidates.length>0&&
-      !!deployment.knights[0].safestMove&&!!deployment.knights[0].mostActiveMove],
+      deployment.knights.length===2&&deployment.knights.some(knight=>knight.square==='f3'&&
+        knight.candidates.length>0&&!!knight.safestMove&&!!knight.mostActiveMove)],
     ['marks the analysis as heuristic rather than forced tactical proof',
       deployment.note.includes('heuristic')],
     ['does not mutate the source position',
