@@ -1552,7 +1552,7 @@ function tacticalMotifAudit(before,after,move) {
   const side=before.turn,foe=enemy(side),movedSquare=move.to;
   const directForkTargets=[],discoveredAttacks=[];
   const enemyKing=kingSquare(after,foe);
-  const kingAttacked=enemyKing>=0&&legalAttackersTo(after,enemyKing,side).length>0;
+  const kingAttacked=enemyKing>=0&&inCheck(after,foe);
   for(let target=0;target<128;target++) {
     if(!inside(target)){target+=7;continue;}
     const victim=after.board[target];
