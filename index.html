@@ -248,7 +248,7 @@ async function playWGE(){
       };
       worker.onerror=event=>{clearTimeout(timeout);reject(new Error(event.message||'Ошибка Web Worker'));};
       worker.onmessageerror=()=>{clearTimeout(timeout);reject(new Error('Не удалось прочитать ответ Web Worker'));};
-      worker.postMessage({fen:gameToFEN(position),options:{depth:4,maxNodes:200000,timeMs:5500,history:history.slice(0,-1).map(gameToFEN)}});
+      worker.postMessage({fen:gameToFEN(position),options:{depth:4,maxNodes:300000,timeMs:8500,history:history.slice(0,-1).map(gameToFEN)}});
     });
     if(token!==wgeGameToken||game!==position||!wgeEligible())return;
     if(packet.error)throw new Error(packet.error);
