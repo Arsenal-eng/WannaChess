@@ -1832,13 +1832,14 @@ function openingRepeatPenalty(p,m,historyMoves) {
   if(type!=='n'&&type!=='b')return {penalty:0,repeatCount:0,reason:null};
   const id=uci(m),recent=historyMoves.slice(-8);
   const repeatCount=recent.filter(item=>item.move===id).length;
-  const previous=recent[recent.length-1];
-  const reversesPrevious=!!previous&&previous.from===sqName(m.to)&&
-    previous.to===sqName(m.from)&&previous.piece===type&&previous.color===p.turn;
+  const previousSameSide=[...recent].reverse().find(item=>
+    item.color===p.turn&&item.piece===type);
+  const reversesPrevious=!!previousSameSide&&
+    previousSameSide.from===sqName(m.to)&&previousSameSide.to===sqName(m.from);
   const penalty=repeatCount?Math.min(6200,2200*repeatCount):
     reversesPrevious?1500:0;
   return {penalty,repeatCount,reason:repeatCount?'recent-identical-move':
-    reversesPrevious?'immediate-reversal':null};
+    reversesPrevious?'same-piece-backtrack':null};
 }
 function openingDiagnostics(p,historyMoves) {
   const white=openingPlanProfile(p,'w'),black=openingPlanProfile(p,'b');
