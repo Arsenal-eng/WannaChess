@@ -4,8 +4,8 @@
 (async()=>{
  const FILE='stockfish-19-lite-single';
  const BASES=[
-  'https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/',
-  'https://unpkg.com/stockfish@19.0.2/bin/'
+  'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/',
+  'https://unpkg.com/stockfish@19.0.1/bin/'
  ];
  let lastError=null;
  for(const base of BASES){
