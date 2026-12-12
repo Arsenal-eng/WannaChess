@@ -1,5 +1,11 @@
 # WannaChess
 
+## WGE 0.70.0 · Clone-free legal move filtering
+
+- Replaced per-candidate full-position cloning in legal move generation with reversible in-place board updates and exact restoration. The legality test now handles ordinary moves, captures, promotions, en-passant and castling without allocating a new position for each candidate.
+- Added regression checks that the board's FEN is byte-for-byte unchanged after legal move generation across the starting position and special-move fixtures.
+
+
 ## WGE 0.69.0 · Search throughput optimization
 
 - Added reverse attack lookup by target square and used it for tactical safety and king-zone pressure evaluation, replacing repeated full-board attacker scans.
