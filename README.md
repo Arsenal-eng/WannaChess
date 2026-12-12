@@ -68,3 +68,11 @@ The autonomous trainer now uses one-factor-at-a-time candidate generation: each 
 - `engine/benchmark.js` прогоняет фиксированный набор из восьми позиций, измеряет узлы, время, достигнутую глубину и NPS, затем сохраняет JSON-отчёт как GitHub Actions artifact.
 - Регрессионный workflow дополнительно выполняет короткий benchmark smoke test и сохраняет отчёт. NPS зависит от runner/CPU, версии Node.js и лимитов поиска; это метрика производительности, не Elo.
 - SPRT и benchmark не заменяют внешние рейтинговые листы. Для сопоставления с CCRL нужны одинаковые условия, достаточно партий и независимый контрольный набор.
+
+
+## WGE 0.51 · Tactical Exposure Extension
+
+- Root search now extends lines when a moved knight, bishop, rook or queen can be legally captured for a positive static-exchange gain.
+- Thresholds are piece-sensitive: 180 cp for knights/bishops, 250 cp for rooks and 500 cp for queens. Minor-piece and queen exposures receive two extra plies; rook exposures receive one.
+- This is a search extension, not a prohibition on sacrifices. The continuation still decides whether compensation justifies the material loss.
+- Regression coverage includes a knight moving onto a square controlled by an enemy knight, alongside the existing rook and queen exposure cases.
