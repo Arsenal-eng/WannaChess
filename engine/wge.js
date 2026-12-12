@@ -2632,7 +2632,7 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
   return best;
 }
 function immediateMateReplyAfterMove(positionAfterMove,ctx) {
-  const key=hash(positionAfterMove);
+  const key=toFEN(positionAfterMove);
   if(ctx.rootImmediateMateCache.has(key))return ctx.rootImmediateMateCache.get(key);
   let mateReply=null;
   for(const reply of legal(positionAfterMove)) {
@@ -3114,7 +3114,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.68.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.68.1', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
