@@ -7,6 +7,7 @@ import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-
 import { scoreToCentipawns, parseStockfishInfo, classifyTeacherLoss, calculateTeacherLoss } from './stockfish-teacher.js';
 import { parseTeacherPgn, addTeacherGames, summarizeTeacherLibrary } from './teacher-library.js';
 import { calculateSprt, sprtCandidateDecision } from './sprt.js';
+import { LEARNING_CORE_VERSION, selectDiverseReviewBatch, buildLearningFocus, reconcileTrainingCandidate, summarizeLearningCoverage } from './learning-core.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -1048,6 +1049,35 @@ export function runInterruptedSearchFallbackTests(engine = WGE) {
       emergencyFallback:restricted.emergencyFallback,fallbackSource:restricted.fallbackSource}};
 }
 
+
+export function runLearningCoreTests() {
+  const fen=(moveNo)=>'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 '+moveNo;
+  const pending=[
+    {id:'a',fen:fen(2),move:'e2e4',actor:'candidate',gameNo:1},
+    {id:'b',fen:'8/8/8/8/8/8/4k3/4K3 w - - 0 60',move:'e1d1',actor:'champion',gameNo:2},
+    {id:'c',fen:fen(3),move:'d2d4',actor:'candidate',gameNo:1},
+    {id:'d',fen:'8/8/8/8/8/8/4k3/4K3 w - - 0 60',move:'e1f1',actor:'champion',gameNo:3}
+  ];
+  const batch=selectDiverseReviewBatch(pending,4);
+  const focus=buildLearningFocus(Array.from({length:6},(_,i)=>({teacher:{
+    source:'Stockfish 19',category:i<3?'blunder':'mistake',bestLineMotifs:['fork','king-safety']
+  }})),6);
+  const identity={engineVersion:'0.60.0',engineFingerprint:'new-hash',createdAt:'2026-12-12T00:00:00.000Z'};
+  const reconciled=reconcileTrainingCandidate({candidate:{id:'old',engineVersion:'0.48.0',
+    engineFingerprint:'old-hash',result:{games:100}}},identity);
+  const coverage=summarizeLearningCoverage(pending,[]);
+  const cases=[
+    ['learning core version is explicit',LEARNING_CORE_VERSION==='1.0.0'],
+    ['review batch preserves all eligible positions',batch.length===4&&new Set(batch.map(x=>x.id)).size===4],
+    ['review batch balances phases and actors',new Set(batch.map(x=>x.actor)).size===2],
+    ['teacher focus requires repeated independent evidence',focus.length===2&&focus[0].count===6],
+    ['engine version change archives rather than mixes candidate results',reconciled.archived&&reconciled.state.candidate===null&&reconciled.state.candidateArchive.length===1],
+    ['coverage reports sampled positions and phase coverage',coverage.total===4&&coverage.phaseCoverage>=1]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(x=>x[0])};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -1081,6 +1111,7 @@ export function runAllWGETests(engine = WGE) {
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
+    learningCore: runLearningCoreTests(),
     tacticalMotifRecognition: runTacticalMotifRecognitionTests(engine),
     tacticalMotifSearchIntegration: runTacticalMotifSearchIntegrationTests(engine),
      tacticalTraining: runTacticalTrainingTests(engine),
