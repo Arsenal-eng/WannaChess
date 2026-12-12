@@ -596,6 +596,15 @@ function evaluate(p) {
   const centralInfluence={w:0,b:0};
   const centralPawns={w:[],b:[]};
   const pawns={w:[],b:[]};
+  const pawnSquareColors={w:[0,0],b:[0,0]};
+  const knightOutposts={w:0,b:0},bishopColorComplex={w:0,b:0};
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.'||pc.toLowerCase()!=='p')continue;
+    const side=colorOf(pc),color=((sq>>4)+(sq&7))&1;
+    pawnSquareColors[side][color]++;
+  }
   let closedCenter=false;
   for(const c of ['w','b']) {
     const dir=c==='w'?-16:16;
@@ -652,12 +661,35 @@ function evaluate(p) {
       const activity=minorMobilityProfile(p,s);
       minorActivity[c]+=Math.min(10,activity.weighted);
       centralInfluence[c]+=activity.central;
+      if(t==='n') {
+        const supportRow=row+(c==='w'?1:-1);
+        const challengeRow=row+(c==='w'?-1:1);
+        let supported=false,challenged=false;
+        for(const df of [-1,1]) {
+          const supportFile=file+df,challengeFile=file+df;
+          if(supportRow>=0&&supportRow<8&&supportFile>=0&&supportFile<8&&
+            p.board[supportRow*16+supportFile]===(c==='w'?'P':'p'))supported=true;
+          if(challengeRow>=0&&challengeRow<8&&challengeFile>=0&&challengeFile<8&&
+            p.board[challengeRow*16+challengeFile]===(c==='w'?'p':'P'))challenged=true;
+        }
+        const advanced=c==='w'?row<=4:row>=3;
+        if(advanced&&supported&&!challenged)knightOutposts[c]+=10;
+      } else {
+        const squareColor=(row+file)&1;
+        const ownPawns=pawnSquareColors[c][squareColor];
+        const enemyPawns=pawnSquareColors[enemy(c)][squareColor];
+        bishopColorComplex[c]+=Math.max(-6,Math.min(6,enemyPawns-ownPawns))*1.5;
+      }
     }
   }
-  // Compare knights and bishops in the actual pawn structure. The term is
-  // deliberately modest: piece quality is contextual, not a fixed exchange rule.
-  const minorComparisons={w:minorPieceComparisonProfile(p,'w'),b:minorPieceComparisonProfile(p,'b')};
-  score+=(minorComparisons.w.total-minorComparisons.b.total)*EVALUATION_PARAMETERS.minorActivity;
+  // Lightweight contextual comparison: the detailed per-piece report remains
+  // available on demand, while evaluation uses cheap pawn-colour counts and
+  // stable knight outposts so search speed is not consumed by duplicate scans.
+  for(const c of ['w','b']) {
+    const sign=c==='w'?1:-1;
+    score+=sign*(knightOutposts[c]*0.25+bishopColorComplex[c]*0.2)*
+      EVALUATION_PARAMETERS.minorActivity;
+  }
   // Strategic middlegame plans: bishop pair, stable outposts, rook files,
   // seventh-rank activity, connected rooks, space and central coordination.
   const plans={w:middlegamePlanProfile(p,'w'),b:middlegamePlanProfile(p,'b')};
@@ -2968,7 +3000,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.65.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.66.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
