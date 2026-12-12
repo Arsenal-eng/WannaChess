@@ -1599,7 +1599,7 @@ function tacticalMotifAudit(before,after,move) {
   const bonus=Math.min(12000,forkBonus+pinBonus+overloadBonus+discoveredBonus);
   return {move:uci(move),forks:forkKinds,directForkTargets,discoveredAttacks,
     pins,overloadedDefenders:overloads,deflections,givesCheck,bonus,
-    confidence:forkKinds.length||pins.length||overloads.some(x=>x.newlyAttacked)?
+    confidence:forkKinds.length||pinCount>0||overloads.some(x=>x.newlyAttacked)?
       'legal-motif-confirmed':'candidate'};
 }
 function tacticalMoveOrderBonus(p,m,child) {
