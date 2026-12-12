@@ -302,8 +302,8 @@ function arenaSfHandleMessage(event){
  if(!line)return;
  arenaSfLastLine=line;
  if(line.startsWith('info ')){
-  const depth=Number((line.match(/\\bdepth (\\d+)/)||[])[1]||0);
-  const nodes=Number((line.match(/\\bnodes (\\d+)/)||[])[1]||0);
+  const depth=Number((line.match(/\bdepth (\d+)/)||[])[1]||0);
+  const nodes=Number((line.match(/\bnodes (\d+)/)||[])[1]||0);
   if(nodes)arenaSfLastNodes=nodes;
   if(depth||nodes)arenaStatsEl.textContent='WGE vs Stockfish 19 Lite · чёрные думают · глубина '+depth+' · узлов '+nodes.toLocaleString('ru-RU')+' · ходов '+arenaPly;
  }
