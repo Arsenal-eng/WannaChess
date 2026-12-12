@@ -1176,7 +1176,7 @@ export function runPreliminaryBlunderProofTests(engine=WGE) {
 }
 
 export function runQueenSafetyRegressionTests(engine=WGE) {
-  const beforeQf6='r1b1kbnr/pp3ppp/3p4/Q7/3QPp2/2NP4/PPP2PPP/R3KB1R w KQkq - 3 9';
+  const beforeQf6='r1b1kbnr/pp3ppp/3p4/q7/3QPp2/2NP4/PPP2PPP/R3KB1R w KQkq - 3 9';
   const afterQf6=engine.play(beforeQf6,'d4f6');
   requireTest(!!afterQf6,'queen-hanging regression position accepts the legal candidate move');
   const report=engine.analyzeDefensiveIntegrity(engine.toFEN(afterQf6),'w');
