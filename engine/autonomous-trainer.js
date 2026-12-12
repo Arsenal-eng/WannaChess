@@ -4,7 +4,7 @@ import { trainingGameSetup, TRAINING_MAX_PLIES } from './training-game-setup.js'
 import { createTrainingCandidate, focusParametersForPatterns } from './training-candidate.js';
 import { analyzeTacticalLine } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
-import { addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
+import { addLearningPositions, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { StockfishTeacher, classifyTeacherLoss } from './stockfish-teacher.js';
 import { createHash } from 'node:crypto';
 import { LEARNING_CORE_VERSION, selectDiverseReviewBatch, buildLearningFocus, reconcileTrainingCandidate, summarizeLearningCoverage } from './learning-core.js';
