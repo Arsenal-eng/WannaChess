@@ -770,15 +770,26 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     }
     return best;
   }
-  // Keep the horizon search focused: captures and promotions only when
-  // not in check. Quiet checks and motif scans are handled by the main search
-  // and move ordering; extending every quiet threat here made review too slow.
-  let candidates=checked ? allLegal : allLegal.filter(m=>{
-    const capture=p.board[m.to]!=='.'||m.flags==='ep'||!!m.promo;
-    // Include a very shallow layer of quiet checks to avoid missing forcing
-    // checking moves just beyond the nominal search horizon.
-    return capture || (ply<2 && inCheck(make(p,m),enemy(p.turn)));
-  });
+  // Quiescence includes captures/promotions, checks and a tightly bounded
+  // set of quiet forcing moves. A zwischenzug that attacks a queen/rook or
+  // deflects its sole defender must not disappear merely because it is quiet.
+  let candidates=allLegal;
+  if(!checked) {
+    const forcing=[],captures=[];
+    for(const move of allLegal) {
+      const capture=p.board[move.to]!=='.'||move.flags==='ep'||!!move.promo;
+      if(capture) { captures.push(move); continue; }
+      if(ply>=2)continue;
+      const child=make(p,move);
+      if(inCheck(child,enemy(p.turn))) { forcing.push(move); continue; }
+      // Keep quiet threat expansion bounded: the full search still decides
+      // whether these tactical ideas work, while q-search avoids a huge tree.
+      if(forcing.length<4 &&
+        (createsForcingThreat(p,child,p.turn)||deflectionTargets(p,child,p.turn).length>0))
+        forcing.push(move);
+    }
+    candidates=[...captures,...forcing];
+  }
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
   for(const m of candidates) {
     const child=make(p,m);
@@ -2308,7 +2319,8 @@ function bestMove(fen=START_FEN, options={}) {
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,majorPieceExposureExtensions:[...ctx.rootMajorPieceExposure.values()],openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],
+  const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
