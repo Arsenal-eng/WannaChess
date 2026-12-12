@@ -6,6 +6,7 @@
 - Knight-versus-bishop comparison now compares average piece quality rather than total accumulated scores, so a side with two knights is not automatically judged to prefer knights over one bishop.
 - Evaluation now scores bishop colour-complex activity from reachable enemy pawns, own-pawn blockages and genuinely open diagonals instead of counting every same-colour pawn as if the bishop could reach it.
 - Added recorded-game regressions for the Bf4 bishop hang, the f-pawn promotion threat, the rook capture line and the mate-in-one blunder.
+- Replayed the final position after 22...Rxe8: all six legal White moves allow immediate mate, so 23.h3 is not the unique decisive blunder. The irreversible mistake is the earlier 22.Re8+ line that allows the rook capture.
 - Fixed iterative deepening stopping when the current shallow result was a forced loss. WGE now keeps searching for a defensive resource instead of treating an opponent's mate as a reason to stop.
 - Added a root-level legal mate-in-one reply scan: a candidate that allows an immediate checkmate is scored as a forced loss before shallow search can overlook it.
 
