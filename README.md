@@ -2,6 +2,13 @@
 
 Шахматная игра WannaChess. Основная игра и WGE работают локально; режим Stockfish загружает браузерную WASM-сборку по сети при первом запуске.
 
+## WGE 0.61 · Resilient Search Completion
+
+- If iterative deepening is interrupted before completing its first depth, WGE no longer returns an empty move while legal moves exist. It first reuses the best fully searched root candidate from the interrupted pass; if none completed, it performs a bounded static evaluation of legal root moves and returns the best fallback.
+- Emergency choices are explicitly marked with `emergencyFallback`, `fallbackSource`, and `partialRootSearch`; the reported completed depth remains zero, so a fallback is never presented as a completed search result.
+- The browser worker watchdog now allows 12 seconds for startup and response while the engine has a 5.5-second internal search budget. The main-thread retry also verifies that the returned move is legal before applying it.
+- Regression tests cover legal fallback output and ensure a restricted search cannot choose a move outside its requested root set.
+
 ## Возможности
 
 - Root Major-Piece Exposure Extension (0.49.0): если ход оставляет ферзя доступным для легального взятия с чистым статическим выигрышем не менее 500 cp, корневой поиск получает два дополнительных полухода; для ладьи порог 250 cp и добавляется один полуход. Это не запрет жертв: расширение позволяет проверить форсированную компенсацию глубже. Диагностика доступна в `majorPieceExposureExtensions`.
