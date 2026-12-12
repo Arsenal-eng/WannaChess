@@ -718,6 +718,44 @@ function analyzeOpeningPiecePlacement(fen,history=[],color=null) {
   return {openingFamily:family,phase:gamePhase(original),sideToMove:original.turn,sides:sideReports,guidance,
     note:'Compares legal development options, legal attackers and defenders, safe mobility and bishop colour-complex activity. Heuristics do not replace full search.'};
 }
+function legalTacticalSafetyProfile(p,side) {
+  const foe=enemy(side),vulnerable=[],defenderLoads=new Map();
+  let risk=0,pseudoOnlyAttacks=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='p'||pc.toLowerCase()==='k')continue;
+    if(!attacked(p,sq,foe))continue;
+    const attackers=legalAttackersTo(p,sq,foe);
+    if(!attackers.length){pseudoOnlyAttacks++;continue;}
+    const defenders=legalDefendersOf(p,sq,side);
+    const value=VALUES[pc.toLowerCase()];
+    const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
+    const leastDefender=defenders.length?Math.min(...defenders.map(item=>VALUES[item.piece]||0)):Infinity;
+    let pieceRisk=0;
+    if(!defenders.length)pieceRisk=leastAttacker<=value?value*0.30:value*0.12;
+    else if(attackers.length>=defenders.length&&leastAttacker<value)
+      pieceRisk=leastAttacker<=leastDefender?value*0.20:value*0.14;
+    else if(leastAttacker<value)pieceRisk=value*0.06;
+    pieceRisk=Math.min(340,Math.round(pieceRisk));
+    risk+=pieceRisk;
+    const item={square:sqName(sq),piece:pc.toLowerCase(),value,attackers,defenders,
+      leastAttacker,leastDefender,risk:pieceRisk};
+    vulnerable.push(item);
+    for(const defender of defenders) {
+      if(!defenderLoads.has(defender.square))
+        defenderLoads.set(defender.square,{square:defender.square,piece:defender.piece,targets:[]});
+      defenderLoads.get(defender.square).targets.push({square:item.square,value});
+    }
+  }
+  const overloadedDefenders=[...defenderLoads.values()].filter(item=>item.targets.length>1)
+    .map(item=>({...item,load:item.targets.reduce((sum,target)=>sum+target.value,0),
+      penalty:Math.min(90,Math.round(item.targets.reduce((sum,target)=>sum+target.value*0.035,0)))}));
+  const sharedLoadPenalty=overloadedDefenders.reduce((sum,item)=>sum+item.penalty,0);
+  risk+=sharedLoadPenalty;
+  return {side,risk,vulnerable,overloadedDefenders,pseudoOnlyAttacks};
+}
+
 function evaluate(p) {
   if(insufficientMaterial(p))return 0;
   let score=0;
@@ -852,28 +890,11 @@ function evaluate(p) {
       if(!pawns[c].some(x=>Math.abs(x.file-q.file)===1)) score-=sign*4;
     }
   }
-  // Tactical safety: count pressure and support on every valuable piece.
-  // A defended piece can still be tactically overloaded; a single undefended
-  // attack is more urgent when the attacker is cheaper than the target.
-  for(let sq=0;sq<128;sq++) {
-    if(!inside(sq)){sq+=7;continue;}
-    const pc=p.board[sq];
-    if(pc==='.' || pc.toLowerCase()==='p' || pc.toLowerCase()==='k') continue;
-    const c=colorOf(pc), foe=enemy(c), sign=c==='w'?1:-1, value=VALUES[pc.toLowerCase()];
-    const enemyAttackers=attackersTo(p,sq,foe);
-    const friendlyDefenders=attackersTo(p,sq,c);
-    const attackers=enemyAttackers.length,defenders=friendlyDefenders.length;
-    const leastEnemy=attackers?Math.min(...enemyAttackers.map(unit=>VALUES[unit.piece])):Infinity;
-    const leastFriend=defenders?Math.min(...friendlyDefenders.map(unit=>VALUES[unit.piece])):Infinity;
-    if(!attackers)continue;
-    let risk=0;
-    if(defenders===0) risk=value*0.30;
-    else if(attackers>defenders && leastEnemy<value) risk=value*0.17;
-    else if(attackers>=defenders && leastEnemy<value && leastFriend>leastEnemy)
-      risk=value*0.09;
-    if(leastEnemy<value)risk+=Math.min(35,(value-leastEnemy)*0.035);
-    score-=sign*Math.min(340,Math.round(risk))*EVALUATION_PARAMETERS.tacticalSafety;
-  }
+  // Tactical safety is based on legal captures and legal recaptures.
+  // Pinned pieces cannot pretend to protect a general they cannot save.
+  const whiteSafety=legalTacticalSafetyProfile(p,'w');
+  const blackSafety=legalTacticalSafetyProfile(p,'b');
+  score+=(blackSafety.risk-whiteSafety.risk)*EVALUATION_PARAMETERS.tacticalSafety;
   // Reward knights that create a real multi-piece fork threat.
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
@@ -1311,7 +1332,7 @@ function sacrificeExposure(p,m) {
   let best=null;
   for(const reply of legal(child)) {
     if(reply.to!==m.to) continue;
-    const gain=see(child,reply);
+    const gain=legalStaticExchange(child,reply);
     if(gain>0 && (!best || gain>best.gain))
       best={gain,piece:moved.toLowerCase(),reply:uci(reply)};
   }
@@ -2572,7 +2593,7 @@ function legalCaptureGainOnSquare(p,target) {
   let best=0;
   for(const reply of legal(p)) {
     if(reply.to!==target)continue;
-    best=Math.max(best,see(p,reply));
+    best=Math.max(best,legalStaticExchange(p,reply));
   }
   return best;
 }
@@ -2768,7 +2789,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
       let bestCaptureGain=0;
       for(const reply of legal(child)) {
         if(reply.to!==m.to)continue;
-        bestCaptureGain=Math.max(bestCaptureGain,see(child,reply));
+        bestCaptureGain=Math.max(bestCaptureGain,legalStaticExchange(child,reply));
       }
       const threshold=movedType==='q'?500:movedType==='r'?250:180;
       if(bestCaptureGain>=threshold) {
@@ -3217,13 +3238,13 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.70.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.71.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   analyzeAttackersTo:(fen,square,color)=>{const p=typeof fen==='string'?position(fen):clone(fen);if(!/^[a-h][1-8]$/.test(square)||!['w','b'].includes(color))return [];const sq=(8-Number(square[1]))*16+(square.charCodeAt(0)-97);return attackersTo(p,sq,color).map(item=>({...item,square:sqName(item.square)}));},
   getEvaluationParameters, setEvaluationParameters,
-   analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity, analyzeEndgamePlan,
+   analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeTacticalSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,legalTacticalSafetyProfile(pos,side)]));}, analyzeDefensiveIntegrity, analyzeEndgamePlan,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   analyzeStrategicPlanMove:(fen,move,history=[])=>{
     const p=typeof fen==='string'?position(fen):clone(fen);
