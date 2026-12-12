@@ -1919,8 +1919,7 @@ function targetOnPinRay(p,from,target,dir) {
   if(king<0)return false;
   for(let sq=king+dir;inside(sq);sq+=dir) {
     if(sq===target)return true;
-    if(sq===from)return false;
-    if(p.board[sq]!=='.')return false;
+    if(sq!==from&&p.board[sq]!=='.')return false;
   }
   return false;
 }
