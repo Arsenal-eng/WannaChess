@@ -325,6 +325,22 @@ export function runDynamicPieceSafetyTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{hanging:before,supported:after,queen}};
 }
 
+export function runCheckingQueenTempoTests(engine = WGE) {
+  const chasedFen='4k3/6p1/8/8/7Q/8/8/K7 w - - 0 1';
+  const chased=engine.analyzeCheckingMove(chasedFen,'h4h5');
+  const cases=[
+    ['detects a checking queen chased by a pawn that blocks the check',
+      !!chased&&chased.penalty>=10000&&chased.pawnChases.some(x=>x.reply==='g7g6')],
+    ['reports the checking queen square and legal pawn response',
+      !!chased&&chased.checkingQueen==='h5'&&chased.pawnChases[0].queenSquare==='h5'],
+    ['does not penalize a non-checking move',engine.analyzeCheckingMove(chasedFen,'h4h3')?.penalty===0],
+    ['rejects illegal checking-move diagnostics',engine.analyzeCheckingMove(chasedFen,'h4h9')===null],
+    ['does not mutate the source position',engine.toFEN(engine.position(chasedFen))===chasedFen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),chased};
+}
+
 export function runQuietCheckQuiescenceTests(engine = WGE) {
   const fen='6k1/8/8/8/8/8/5PPP/4R1K1 w - - 0 1';
   const result=engine.bestMove(fen,{depth:2,timeMs:1800,maxNodes:50000,useBook:false});
@@ -724,6 +740,7 @@ export function runAllWGETests(engine = WGE) {
     middlegameSafety: runMiddlegameSafetyTests(engine),
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
+    checkingQueenTempo: runCheckingQueenTempoTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
