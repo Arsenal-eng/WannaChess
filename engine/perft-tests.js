@@ -1,5 +1,5 @@
 import { WGE } from './wge.js';
-import { trainingGameSetup } from './training-game-setup.js';
+import { trainingGameSetup, TRAINING_MAX_PLIES } from './training-game-setup.js';
 import { createTrainingCandidate, focusParametersForPatterns, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
@@ -505,6 +505,7 @@ export function runAutonomousTrainingScheduleTests() {
     ['paired games swap candidate colors',first.candidateColor!==second.candidateColor&&third.candidateColor!==fourth.candidateColor],
     ['successive pairs advance through the opening set',first.openingIndex===0&&third.openingIndex===1],
     ['opening rotation wraps after all fixed openings',wrapA.openingIndex===7&&wrapB.openingIndex===7&&next.openingIndex===0],
+    ['allows at least 200 plies before tournament adjudication',TRAINING_MAX_PLIES>=200],
     ['rejects invalid game numbers',(()=>{try{trainingGameSetup(0,8);return false;}catch{return true;}})()]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
