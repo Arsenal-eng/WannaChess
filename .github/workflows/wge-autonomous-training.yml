@@ -5,6 +5,11 @@ on:
   push:
     paths:
       - ".github/workflows/wge-autonomous-training.yml"
+      - "engine/wge.js"
+      - "engine/autonomous-trainer.js"
+      - "engine/learning-core.js"
+      - "engine/training-candidate.js"
+      - "engine/training-memory.js"
   schedule:
     - cron: '17 */2 * * *'
   workflow_dispatch:
