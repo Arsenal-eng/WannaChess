@@ -1150,8 +1150,8 @@ export function runMinorPieceComparisonTests(engine = WGE) {
 export function runRootAuditBudgetTests(engine=WGE) {
   const fen='rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
   const result=engine.bestMove(fen,{depth:1,maxNodes:50000,timeMs:5000,useBook:false});
-  requireTest(result.rootSafetyOrderingAuditCount<=6,
-    'expensive root safety audits are capped at six candidates');
+  requireTest(result.rootSafetyOrderingAuditCount<=2,
+    'expensive root safety audits are capped at two candidates');
   requireTest(result.depth>=1,
     'bounded root audits leave time for at least one completed search depth');
   requireTest(!!result.move&&engine.legalMoves(fen).some(move=>move.uci===result.move),
@@ -1181,6 +1181,8 @@ export function runQueenSafetyRegressionTests(engine=WGE) {
   requireTest(report.white.vulnerable.some(piece=>piece.square==='f6'&&piece.piece==='q'&&piece.risk==='hanging'),
     'queen moved to f6 is recognized as hanging to the g8-knight');
   const result=engine.bestMove(beforeQf6,{depth:2,maxNodes:90000,timeMs:5000,useBook:false});
+  requireTest(result.depth>=1,
+    'queen-hanging regression search completes at least one real search depth');
   requireTest(result.move!=='d4f6',
     'search rejects the queen-hanging Qf6 move in the recorded game position');
   return {passed:true,move:result.move,depth:result.depth,nodes:result.nodes,
