@@ -903,6 +903,24 @@ export function runAdaptiveCurriculumTests(engine = WGE) {
 }
 
 
+export function runStrategicPlanDiversityTests(engine = WGE) {
+  const fen='r2q1rk1/pp2bppp/2npbn2/2p1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 9';
+  const central=engine.analyzeStrategicPlanMove(fen,'d3d4');
+  const rook=engine.analyzeStrategicPlanMove(fen,'a1b1');
+  const illegal=engine.analyzeStrategicPlanMove(fen,'a1a8');
+  const cases=[
+    ['reports a strategic plan for a legal central pawn break',!!central&&
+      ['central-pawn-break','central-control','space-expansion','piece-reposition'].includes(central.plan)],
+    ['reports a strategic plan for a quiet rook maneuver',!!rook&&
+      ['rook-activity','rook-maneuver','piece-reposition'].includes(rook.plan)],
+    ['rejects illegal strategic plan candidates',illegal===null],
+    ['reports bounded repeat costs and recent plan history',
+      !!central&&central.repeatCostCp>=0&&central.repeatCostCp<=30&&Array.isArray(central.recentPlans)]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{central,rook}};
+}
+
 export function runOpeningDiversityTests(engine = WGE) {
   const first=engine.bestMove(engine.startFEN,{
     depth:1,maxDepth:1,maxNodes:50000,timeMs:2500,openingRoll:0
@@ -1042,6 +1060,7 @@ export function runAllWGETests(engine = WGE) {
     teacherLibrary: runTeacherLibraryTests(engine),
     sprt: runSprtTests(),
     openingDiversity: runOpeningDiversityTests(engine),
+    strategicPlanDiversity: runStrategicPlanDiversityTests(engine),
     repetitionAwareSearch: runRepetitionAwareSearchTests(engine)
   };
 }
