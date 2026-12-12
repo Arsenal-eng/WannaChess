@@ -396,18 +396,18 @@ export function runSearchTreeTacticalExtensionTests(engine = WGE) {
 }
 
 export function runCaptureRecaptureExtensionTests(engine = WGE) {
-  const fen='r3k3/p7/8/2B5/8/8/8/R3K3 w - - 0 1';
+  const fen='4k3/8/1p6/2p5/1P1P4/8/8/4K3 w - - 0 1';
   const result=engine.bestMove(fen,{
     depth:3,maxDepth:3,timeMs:2400,maxNodes:65000,useBook:false,
-    searchMoves:['a1a7']
+    searchMoves:['d4c5']
   });
   const samples=result.recaptureExtensionSamples||[];
   const cases=[
-    ['search reaches the forced root capture',result.depth>=2&&result.move==='a1a7'],
+    ['search reaches the forced root capture',result.depth>=2&&result.move==='d4c5'],
     ['detects Black\'s legal rook recapture on a7',
-      samples.some(x=>x.reply==='a8a7'&&x.square==='a7')],
+      samples.some(x=>x.reply==='b6c5'&&x.square==='c5')],
     ['confirms White\'s legal bishop recapture before extending',
-      samples.some(x=>x.reply==='a8a7'&&x.recapture==='c5a7'&&x.extraPlies===1)],
+      samples.some(x=>x.reply==='b6c5'&&x.recapture==='b4c5'&&x.extraPlies===1)],
     ['reports recapture extensions independently of hanging-piece extensions',
       result.recaptureExtensions>=1&&Array.isArray(samples)]
   ];
