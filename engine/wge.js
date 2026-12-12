@@ -2550,6 +2550,31 @@ function bestMove(fen=START_FEN, options={}) {
       break;
     }
   }
+  // A randomized repertoire pick is a real candidate, not merely a move-order hint.
+  // Re-search it with a full window and accept it only when objectively close.
+  let openingVariety=null;
+  if(best&&openingPick&&!options.searchMoves&&openingPick.move!==uci(best)&&completedDepth>0) {
+    const candidate=legalRoot.find(move=>uci(move)===openingPick.move);
+    if(candidate) {
+      try {
+        const candidateScore=-search(make(p,candidate),Math.max(0,completedDepth-1),
+          -Infinity,Infinity,tt,ctx,1,true);
+        const lossCp=Math.max(0,score-candidateScore);
+        const marginCp=55;
+        const accepted=lossCp<=marginCp;
+        openingVariety={move:openingPick.move,name:openingPick.name,
+          candidateScore,bestScore:score,lossCp,marginCp,accepted};
+        if(accepted) { best=candidate; score=candidateScore; }
+      } catch(error) {
+        if(error.message!=='WGE_SEARCH_LIMIT')throw error;
+        openingVariety={move:openingPick.move,name:openingPick.name,
+          bestScore:score,accepted:false,reason:'search-budget-exhausted'};
+      }
+    }
+  } else if(best&&openingPick&&openingPick.move===uci(best)) {
+    openingVariety={move:openingPick.move,name:openingPick.name,
+      bestScore:score,candidateScore:score,lossCp:0,marginCp:55,accepted:true};
+  }
   const exposure=best?sacrificeExposure(p,best):null;
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
   const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
@@ -2557,7 +2582,7 @@ function bestMove(fen=START_FEN, options={}) {
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -2571,7 +2596,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.58.1', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.59.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
