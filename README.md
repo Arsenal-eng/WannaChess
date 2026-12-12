@@ -114,6 +114,8 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 
 ## WGE 0.58 · Tactical Motifs in Root Search
 
+- WGE 0.58.1 fixes confidence classification for newly created pins: pin diagnostics are numeric, so pin-only motifs now correctly receive the confirmed-motif label. A dedicated regression fixture verifies a rook-line pin created by moving a bishop off the file.
+
 - Root move ordering now evaluates newly created legal forks, discovered attacks, pins, and attacks on overloaded defenders. Motif evidence uses legal attacker/defender checks so pinned pieces are not counted as usable attackers.
 - The bounded motif bonus is a move-ordering hint only. It never removes legal moves, declares a sacrifice sound, or overrides the search score. The root result exposes `rootTacticalMotifAudits`, and `analyzeTactics(fen, move)` returns a detailed `tacticalAudit` alongside the earlier motif report.
 - Regression tests cover a legal king-and-queen fork, bounded scoring, a quiet non-tactical move, and integration with root search. This remains a tactical heuristic, not a proof of a forced win.
