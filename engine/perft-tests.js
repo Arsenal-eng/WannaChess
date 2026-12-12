@@ -675,7 +675,7 @@ export function runLegalTacticalSafetyTests(engine=WGE) {
   const start=engine.analyzeTacticalSafety(engine.startFEN);
   requireTest(Number.isFinite(start.w.risk)&&Number.isFinite(start.b.risk),
     'returns finite safety totals for both sides in the starting position');
-  return {passed:true,queen,whiteRisk:report.w.risk,blackRisk:report.b.risk};
+  return {passed:true,queen,whiteRisk:report.w.risk,blackRisk:start.b.risk};
 }
 
 export function runDefensiveIntegrityTests(engine = WGE) {
