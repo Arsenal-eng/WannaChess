@@ -1288,6 +1288,7 @@ export function runRecordedGameTacticalSafetyTests(engine=WGE) {
     depth:3,maxDepth:3,maxNodes:300000,timeMs:8500,useBook:false
   });
   const mateThreatAudit=mateThreat.rootImmediateMateThreats||[];
+  console.log('RECORDED_MATE_DIAGNOSTIC '+JSON.stringify({move:mateThreat.move,depth:mateThreat.depth,score:mateThreat.score,pv:mateThreat.pv,threats:mateThreatAudit}));
   requireTest(mateThreatAudit.some(item=>item.move==='h2h3'&&item.matingReply==='g1g2'),
     'root safety audit identifies h3 as allowing the immediate ...Qxg2 mate');
   requireTest(mateThreat.move!=='h2h3',
