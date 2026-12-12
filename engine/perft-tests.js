@@ -916,12 +916,14 @@ export function runOpeningDiversityTests(engine = WGE) {
     ['selected repertoire candidate is evaluated rather than blindly forced',
       !!first.openingVariety&&Number.isFinite(first.openingVariety.bestScore)&&
       (first.openingVariety.accepted
-        ? first.move===first.openingBookMove&&first.openingVariety.lossCp<=first.openingVariety.marginCp
+        ? first.move===first.openingBookMove&&first.openingVariety.effectiveLossCp<=first.openingVariety.marginCp
         : first.move!==first.openingBookMove&&
           (first.openingVariety.reason==='search-budget-exhausted'||
            first.openingVariety.lossCp>first.openingVariety.marginCp))],
     ['accepted opening variation never exceeds its centipawn safety margin',
-      !first.openingVariety?.accepted||first.openingVariety.lossCp<=55]
+      !first.openingVariety?.accepted||first.openingVariety.effectiveLossCp<=55],
+    ['principal variation starts with the actual selected root move',
+      first.pv[0]===first.move&&second.pv[0]===second.move]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),
