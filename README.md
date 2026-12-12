@@ -238,3 +238,9 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 ### WGE 0.72.3: clone-free legal attack maps
 - Legal attacker and defender checks now reuse the reverse attack map and temporarily move pieces on the board, checking king safety in place and restoring every square.
 - This removes repeated full-position cloning from the evaluation's tactical safety profile while preserving pinned-piece legality.
+
+
+### WGE 0.72.4: pin-ray legality
+- Replaced per-attacker board mutation checks with a per-side absolute-pin ray map.
+- Pinned pieces may still count as attackers/defenders when the destination remains on the pin ray; moves off the ray are excluded.
+- This preserves legal along-the-pin captures while keeping evaluation lightweight.
