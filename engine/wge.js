@@ -1009,7 +1009,21 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   const canClaimFifty=p.half>=100;
   const stand=evaluate(p);
   if(canClaimFifty)alpha=Math.max(alpha,0);
-  if(!checked){const baseline=canClaimFifty?Math.max(0,stand):stand;if(baseline>=beta)return beta;if(baseline>alpha)alpha=baseline;}
+  if(!checked){
+    const baseline=canClaimFifty?Math.max(0,stand):stand;
+    if(baseline>=beta) {
+      // A stand-pat cutoff must not hide a one-move checkmate. This matters
+      // most in lost positions: a large material advantage can otherwise
+      // cause q-search to return before it even tests a forcing mate.
+      for(const move of allLegal) {
+        const child=make(p,move);
+        if(!inCheck(child,child.turn))continue;
+        if(!legal(child).length)return MATE-absolutePly-1;
+      }
+      return beta;
+    }
+    if(baseline>alpha)alpha=baseline;
+  }
   // Never stand pat while in check. At the hard q-search limit, resolve the
   // check with one legal evasion before returning a static leaf score.
   if(ply>=12) {
@@ -3018,7 +3032,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.67.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.67.1', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
