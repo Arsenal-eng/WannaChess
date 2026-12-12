@@ -194,7 +194,7 @@ const wgeSideEl=document.getElementById('wgeSide');
 const wgeReviewEl=document.getElementById('wgeReview');
 const wgeTheoryEl=document.getElementById('wgeTheory');
 let wgeReviewToken=0;
-let wgeWorker=null,wgeThinking=false,wgeGameToken=0,wgeAnalysisText='';
+let wgeWorker=null,wgeThinking=false,wgeGameToken=0,wgeAnalysisText='',wgeErrorMessage='';
  let positionEvalWorker=null,positionEvalToken=0,positionEvalData=null,analysisVisible=false;
 function wgeEngineSide(){return wgeSideEl.value==='white'? -1:1;}
 function wgeTurn(){return wgeEligible()&&game.t===wgeEngineSide();}
@@ -208,7 +208,7 @@ function wgeEligible(){return variant()==='classic'&&wgeOnEl.checked;}
 async function playWGE(){
   if(!wgeEligible()||game.t!==wgeEngineSide()||wgeThinking)return;
   const token=++wgeGameToken,position=game;
-  wgeThinking=true;render();statusEl.textContent='WGE думает…';
+  wgeThinking=true;wgeErrorMessage='';render();statusEl.textContent='WGE думает…';
   let worker=null;
   const applyEngineMove=answer=>{
     if(!answer||!answer.move)return false;
@@ -236,7 +236,7 @@ async function playWGE(){
     worker=new Worker('./engine/wge-worker.js',{type:'module'});
     wgeWorker=worker;
     const packet=await new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Тайм-аут Web Worker'));},6000);
+      const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Web Worker не ответил за 12 секунд'));},12000);
       worker.onmessage=event=>{
         const data=event.data||{};
         if(data.type==='progress'){
@@ -247,12 +247,13 @@ async function playWGE(){
         resolve(data);
       };
       worker.onerror=event=>{clearTimeout(timeout);reject(new Error(event.message||'Ошибка Web Worker'));};
-      worker.postMessage({fen:gameToFEN(position),options:{depth:4,maxNodes:160000,timeMs:3500,history:history.slice(0,-1).map(gameToFEN)}});
+      worker.onmessageerror=()=>{clearTimeout(timeout);reject(new Error('Не удалось прочитать ответ Web Worker'));};
+      worker.postMessage({fen:gameToFEN(position),options:{depth:4,maxNodes:200000,timeMs:5500,history:history.slice(0,-1).map(gameToFEN)}});
     });
     if(token!==wgeGameToken||game!==position||!wgeEligible())return;
     if(packet.error)throw new Error(packet.error);
     if(!packet.result||!packet.result.move)throw new Error('Движок не вернул ход');
-    applyEngineMove(packet.result);
+    if(!applyEngineMove(packet.result))throw new Error('Основной поиск вернул ход, который не прошёл проверку легальности');
   }catch(error){
     if(worker){worker.terminate();if(wgeWorker===worker)wgeWorker=null;worker=null;}
     if(token===wgeGameToken&&game===position&&wgeEligible()){
@@ -260,17 +261,18 @@ async function playWGE(){
         statusEl.textContent='WGE: резервный расчёт…';
         const module=await import('./engine/wge.js');
         if(token!==wgeGameToken||game!==position||!wgeEligible())return;
-        const fallback=module.WGE.bestMove(gameToFEN(position),{depth:3,maxNodes:80000,timeMs:1800,history:history.slice(0,-1).map(gameToFEN)});
+        const fallback=module.WGE.bestMove(gameToFEN(position),{depth:3,maxNodes:90000,timeMs:2000,history:history.slice(0,-1).map(gameToFEN)});
         if(!fallback.move)throw new Error('Резервный поиск не нашёл ход');
-        applyEngineMove(fallback);
+        if(!applyEngineMove(fallback))throw new Error('Резервный поиск вернул нелегальный ход');
+        wgeErrorMessage='';
       }catch(fallbackError){
-        if(token===wgeGameToken)statusEl.textContent='Ошибка WGE: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError));
+        if(token===wgeGameToken)wgeErrorMessage='Ошибка WGE: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError));
       }
     }
   }finally{
     if(worker)worker.terminate();
     if(wgeWorker===worker)wgeWorker=null;
-    if(token===wgeGameToken){wgeThinking=false;render();}
+    if(token===wgeGameToken){wgeThinking=false;render();if(wgeErrorMessage)statusEl.textContent=wgeErrorMessage;}
   }
 }
 
