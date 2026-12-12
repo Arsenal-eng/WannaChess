@@ -509,6 +509,23 @@ export function runOpeningIntelligenceTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{start:startPlan,developed:developedPlan,repeated:repeated.openingRepeatDiagnostics}};
 }
 
+export function runDefensiveStructureMoveAuditTests(engine = WGE) {
+  const fen='r3k2r/ppp2ppp/2n1bn2/3qp3/3P4/2N1PN2/PPP2PPP/R2QKB1R w KQkq - 0 1';
+  const audit=engine.analyzeDefensiveStructureMove(fen,'d1d2');
+  const illegal=engine.analyzeDefensiveStructureMove(fen,'a1a8');
+  const start=engine.analyzeDefensiveStructureMove(engine.startFEN,'e2e4');
+  const cases=[
+    ['returns a structural audit for a legal candidate',!!audit&&audit.move==='d1d2'],
+    ['reports bounded non-negative structural ordering penalty',
+      !!audit&&Number.isFinite(audit.penalty)&&audit.penalty>=0&&audit.penalty<=18000],
+    ['rejects an illegal candidate instead of inventing an audit',illegal===null],
+    ['handles a quiet opening move with finite structural metrics',
+      !!start&&Number.isFinite(start.penalty)&&Number.isFinite(start.riskDelta)]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{audit,start}};
+}
+
 export function runDefensiveIntegrityTests(engine = WGE) {
   const hangingQueen='7k/8/8/5n2/3Q4/8/8/7K w - - 0 1';
   const defendedQueen='7k/8/8/5n2/3Q4/8/8/3R3K w - - 0 1';
@@ -845,6 +862,7 @@ export function runAllWGETests(engine = WGE) {
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
+    defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
     prophylacticThreatForecast: runProphylacticThreatForecastTests(engine),
