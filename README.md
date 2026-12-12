@@ -216,3 +216,12 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Search results include rootSafetyExtensions and selectedMoveSafety, so the chosen move's own-piece risk and the reason for any extension can be inspected.
 - Regression tests include a knight move that uncovers a rook to an enemy rook. The test verifies the rook is identified even though the moved knight is safe, and that root search extends the candidate.
 - This improves tactical verification but does not prove complete safety: the audit remains bounded and deeper quiet manoeuvres can still require deeper search.
+
+
+### WGE 0.71.0: legal self-preservation evaluation
+- Tactical safety evaluation now counts legal attackers and legal defenders, so pinned pieces cannot falsely count as protection.
+- Shared-defender load is tracked across multiple pressured pieces; one defender is no longer treated as an unlimited resource.
+- Sacrifice exposure and root tactical-exposure checks now use legal static-exchange evaluation. The faster geometric SEE remains for inexpensive ordering.
+- Added a regression fixture where a rook geometrically defends a queen but is pinned to its king and cannot legally recapture.
+- Fixed benchmark runner: production search is the default; reduced-ordering mode requires `--fast true`.
+- This corrects evaluation and measurement; it does not establish an Elo rating.
