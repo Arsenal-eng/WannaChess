@@ -330,22 +330,28 @@ export function runQueenExposureExtensionTests(engine = WGE) {
   const hanging=engine.bestMove(exposedQueenFen,{
     depth:1,timeMs:1400,maxNodes:40000,useBook:false,searchMoves:['g4h5']
   });
+  const exposedRookFen='4k3/8/5n2/8/6R1/8/8/4K3 w - - 0 1';
+  const hangingRook=engine.bestMove(exposedRookFen,{
+    depth:1,timeMs:1400,maxNodes:40000,useBook:false,searchMoves:['g4h5']
+  });
   const safe=engine.bestMove(exposedQueenFen,{
     depth:1,timeMs:1400,maxNodes:40000,useBook:false,searchMoves:['g4f5']
   });
   const cases=[
     ['extends search when a queen move allows a profitable legal capture',
-      hanging.queenExposureExtensions.includes('g4h5')],
+      hanging.majorPieceExposureExtensions.some(x=>x.move==='g4h5'&&x.piece==='q'&&x.extraPlies===2)],
+    ['extends a rook exposed to a profitable minor-piece capture',
+      hangingRook.majorPieceExposureExtensions.some(x=>x.move==='g4h5'&&x.piece==='r'&&x.extraPlies===1)],
     ['reports the queen sacrifice in post-search diagnostics',
       !!hanging.sacrifice&&hanging.sacrifice.sacrificeCp>=500],
     ['does not extend a queen move that is not profitably capturable',
-      !safe.queenExposureExtensions.includes('g4f5')],
+      !safe.majorPieceExposureExtensions.some(x=>x.move==='g4f5')],
     ['completes both bounded searches',hanging.depth>=1&&safe.depth>=1],
     ['does not mutate the source position',
       engine.toFEN(engine.position(exposedQueenFen))===exposedQueenFen]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,safe}};
+  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,hangingRook,safe}};
 }
 
 export function runCheckingQueenTempoTests(engine = WGE) {
