@@ -1290,7 +1290,6 @@ export function runRecordedGameTacticalSafetyTests(engine=WGE) {
   const mateThreatAudit=mateThreat.rootImmediateMateThreats||[];
   const h3Threat=mateThreatAudit.find(item=>item.move==='h2h3');
   const legalChoices=engine.legalMoves(mateThreatPosition);
-  console.log('MATE_THREAT_DIAGNOSTIC',JSON.stringify({move:mateThreat.move,depth:mateThreat.depth,nodes:mateThreat.nodes,score:mateThreat.score,pv:mateThreat.pv,threats:mateThreatAudit,legalChoices:legalChoices.map(item=>item.uci)}));
   requireTest(!!h3Threat&&['g1g2','e8e2'].includes(h3Threat.matingReply),
     'root safety audit confirms h3 allows a legal immediate mating reply');
   requireTest(mateThreatAudit.length===legalChoices.length,
