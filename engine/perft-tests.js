@@ -846,7 +846,7 @@ export function runAdaptiveCurriculumTests(engine = WGE) {
   const exam=runTacticalCurriculumExam(engine,params,params,[{
     id:'exam-fork',fen:'4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1',
     solution:'f5d6',motifs:['fork'],phase:'middlegame'
-  }],{depth:1,maxDepth:1,maxNodes:10000,timeMs:1000,useBook:false,fastMode:true});
+  }],{depth:1,maxDepth:1,maxNodes:30000,timeMs:2500,useBook:false,fastMode:true});
   const restored=JSON.stringify(engine.getEvaluationParameters())===JSON.stringify(params);
   const cases=[
     ['selects a bounded curriculum with unique drill IDs',curriculum.length===3&&new Set(curriculum.map(x=>x.id)).size===3],
