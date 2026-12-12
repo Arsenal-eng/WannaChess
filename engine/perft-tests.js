@@ -325,6 +325,29 @@ export function runDynamicPieceSafetyTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{hanging:before,supported:after,queen}};
 }
 
+export function runQueenExposureExtensionTests(engine = WGE) {
+  const exposedQueenFen='4k3/8/5n2/8/6Q1/8/8/4K3 w - - 0 1';
+  const hanging=engine.bestMove(exposedQueenFen,{
+    depth:1,timeMs:1400,maxNodes:40000,useBook:false,searchMoves:['g4h5']
+  });
+  const safe=engine.bestMove(exposedQueenFen,{
+    depth:1,timeMs:1400,maxNodes:40000,useBook:false,searchMoves:['g4f5']
+  });
+  const cases=[
+    ['extends search when a queen move allows a profitable legal capture',
+      hanging.queenExposureExtensions.includes('g4h5')],
+    ['reports the queen sacrifice in post-search diagnostics',
+      !!hanging.sacrifice&&hanging.sacrifice.sacrificeCp>=500],
+    ['does not extend a queen move that is not profitably capturable',
+      !safe.queenExposureExtensions.includes('g4f5')],
+    ['completes both bounded searches',hanging.depth>=1&&safe.depth>=1],
+    ['does not mutate the source position',
+      engine.toFEN(engine.position(exposedQueenFen))===exposedQueenFen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging,safe}};
+}
+
 export function runCheckingQueenTempoTests(engine = WGE) {
   const chasedFen='4k3/6p1/8/8/7Q/8/8/K7 w - - 0 1';
   const chased=engine.analyzeCheckingMove(chasedFen,'h4h5');
