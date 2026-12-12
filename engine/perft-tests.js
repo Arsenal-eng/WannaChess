@@ -769,6 +769,7 @@ export function runAllWGETests(engine = WGE) {
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
+    queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
