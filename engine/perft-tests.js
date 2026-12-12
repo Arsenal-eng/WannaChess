@@ -836,6 +836,8 @@ export function runTacticalMotifSearchIntegrationTests(engine = WGE) {
   const fork=engine.analyzeTactics(forkFen,'f5d6');
   const quietFen='4k3/8/8/8/8/8/8/R3K3 w - - 0 1';
   const quiet=engine.analyzeTactics(quietFen,'a1a2');
+  const pinFen='4k3/4r3/8/8/4B3/8/8/K3R3 w - - 0 1';
+  const pin=engine.analyzeTactics(pinFen,'e4f5');
   const search=engine.bestMove(forkFen,{
     depth:2,maxDepth:2,maxNodes:60000,timeMs:2500,useBook:false
   });
@@ -846,6 +848,9 @@ export function runTacticalMotifSearchIntegrationTests(engine = WGE) {
       !!fork&&fork.tacticalAudit.bonus>0&&fork.tacticalAudit.bonus<=12000],
     ['quiet move with no tactical motif receives no motif bonus',
       !!quiet&&quiet.tacticalAudit.bonus===0],
+    ['newly created legal pin is recognized even though pin diagnostics are numeric',
+      !!pin&&Number(pin.tacticalAudit.pins)>0&&pin.tacticalAudit.bonus>0&&
+      pin.tacticalAudit.confidence==='legal-motif-confirmed'],
     ['root search exposes motif audits without changing legal move validity',
       !!search&&!!search.move&&engine.legalMoves(forkFen).some(x=>x.uci===search.move)&&
       Array.isArray(search.rootTacticalMotifAudits)]
