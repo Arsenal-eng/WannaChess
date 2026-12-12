@@ -29,6 +29,8 @@ jobs:
           node --check engine/import-teacher-pgn.js
           node --check engine/benchmark.js
           node --check engine/sprt.js
+      - name: Test Stockfish worker bridge fallback and readiness
+        run: node engine/stockfish-bridge-tests.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
       - name: Run benchmark smoke test
