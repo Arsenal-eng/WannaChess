@@ -2026,21 +2026,23 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   for(const m of orderedMoves) {
     searchTick(ctx);
     const child=make(p,m);
-    // If a move leaves our queen capturable for a net material gain, search
-    // two extra plies beyond the normal horizon. This does not forbid a queen
-    // sacrifice: it gives the engine time to prove the forcing compensation.
+    // Tactical exposure extension: do not stop the search just after a
+    // move leaves a valuable piece en prise. This covers knights and bishops
+    // as well as rooks/queens, so a flashy check or fork cannot hide a simple
+    // legal capture at the horizon. The extra depth is not a ban on sacrifices:
+    // it gives the engine time to verify forcing compensation.
     let candidateDepth=depth-1;
     const movedPiece=child.board[m.to];
     const movedType=movedPiece.toLowerCase();
-    if(movedType==='q'||movedType==='r') {
+    if(['n','b','r','q'].includes(movedType)) {
       let bestCaptureGain=0;
       for(const reply of legal(child)) {
         if(reply.to!==m.to)continue;
         bestCaptureGain=Math.max(bestCaptureGain,see(child,reply));
       }
-      const threshold=movedType==='q'?500:250;
+      const threshold=movedType==='q'?500:movedType==='r'?250:180;
       if(bestCaptureGain>=threshold) {
-        const extraPlies=movedType==='q'?2:1;
+        const extraPlies=movedType==='q'||movedType==='n'||movedType==='b'?2:1;
         candidateDepth+=extraPlies;
         if(!ctx.rootMajorPieceExposure)ctx.rootMajorPieceExposure=new Map();
         ctx.rootMajorPieceExposure.set(uci(m),{
@@ -2320,7 +2322,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.50.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.51.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
