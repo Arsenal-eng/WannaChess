@@ -1,4 +1,5 @@
 import { WGE } from './wge.js';
+import { directlyPunishedHangingPiece } from './wge-worker.js';
 import { trainingGameSetup, TRAINING_MAX_PLIES } from './training-game-setup.js';
 import { createTrainingCandidate, focusParametersForPatterns, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
@@ -1146,6 +1147,32 @@ export function runMinorPieceComparisonTests(engine = WGE) {
     colors:{light:colors.lightSquareBishopScore,dark:colors.darkSquareBishopScore},deployment}};
 }
 
+export function runRootAuditBudgetTests(engine=WGE) {
+  const fen='rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+  const result=engine.bestMove(fen,{depth:1,maxNodes:50000,timeMs:5000,useBook:false});
+  requireTest(result.rootSafetyOrderingAuditCount<=6,
+    'expensive root safety audits are capped at six candidates');
+  requireTest(result.depth>=1,
+    'bounded root audits leave time for at least one completed search depth');
+  requireTest(!!result.move&&engine.legalMoves(fen).some(move=>move.uci===result.move),
+    'bounded root audit still returns a legal move');
+  return {passed:true,rootSafetyOrderingAuditCount:result.rootSafetyOrderingAuditCount,
+    depth:result.depth,nodes:result.nodes,move:result.move};
+}
+
+export function runPreliminaryBlunderProofTests(engine=WGE) {
+  const afterBf4='rnbqkbnr/pp1p1ppp/2n5/4p3/4PB2/2NP4/PPP2PPP/RN1QKBNR b KQkq - 1 4';
+  const proof=directlyPunishedHangingPiece(afterBf4,['c1f4','e5f4'],
+    [{square:'f4',piece:'b',value:335,risk:'hanging'}]);
+  const wrong=directlyPunishedHangingPiece(afterBf4,['c1f4','e5d4'],
+    [{square:'f4',piece:'b',value:335,risk:'hanging'}]);
+  requireTest(!!proof&&proof.reply==='e5f4'&&proof.square==='f4',
+    'preliminary review recognizes a legal immediate capture of a hanging bishop');
+  requireTest(wrong===null,
+    'preliminary review does not claim a capture when the PV reply misses the hanging piece');
+  return {passed:true,proof};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
@@ -1173,6 +1200,8 @@ export function runAllWGETests(engine = WGE) {
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
     minorPieceComparison: runMinorPieceComparisonTests(engine),
+    rootAuditBudget: runRootAuditBudgetTests(engine),
+    preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
