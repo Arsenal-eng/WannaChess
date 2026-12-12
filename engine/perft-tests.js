@@ -1112,6 +1112,40 @@ export function runLearningCoreTests() {
   return {passed:true,checks:cases.map(x=>x[0])};
 }
 
+
+export function runMinorPieceComparisonTests(engine = WGE) {
+  const closedFen='7k/8/8/2pPp3/2PpP3/8/8/2N1KB1R w - - 0 1';
+  const openFen='7k/8/8/8/8/8/8/2N1KB1R w - - 0 1';
+  const colorFen='7k/8/8/8/8/8/8/2B1KB1R w - - 0 1';
+  const closed=engine.analyzeMinorPieceComparison(closedFen);
+  const open=engine.analyzeMinorPieceComparison(openFen);
+  const colors=engine.analyzeMinorPieceComparison(colorFen).white;
+  const start=engine.analyzeMinorPieceComparison(engine.startFEN);
+  const deploymentFen='rnbqkbnr/pppp1ppp/8/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3';
+  const deployment=engine.analyzeKnightDeployment(deploymentFen,'w');
+  const cases=[
+    ['returns separate knight, bishop and bishop-square-color scores',
+      Number.isFinite(start.white.knightScore)&&Number.isFinite(start.white.bishopScore)&&
+      Number.isFinite(start.white.lightSquareBishopScore)&&Number.isFinite(start.white.darkSquareBishopScore)],
+    ['recognizes each bishop square color independently',
+      colors.bishops.length===2&&new Set(colors.bishops.map(x=>x.squareColor)).size===2],
+    ['reports structural differences between closed and open positions',
+      closed.white.centerClosed===true&&open.white.centerClosed===false],
+    ['returns bounded comparison values and a contextual verdict',
+      Math.abs(start.white.total)<=120&&['knight','bishop','balanced'].includes(start.white.preference)],
+    ['compares legal knight retreats and active deployments',
+      deployment.knights.length===1&&deployment.knights[0].candidates.length>0&&
+      !!deployment.knights[0].safestMove&&!!deployment.knights[0].mostActiveMove],
+    ['marks the analysis as heuristic rather than forced tactical proof',
+      deployment.note.includes('heuristic')],
+    ['does not mutate the source position',
+      engine.toFEN(engine.position(deploymentFen))===deploymentFen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(x=>x[0]),samples:{closed:closed.white,open:open.white,
+    colors:{light:colors.lightSquareBishopScore,dark:colors.darkSquareBishopScore},deployment}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
@@ -1138,6 +1172,7 @@ export function runAllWGETests(engine = WGE) {
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
+    minorPieceComparison: runMinorPieceComparisonTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
