@@ -339,10 +339,26 @@ function endgamePlanProfile(p,color) {
     for(let file=lo;file<=hi;file++){ownCount+=files[file];enemyCount+=enemyFiles[file];}
     if(ownCount>enemyCount)majority+=Math.min(3,ownCount-enemyCount)*5;
   }
-  let connectedPassers=0,outsidePasser=0,blockadePenalty=0,escort=0;
+  let connectedPassers=0,outsidePasser=0,blockadePenalty=0,escort=0,keySquareAccess=0;
+  const keySquareDetails=[];
   for(let i=0;i<passed.length;i++) {
     const sq=passed[i],row=sq>>4,file=sq&7;
     const advance=color==='w'?6-row:row-1;
+    // In a pure pawn ending, the king's access to the three squares
+    // immediately in front of a passer often decides whether it promotes.
+    const keyRow=row+(color==='w'?-1:1);
+    const keySquares=[file-1,file,file+1].filter(f=>f>=0&&f<8)
+      .map(f=>keyRow*16+f).filter(k=>inside(k));
+    if(king>=0&&keySquares.length) {
+      const ownDistance=Math.min(...keySquares.map(k=>Math.max(Math.abs((king&7)-(k&7)),Math.abs((king>>4)-(k>>4)))));
+      const enemyDistanceToKeys=enemyKing<0?99:Math.min(...keySquares.map(k=>Math.max(Math.abs((enemyKing&7)-(k&7)),Math.abs((enemyKing>>4)-(k>>4)))));
+      const tempo=p.turn===color?0:1;
+      const access=ownDistance+tempo<enemyDistanceToKeys?18:
+        ownDistance+tempo===enemyDistanceToKeys?7:0;
+      keySquareAccess+=access;
+      keySquareDetails.push({pawn:sqName(sq),keySquares:keySquares.map(sqName),
+        ownDistance,enemyDistance:enemyDistanceToKeys,access});
+    }
     for(let j=i+1;j<passed.length;j++) {
       const other=passed[j];
       if(Math.abs((other&7)-file)===1&&Math.abs((other>>4)-row)<=1)connectedPassers+=12;
@@ -361,10 +377,10 @@ function endgamePlanProfile(p,color) {
       if(d<=2)escort+=Math.max(0,12-d*4);
     }
   }
-  const score=kingActivity+kingPawnDistance+opposition+majority+connectedPassers+outsidePasser+escort-blockadePenalty;
+  const score=kingActivity+kingPawnDistance+opposition+majority+connectedPassers+outsidePasser+escort+keySquareAccess-blockadePenalty;
   return {color,king:king<0?null:sqName(king),enemyKing:enemyKing<0?null:sqName(enemyKing),
     kingActivity,kingPawnDistance,opposition,majority,passedPawns:passed.map(sqName),
-    connectedPassers,outsidePasser,escort,blockadePenalty,score};
+    connectedPassers,outsidePasser,escort,keySquareAccess,keySquareDetails,blockadePenalty,score};
 }
 function analyzeEndgamePlan(fen) {
   const p=typeof fen==='string'?position(fen):clone(fen);
