@@ -421,6 +421,172 @@ function analyzeEndgamePlan(fen) {
     pawnEnding:phase.queens===0&&phase.rooks===0&&phase.minors===0};
 }
 
+
+function minorPieceComparisonProfile(p,color) {
+  const ownPawn=color==='w'?'P':'p', enemyPawn=color==='w'?'p':'P';
+  const knights=[],bishops=[],bishopColors={light:0,dark:0};
+  let ownPawns=0,enemyPawns=0,closedFiles=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc===ownPawn)ownPawns++;
+    if(pc===enemyPawn)enemyPawns++;
+  }
+  for(const file of [2,3,4,5]) {
+    let own=false,foe=false;
+    for(let row=0;row<8;row++) {
+      const pc=p.board[row*16+file];
+      if(pc===ownPawn)own=true;
+      if(pc===enemyPawn)foe=true;
+    }
+    if(own&&foe)closedFiles++;
+  }
+  const centerClosed=closedFiles>=2;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.'||colorOf(pc)!==color)continue;
+    const type=pc.toLowerCase(),row=sq>>4,file=sq&7;
+    if(type==='n') {
+      const mobility=minorMobilityProfile(p,sq);
+      let pawnAttackers=0,enemyPawnChallenge=false,supported=false,valuableTargets=0;
+      for(let from=0;from<128;from++) {
+        if(!inside(from)){from+=7;continue;}
+        if(p.board[from]===enemyPawn&&pieceAttacksSquare(p.board,from,sq,enemyPawn))pawnAttackers++;
+        if(p.board[from]===ownPawn&&pieceAttacksSquare(p.board,from,sq,ownPawn))supported=true;
+      }
+      for(const d of [-1,1]) {
+        const source=sq+(color==='w'?-16:16)+d;
+        if(inside(source)&&p.board[source]===enemyPawn)enemyPawnChallenge=true;
+      }
+      for(const d of KNIGHT) {
+        const target=sq+d;
+        if(inside(target)&&p.board[target]!=='.'&&colorOf(p.board[target])!==color&&
+          ['q','r','b','n'].includes(p.board[target].toLowerCase()))valuableTargets++;
+      }
+      const advanced=color==='w'?row<=4:row>=3;
+      const stableOutpost=advanced&&file>=1&&file<=6&&supported&&!enemyPawnChallenge;
+      const attackedNow=attacked(p,sq,enemy(color));
+      const defended=attackedNow&&attacked(p,sq,color);
+      const center= Math.max(0,4-(Math.abs(file-3.5)+Math.abs(row-3.5)));
+      const score=mobility.weighted*2.0+center*3+(stableOutpost?16:0)+
+        valuableTargets*5+(centerClosed?7:0)-
+        (pawnAttackers?pawnAttackers*(defended?5:13):0)-
+        (attackedNow&&!defended?12:0);
+      knights.push({square:sqName(sq),score:Math.round(score),safeMobility:mobility.safe,
+        weightedMobility:Math.round(mobility.weighted*10)/10,stableOutpost,
+        pawnAttackers,enemyPawnChallenge,attacked:attackedNow,defended,valuableTargets});
+    } else if(type==='b') {
+      let mobility=0,centralReach=0,openLongDiagonal=0,blockedByOwnPawn=0;
+      const squareColor=((file+row)&1)===0?'light':'dark';
+      let sameColorOwnPawns=0,sameColorEnemyPawns=0;
+      for(let target=0;target<128;target++) {
+        if(!inside(target)){target+=7;continue;}
+        const targetPc=p.board[target];
+        if(((target&7)+(target>>4))%2!==((sq&7)+(sq>>4))%2)continue;
+        if(targetPc===ownPawn)sameColorOwnPawns++;
+        if(targetPc===enemyPawn)sameColorEnemyPawns++;
+      }
+      for(const d of BISHOP) {
+        let first=true;
+        for(let target=sq+d;inside(target);target+=d) {
+          const occupant=p.board[target];
+          if(occupant==='.') {
+            mobility++;
+            const tr=target>>4,tf=target&7;
+            if(tf>=2&&tf<=5&&tr>=2&&tr<=5)centralReach++;
+          } else {
+            if(colorOf(occupant)!==color) {
+              mobility++;
+              const v=occupant.toLowerCase();
+              if(['q','r','n','b'].includes(v))centralReach+=0.5;
+            } else if(first&&occupant===ownPawn)blockedByOwnPawn++;
+            break;
+          }
+          first=false;
+        }
+        // A clear long diagonal is a useful latent route, not a claim that
+        // every square on it is tactically safe.
+        const edgeDistance=Math.min(7-(sq&7),7-(sq>>4),(sq&7),(sq>>4));
+        if(edgeDistance>=2)openLongDiagonal++;
+      }
+      const attackedNow=attacked(p,sq,enemy(color));
+      const defended=attackedNow&&attacked(p,sq,color);
+      const score=mobility*1.35+centralReach*2+openLongDiagonal*1.5+
+        sameColorEnemyPawns*3.5-sameColorOwnPawns*2.2-blockedByOwnPawn*5+
+        (!centerClosed?5:0)-(attackedNow&&!defended?14:0);
+      const item={square:sqName(sq),score:Math.round(score),squareColor,
+        mobility,centralReach:Math.round(centralReach*10)/10,openLongDiagonal,
+        sameColorOwnPawns,sameColorEnemyPawns,blockedByOwnPawn,attacked:attackedNow,defended};
+      bishops.push(item);
+      bishopColors[squareColor]+=score;
+    }
+  }
+  const knightScore=knights.reduce((sum,item)=>sum+item.score,0);
+  const bishopScore=bishops.reduce((sum,item)=>sum+item.score,0);
+  const total=Math.max(-120,Math.min(120,Math.round((knightScore+bishopScore)*0.22)));
+  const preference=knightScore>bishopScore+12?'knight':
+    bishopScore>knightScore+12?'bishop':'balanced';
+  return {color,knightScore,bishopScore,preference,lightSquareBishopScore:Math.round(bishopColors.light),
+    darkSquareBishopScore:Math.round(bishopColors.dark),centerClosed,
+    knights,bishops,total};
+}
+function analyzeMinorPieceComparison(fen) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const white=minorPieceComparisonProfile(p,'w'),black=minorPieceComparisonProfile(p,'b');
+  return {phase:gamePhase(p),white,black,
+    sideToMove:p.turn,
+    verdict:{white: white.preference,black:black.preference,
+      whiteKnightVsBishop: white.knightScore-white.bishopScore,
+      blackKnightVsBishop:black.knightScore-black.bishopScore}};
+}
+function analyzeKnightDeployment(fen,color=null) {
+  const original=typeof fen==='string'?position(fen):clone(fen);
+  const side=color||original.turn;
+  const p=clone(original);p.turn=side;
+  const enemySide=enemy(side),results=[];
+  for(let from=0;from<128;from++) {
+    if(!inside(from)){from+=7;continue;}
+    const pc=p.board[from];
+    if(pc!==(side==='w'?'N':'n'))continue;
+    const candidates=legal(p).filter(move=>move.from===from).map(move=>{
+      const child=make(p,move),to=move.to;
+      const attackedNow=attacked(child,to,enemySide);
+      const defended=attackedNow&&attacked(child,to,side);
+      let pawnAttackers=0;
+      for(let sq=0;sq<128;sq++) {
+        if(!inside(sq)){sq+=7;continue;}
+        if(child.board[sq]===(enemySide==='w'?'P':'p')&&
+          pieceAttacksSquare(child.board,sq,to,child.board[sq]))pawnAttackers++;
+      }
+      const activity=minorMobilityProfile(child,to);
+      let valuableTargets=0;
+      for(const d of KNIGHT) {
+        const target=to+d;
+        if(inside(target)&&child.board[target]!=='.'&&colorOf(child.board[target])===enemySide&&
+          ['q','r','b','n'].includes(child.board[target].toLowerCase()))valuableTargets++;
+      }
+      const risk=(pawnAttackers*(defended?5:18))+
+        (attackedNow&&!defended?22:0)+(activity.safe===0?10:0);
+      const activityScore=activity.weighted*3+valuableTargets*8;
+      return {move:uci(move),destination:sqName(to),risk,activityScore,
+        pawnAttackers,attacked:attackedNow,defended,safeMobility:activity.safe,
+        valuableTargets,netScore:Math.round(activityScore-risk)};
+    }).sort((a,b)=>b.netScore-a.netScore);
+    const currentAttacked=attacked(p,from,enemySide);
+    const currentPawnAttackers=(()=>{let n=0;for(let sq=0;sq<128;sq++){if(!inside(sq)){sq+=7;continue;}if(p.board[sq]===(enemySide==='w'?'P':'p')&&pieceAttacksSquare(p.board,sq,from,p.board[sq]))n++;}return n;})();
+    const safest=candidates[0]||null;
+    const active=candidates.slice().sort((a,b)=>b.activityScore-a.activityScore)[0]||null;
+    results.push({square:sqName(from),underAttack:currentAttacked,
+      pawnAttackers:currentPawnAttackers,safestMove:safest,mostActiveMove:active,
+      candidates:candidates.slice(0,8),
+      recommendation:currentPawnAttackers>0&&safest&&safest.netScore>=0?
+        'retreat-or-counterattack':'keep-or-develop-actively'});
+  }
+  return {side,opening: isOpeningPhase(p),phase:gamePhase(p),knights:results,
+    note:'Candidate moves are legal and compared by immediate pawn pressure, legal mobility and tactical targets; this is a positional heuristic, not a forced multi-ply proof.'};
+}
+
 function evaluate(p) {
   if(insufficientMaterial(p))return 0;
   let score=0;
@@ -488,6 +654,10 @@ function evaluate(p) {
       centralInfluence[c]+=activity.central;
     }
   }
+  // Compare knights and bishops in the actual pawn structure. The term is
+  // deliberately modest: piece quality is contextual, not a fixed exchange rule.
+  const minorComparisons={w:minorPieceComparisonProfile(p,'w'),b:minorPieceComparisonProfile(p,'b')};
+  score+=(minorComparisons.w.total-minorComparisons.b.total)*EVALUATION_PARAMETERS.minorActivity;
   // Strategic middlegame plans: bishop pair, stable outposts, rook files,
   // seventh-rank activity, connected rooks, space and central coordination.
   const plans={w:middlegamePlanProfile(p,'w'),b:middlegamePlanProfile(p,'b')};
@@ -2780,12 +2950,12 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.62.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.63.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   getEvaluationParameters, setEvaluationParameters,
-   analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity, analyzeEndgamePlan,
+   analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity, analyzeEndgamePlan,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   analyzeStrategicPlanMove:(fen,move,history=[])=>{
     const p=typeof fen==='string'?position(fen):clone(fen);
