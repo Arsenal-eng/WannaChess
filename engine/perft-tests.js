@@ -1040,7 +1040,7 @@ export function runInterruptedSearchFallbackTests(engine = WGE) {
     ['restricted emergency search never escapes its requested legal root move',
       restricted.move==='f3e5'&&restricted.emergencyFallback&&restricted.depth===0]
   ];
-  for(const [name,passed] of cases)requireTest(passed,name);
+  for(const [name,passed] of cases)requireTest(passed,name+'; result='+JSON.stringify({move:result.move,depth:result.depth,legalMoves:[...legal],emergencyFallback:result.emergencyFallback,fallbackSource:result.fallbackSource}));
   return {passed:true,checks:cases.map(([name])=>name),
     result:{move:result.move,depth:result.depth,emergencyFallback:result.emergencyFallback,
       fallbackSource:result.fallbackSource,partialRootSearch:result.partialRootSearch},
