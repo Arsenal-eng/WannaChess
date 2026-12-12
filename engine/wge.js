@@ -2563,6 +2563,8 @@ function bestMove(fen=START_FEN, options={}) {
   let best=null, score=0, completedDepth=0, previousScore=0;
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
   if(!legalRoot.length) return {move:null,score:inCheck(p)?-MATE:0,depth:0,nodes:0,fen:toFEN(p)};
+  if(insufficientMaterial(p)||p.half>=150)
+    return {move:null,score:0,depth:0,nodes:0,fen:toFEN(p)};
   let allowedMoves=legalRoot;
   // Optional root restriction is used only by explicit move-review requests.
   // Normal opening-book recommendations never remove legal alternatives.
