@@ -2,10 +2,16 @@
 export const LEARNING_CORE_VERSION = '1.0.0';
 
 function phaseOf(fen) {
-  const placement=String(fen||'').split(' ')[0];
-  const pieces=(placement.match(/[pnbrqk]/gi)||[]).length;
-  const heavy=(placement.match(/[qrbn]/gi)||[]).length;
-  return pieces<=12||heavy<=5?'endgame':Number(String(fen||'').split(' ')[5])<=10?'opening':'middlegame';
+  const fields=String(fen||'').split(' ');
+  const placement=fields[0]||'';
+  const queens=(placement.match(/q/gi)||[]).length;
+  const rooks=(placement.match(/r/gi)||[]).length;
+  const minors=(placement.match(/[bn]/gi)||[]).length;
+  // Match the engine's conventional 24-unit phase scale instead of using a
+  // raw piece-count cutoff that labels many active middlegames as endings.
+  const phaseUnits=queens*4+rooks*2+minors;
+  const fullmove=Number(fields[5])||1;
+  return phaseUnits<=8?'endgame':fullmove<=10?'opening':'middlegame';
 }
 
 export function selectDiverseReviewBatch(pending, limit=24) {
@@ -43,8 +49,10 @@ export function buildLearningFocus(reviewed, minimumSamples=8) {
   for(const item of Array.isArray(reviewed)?reviewed:[]){
     const teacher=item?.teacher;
     if(!teacher||teacher.source!=='Stockfish 19'||!['blunder','mistake','inaccuracy'].includes(teacher.category))continue;
-    const motifs=Array.isArray(teacher.bestLineMotifs)&&teacher.bestLineMotifs.length
-      ?teacher.bestLineMotifs:['positional-refutation'];
+    // Learn from the refutation of the played move, not the teacher's
+    // preferred line. The best line may contain motifs unrelated to the error.
+    const motifs=Array.isArray(teacher.playedLineMotifs)&&teacher.playedLineMotifs.length
+      ?teacher.playedLineMotifs:['positional-refutation'];
     const severity=teacher.category==='blunder'?3:teacher.category==='mistake'?2:1;
     for(const motif of new Set(motifs)){
       const row=counts.get(motif)||{motif,count:0,weight:0};
