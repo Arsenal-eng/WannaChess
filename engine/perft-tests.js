@@ -1173,6 +1173,20 @@ export function runPreliminaryBlunderProofTests(engine=WGE) {
   return {passed:true,proof};
 }
 
+export function runQueenSafetyRegressionTests(engine=WGE) {
+  const beforeQf6='r1b1kbnr/pp3ppp/3p4/Q7/3QPp2/2NP4/PPP2PPP/R3KB1R w KQkq - 3 9';
+  const afterQf6=engine.play(beforeQf6,'d4f6');
+  requireTest(!!afterQf6,'queen-hanging regression position accepts the legal candidate move');
+  const report=engine.analyzeDefensiveIntegrity(engine.toFEN(afterQf6),'w');
+  requireTest(report.white.vulnerable.some(piece=>piece.square==='f6'&&piece.piece==='q'&&piece.risk==='hanging'),
+    'queen moved to f6 is recognized as hanging to the g8-knight');
+  const result=engine.bestMove(beforeQf6,{depth:2,maxNodes:90000,timeMs:5000,useBook:false});
+  requireTest(result.move!=='d4f6',
+    'search rejects the queen-hanging Qf6 move in the recorded game position');
+  return {passed:true,move:result.move,depth:result.depth,nodes:result.nodes,
+    queenHanging:report.white.vulnerable.find(piece=>piece.square==='f6')};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
@@ -1202,6 +1216,7 @@ export function runAllWGETests(engine = WGE) {
     minorPieceComparison: runMinorPieceComparisonTests(engine),
     rootAuditBudget: runRootAuditBudgetTests(engine),
     preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
+    queenSafetyRegression: runQueenSafetyRegressionTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
