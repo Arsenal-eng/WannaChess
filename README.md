@@ -112,6 +112,13 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - The new regression suite checks a knight fork against king and queen, verifies legal-attack confirmation, and rejects illegal candidate moves. Motif labels remain search-ordering/diagnostic evidence, not proof that the target can be won after the opponent's best reply.
 
 
+## WGE 0.60 · Middlegame Plan Diversity
+
+- Adds strategic-plan labels for central pawn breaks, central control, space expansion, outpost occupation, rook activity, king safety, minor development, and piece manoeuvres.
+- Reconstructs recent plan labels from supplied game history. In middlegame positions only, if the best quiet move repeats a recent plan, WGE checks up to two alternative quiet plans with a full-window search.
+- A different plan is selected only when its verified score is within 25 centipawns of the best move and it repeats the plan less often. Captures, checks, positions in check, opening positions, and endgames are excluded from this diversification step.
+- Search results expose `strategicVariety`; `analyzeStrategicPlanMove` provides a diagnostic for a candidate move. This is a bounded variety preference, not a strategic evaluation override.
+
 ## WGE 0.59 · Evaluated Opening Diversity
 
 - The opening lottery now influences the actual root move: WGE re-searches its selected repertoire candidate with a full window and plays it only when its score is within 55 centipawns of the best searched move.
