@@ -645,7 +645,7 @@ function analyzeOpeningPiecePlacement(fen,history=[],color=null) {
   const guidance=family==='Alekhine Defense'
     ?'Alekhine: after ...Nf6 and e5, compare legal knight moves such as ...Nd5, ...Nd7, ...Ne4 and sometimes ...Ng8. Do not retreat automatically to the starting square; judge the centre and tactics.'
     :family==='Sicilian Defense'
-      ?'Sicilian: compare ...Nc6 and ...Nd7 for the b8-knight. The g8-knight's ...Nf6 is active when safe, but delay it if e5 gains tempo or a tactical pin makes it vulnerable.'
+      ?'Sicilian: compare ...Nc6 and ...Nd7 for the b8-knight. The g8-knight’s ...Nf6 is active when safe, but delay it if e5 gains tempo or a tactical pin makes it vulnerable.'
       :'Opening identity is inferred only from supplied legal FEN history. Without history, no named opening is guessed.';
   return {openingFamily:family,phase:gamePhase(original),sideToMove:original.turn,sides:sideReports,guidance,
     note:'Compares legal development options, legal attackers and defenders, safe mobility and bishop colour-complex activity. Heuristics do not replace full search.'};
@@ -3130,7 +3130,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.68.2', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.68.3', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
