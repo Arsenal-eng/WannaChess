@@ -73,6 +73,8 @@ The autonomous trainer now uses one-factor-at-a-time candidate generation: each 
 
 - WGE 0.55.0 Exchange-Aware Quiescence: взятия в quiescence сортируются с учётом SEE. Явно проигрышное взятие может быть отсечено только при одновременном выполнении консервативной delta-границы и отрицательного legal-SEE; легальные размены учитывают связанные фигуры и ограничения короля. Отсечение отключено при шахе, превращении и взятиях с шахом. Диагностика: `quiescenceSeePruned`, `quiescenceSeeSamples`; публичный `analyzeQuiescence()` позволяет проверять поведение отдельно.
 
+- WGE 0.56.0 Zwischenzug Quiescence: quiescence дополняет тихие форсирующие ходы поиском промежуточного темпа против фигуры, которая сама атакует нашу ценную фигуру. Учитываются и пешечные атакующие, не только ферзи/ладьи. Расширение ограничено двумя такими ходами на узел и глубиной qsearch до 3; полный поиск проверяет, работает ли идея тактически. Диагностика: `quiescenceIntermezzoMoves`, `quiescenceIntermezzoSamples`, API `analyzeZwischenzugTargets(fen, move)`.
+
 ## WGE 0.51 · Tactical Exposure Extension
 
 - Root search now extends lines when a moved knight, bishop, rook or queen can be legally captured for a positive static-exchange gain.
