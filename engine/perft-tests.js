@@ -379,12 +379,21 @@ export function runCheckingQueenTempoTests(engine = WGE) {
 export function runQuietCheckQuiescenceTests(engine = WGE) {
   const fen='6k1/8/8/8/8/8/5PPP/4R1K1 w - - 0 1';
   const result=engine.bestMove(fen,{depth:2,timeMs:1800,maxNodes:50000,useBook:false});
+  // After the forced king move, Black can play ...Nc6 and newly attack
+  // White's queen on d4. This is quiet, but tactically forcing.
+  const threatFen='1n2k3/8/8/8/3Q4/8/8/4K3 w - - 0 1';
+  const threat=engine.bestMove(threatFen,{
+    depth:1,maxDepth:1,timeMs:1200,maxNodes:30000,useBook:false,
+    searchMoves:['e1f1']
+  });
   const cases=[
     ['search completes with shallow quiet-check quiescence enabled',result.depth>=1],
-    ['quiescence search reports a finite score',Number.isFinite(result.score)]
+    ['quiescence search reports a finite score',Number.isFinite(result.score)],
+    ['quiescence examines a quiet knight move that newly attacks the queen',
+      threat.depth>=1&&threat.quiescenceThreatMoves>0]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name),sample:result};
+  return {passed:true,checks:cases.map(([name])=>name),sample:result,quietThreat:threat};
 }
 
 export function runMiddlegamePlanTests(engine = WGE) {
