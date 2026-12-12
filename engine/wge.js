@@ -1304,29 +1304,31 @@ function see(p,m) {
 // alternative legal recaptures and lets each side decline an unfavourable
 // continuation. This matters when several pieces attack the same square.
 function legalExchangeContinuation(p,target,occupantValue,depth,budget) {
-  if(depth>=10||budget.nodes>=192)return 0;
+  if(depth>=8||budget.nodes>=48)return 0;
   const checked=inCheck(p);
-  const moves=legal(p);
-  if(!moves.length)return 0;
-  const recaptures=moves.filter(move=>move.to===target);
-  // If in check and another legal evasion exists, the local exchange is
-  // interrupted. Do not pretend the side is forced to recapture on target.
-  if(checked&&moves.some(move=>move.to!==target))return 0;
+  let recaptures;
+  if(checked) {
+    const moves=legal(p);
+    // If a non-target evasion exists, the exchange is interrupted.
+    if(moves.some(move=>move.to!==target))return 0;
+    recaptures=moves.filter(move=>move.to===target);
+  } else {
+    // In ordinary positions only pseudo moves to the exchange square matter.
+    // Validate those moves individually instead of generating every legal move.
+    recaptures=pseudo(p).filter(move=>move.to===target)
+      .filter(move=>!inCheck(make(p,move),p.turn));
+  }
   if(!recaptures.length)return 0;
   let best=checked?-Infinity:0;
   for(const reply of recaptures) {
-    if(budget.nodes>=192)break;
+    if(budget.nodes>=48)break;
     budget.nodes++;
-    const moving=p.board[reply.from];
     const promotionGain=reply.promo?VALUES[reply.promo]-VALUES.p:0;
     const immediate=occupantValue+promotionGain;
-    const child=make(p,reply);
-    const nextOccupant=child.board[target];
+    const child=make(p,reply),nextOccupant=child.board[target];
     const future=legalExchangeContinuation(child,target,VALUES[nextOccupant.toLowerCase()],depth+1,budget);
     const net=immediate-future;
     if(net>best)best=net;
-    // In a non-check position, declining the exchange is always available.
-    if(!checked&&best<=0)best=0;
   }
   return Number.isFinite(best)?Math.max(0,best):0;
 }
@@ -3256,7 +3258,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.1', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
