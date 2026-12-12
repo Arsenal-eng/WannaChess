@@ -1,5 +1,13 @@
 # WannaChess
 
+## WGE 0.69.0 · Search throughput optimization
+
+- Added reverse attack lookup by target square and used it for tactical safety and king-zone pressure evaluation, replacing repeated full-board attacker scans.
+- Skipped the detailed endgame plan calculation in positions where the phase-scaled endgame term is zero or negligible (phase above 18).
+- Limited expensive tactical motif and counter-threat move-order scans to the root and first two plies; deeper search uses cheaper tactical, TT, killer and history ordering.
+- Added regression coverage for reverse attack lookup. Benchmark now defaults to production search ordering; pass `--fast true` only for the reduced-ordering diagnostic.
+
+
 ## WGE 0.67.3 · Root mate-threat safety
 
 - Fixed the bishop long-diagonal metric: a bishop only receives a long-ray score when the diagonal is genuinely clear for at least three squares; blocked diagonals no longer receive phantom activity.
