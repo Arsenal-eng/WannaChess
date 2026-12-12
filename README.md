@@ -8,6 +8,9 @@
 - Added recorded-game regressions for the Bf4 bishop hang, the f-pawn promotion threat, the rook capture line and the mate-in-one blunder.
 - Fixed a quiescence stand-pat cutoff that could hide an immediate mating move in a materially winning position; the search now checks for mate-in-one before returning a stand-pat beta cutoff.
 
+- Corrected adaptive-learning labels: phase coverage now uses the engine's 24-unit material phase, and Stockfish focus is learned from motifs in the played-move refutation rather than motifs in the best alternative line.
+- Stockfish teacher reports now store both best-line and played-line tactical motifs; the training workflow's review-count message matches its actual 32-position setting.
+
 ## WGE 0.65–0.66 · Search safety and evaluation performance
 
 - Removed multi-branch four-ply safety audits from the pre-search ordering path. The live search now uses a cheap immediate exposure scan for root candidates, applies a bounded extension to newly exposed valuable pieces, and retains the detailed four-ply audit for the selected-move report.
