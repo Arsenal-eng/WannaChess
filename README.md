@@ -248,3 +248,7 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 
 ### WGE 0.72.5: king safety in attack maps
 - King attacks/defences now require the destination square to be unattacked after the king captures there. A nearby king cannot be counted as a defender of a piece when the opponent controls the capture square.
+
+
+### WGE 0.72.6: cached pin maps
+- Tactical safety and defensive-structure profiles now build each side's absolute-pin map once per position/profile and reuse it for every pressured target, rather than rescanning the king rays for each piece.
