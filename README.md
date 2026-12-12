@@ -233,3 +233,8 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Search sacrifice-exposure checks and quiescence pruning use the improved evaluator.
 - Added regression coverage for multiple recapture candidates, clean captures, and source-position immutability.
 - Exchange tree is capped at 24 nodes and 8 recapture plies, with targeted pseudo-move generation and individual legality checks. The more expensive minimax version is used for quiescence pruning; root exposure extensions use a cheaper legal greedy exchange scan to protect search throughput to bound search overhead. It is still a local exchange evaluator, not a substitute for full search of zwischenzugs or positional compensation.
+
+
+### WGE 0.72.3: clone-free legal attack maps
+- Legal attacker and defender checks now reuse the reverse attack map and temporarily move pieces on the board, checking king safety in place and restoring every square.
+- This removes repeated full-position cloning from the evaluation's tactical safety profile while preserving pinned-piece legality.
