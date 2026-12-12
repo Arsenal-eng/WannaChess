@@ -477,6 +477,36 @@ export function runOpeningTheoryTests(engine = WGE) {
 }
 
 
+export function runAlbinCountergambitTheoryTests(engine = WGE) {
+  const follow=(moves,nextMove)=>{
+    let fen=engine.startFEN;
+    for(const move of moves) {
+      const next=engine.play(fen,move);
+      if(!next)throw new Error('Illegal Albin test move: '+move);
+      fen=engine.toFEN(next);
+    }
+    return engine.openingTheoryMove(fen,nextMove);
+  };
+  const main=follow(['d2d4','d7d5','c2c4','e7e5','d4e5','d5d4','g1f3','b8c6','g2g3'],'g8e7');
+  const recovery=follow(['d2d4','d7d5','c2c4','e7e5','d4e5','d5d4','g1f3','b8c6','g2g3','g8e7','f1g2','e7g6','e1g1'],'g6e5');
+  const lasker=follow(['d2d4','d7d5','c2c4','e7e5','d4e5','d5d4','e2e3'],'f8b4');
+  const spassky=follow(['d2d4','d7d5','c2c4','e7e5','d4e5','d5d4','e2e4'],'b8c6');
+  const knightDecline=follow(['d2d4','d7d5','c2c4','e7e5','b1c3'],'e5d4');
+  const nf3Decline=follow(['d2d4','d7d5','c2c4','e7e5','g1f3'],'e5e4');
+  const a3=follow(['d2d4','d7d5','c2c4','e7e5','d4e5','d5d4','g1f3','b8c6','a2a3'],'g8e7');
+  const cases=[
+    ['recognizes the main ...Nge7 development plan',!!main&&main.name.includes('Albin')],
+    ['memorizes the ...Ng6 and ...Ngxe5 pawn-recovery route',!!recovery&&recovery.name.includes('recovery')],
+    ['recognizes the Lasker Trap bishop check',!!lasker&&lasker.name.includes('Lasker Trap')],
+    ['recognizes the Spassky Variation',!!spassky&&spassky.name.includes('Spassky')],
+    ['covers 3.Nc3 exd4 as a declined gambit branch',!!knightDecline&&knightDecline.name.includes('Declined')],
+    ['covers 3.Nf3 e4 as a declined gambit branch',!!nf3Decline&&nf3Decline.name.includes('Declined')],
+    ['covers the a3 setup and ...Nge7 response',!!a3&&a3.name.includes('a3 setup')]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{main,recovery,lasker,spassky,knightDecline,nf3Decline,a3}};
+}
+
 export function runOpeningIntelligenceTests(engine = WGE) {
   const start=engine.startFEN;
   const developed='rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
@@ -854,6 +884,7 @@ export function runAllWGETests(engine = WGE) {
     endgameIntelligence: runEndgameIntelligenceTests(engine),
     legalTacticalStatus: runLegalTacticalStatusTests(engine),
     openingTheory: runOpeningTheoryTests(engine),
+    albinCountergambitTheory: runAlbinCountergambitTheoryTests(engine),
     openingIntelligence: runOpeningIntelligenceTests(engine),
     middlegameSafety: runMiddlegameSafetyTests(engine),
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
