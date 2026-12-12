@@ -1151,6 +1151,39 @@ export function runMinorPieceComparisonTests(engine = WGE) {
     colors:{light:colors.lightSquareBishopScore,dark:colors.darkSquareBishopScore},deployment}};
 }
 
+export function runOpeningMinorPiecePlacementTests(engine=WGE) {
+  const history=[engine.startFEN];
+  for(const move of ['e2e4','g8f6','e4e5']){
+    const next=engine.play(history[history.length-1],move);
+    requireTest(!!next,'Alekhine fixture move is legal: '+move);
+    history.push(engine.toFEN(next));
+  }
+  const alekhine=engine.analyzeOpeningPiecePlacement(history[history.length-1],history,'b');
+  const f6=alekhine.sides.b.knights.find(knight=>knight.square==='f6');
+  const sicilianHistory=[engine.startFEN];
+  for(const move of ['e2e4','c7c5']){
+    const next=engine.play(sicilianHistory[sicilianHistory.length-1],move);
+    requireTest(!!next,'Sicilian fixture move is legal: '+move);
+    sicilianHistory.push(engine.toFEN(next));
+  }
+  const sicilian=engine.analyzeOpeningPiecePlacement(sicilianHistory[2],sicilianHistory,'b');
+  const g8=sicilian.sides.b.knights.find(knight=>knight.square==='g8');
+  const b8=sicilian.sides.b.knights.find(knight=>knight.square==='b8');
+  const noHistory=engine.analyzeOpeningPiecePlacement(sicilianHistory[2],[],'b');
+  const cases=[
+    ['recognizes Alekhine only from legal move history',alekhine.openingFamily==='Alekhine Defense'],
+    ['identifies legal e5-pawn pressure on the f6 knight',!!f6&&f6.pawnAttackers>0&&f6.recommendation==='retreat-or-counterattack'],
+    ['compares Alekhine knight retreats using legal candidate moves',!!f6&&f6.candidates.length>0&&!!f6.safestMove],
+    ['recognizes the Sicilian from legal move history',sicilian.openingFamily==='Sicilian Defense'],
+    ['does not invent pawn pressure on the undeveloped Sicilian g8 knight',!!g8&&g8.pawnAttackers===0],
+    ['compares active and safer Sicilian development for both knights',!!g8&&!!b8&&!!g8.mostActiveMove&&!!b8.mostActiveMove],
+    ['does not guess a named opening without move history',noHistory.openingFamily==='unknown'],
+    ['reports bishop square colour and development choices',sicilian.sides.b.bishops.every(bishop=>['light','dark'].includes(bishop.squareColor)&&Array.isArray(bishop.candidates))]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(x=>x[0]),samples:{alekhine:{openingFamily:alekhine.openingFamily,f6},sicilian:{openingFamily:sicilian.openingFamily,g8,b8}}};
+}
+
 export function runRootAuditBudgetTests(engine=WGE) {
   const fen='rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
   const result=engine.bestMove(fen,{depth:1,maxNodes:50000,timeMs:5000,useBook:false});
@@ -1293,6 +1326,7 @@ export function runAllWGETests(engine = WGE) {
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
     minorPieceComparison: runMinorPieceComparisonTests(engine),
+    openingMinorPiecePlacement: runOpeningMinorPiecePlacementTests(engine),
     rootAuditBudget: runRootAuditBudgetTests(engine),
     preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
     queenSafetyRegression: runQueenSafetyRegressionTests(engine),
