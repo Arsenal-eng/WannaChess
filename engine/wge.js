@@ -2151,8 +2151,14 @@ function bestMove(fen=START_FEN, options={}) {
     const bookSet=new Set(book.map(x=>x.move));
     let preferred=legalRoot.filter(m=>bookSet.has(uci(m)));
     const audited=preferred.map(move=>({move,audit:checkingQueenTempoAudit(p,move)}));
-    const safe=audited.filter(item=>item.audit.penalty<15000);
+    const safe=audited.filter(item=>item.audit.penalty===0);
     if(safe.length)preferred=safe.map(item=>item.move);
+    else if(audited.some(item=>item.audit.penalty>0)) {
+      // If every book move loses a tempo, leave the book and let search choose
+      // from the full legal set instead of preserving the least-bad bad move.
+      const bad=new Set(audited.filter(item=>item.audit.penalty>0).map(item=>uci(item.move)));
+      preferred=legalRoot.filter(move=>!bad.has(uci(move)));
+    }
     if(openingPick&&!preferred.some(move=>uci(move)===openingPick.move))openingPick=null;
     if(openingPick) {
       const selected=preferred.find(m=>uci(m)===openingPick.move);
