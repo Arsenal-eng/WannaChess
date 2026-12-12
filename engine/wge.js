@@ -777,6 +777,9 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   if(!checked) {
     const forcing=[],captures=[];
     let intermezzoCount=0;
+    // The threatened-piece/attacker relationships are position-wide and do
+    // not change between candidate moves. Build them once per q-node.
+    const intermezzoSources=exchangeIntermezzoSources(p,p.turn);
     for(const move of allLegal) {
       const capture=p.board[move.to]!=='.'||move.flags==='ep'||!!move.promo;
       if(capture) { captures.push(move); continue; }
@@ -787,7 +790,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
       // currently threatens one of our valuable pieces. Search must be allowed
       // to test this tempo before resuming the exchange sequence.
       if(intermezzoCount<2) {
-        const targets=exchangeIntermezzoTargets(p,child,p.turn);
+        const targets=exchangeIntermezzoTargets(p,child,p.turn,intermezzoSources);
         if(targets.length) {
           forcing.push(move);
           intermezzoCount++;
@@ -1650,8 +1653,8 @@ function checkEvasionOrderBonus(p,m,child,checkers) {
 // Detect a quiet zwischenzug that attacks the piece currently giving
 // a material threat. This includes pawn attackers, which the generic
 // queen/rook threat detector intentionally ignores.
-function exchangeIntermezzoTargets(before,after,side) {
-  const foe=enemy(side), targets=[];
+function exchangeIntermezzoSources(before,side) {
+  const foe=enemy(side), sources=[];
   for(let defended=0;defended<128;defended++) {
     if(!inside(defended)){defended+=7;continue;}
     const ownPiece=before.board[defended];
@@ -1661,12 +1664,22 @@ function exchangeIntermezzoTargets(before,after,side) {
       if(!inside(attacker)){attacker+=7;continue;}
       const enemyPiece=before.board[attacker];
       if(enemyPiece==='.'||colorOf(enemyPiece)!==foe||
-         !pieceAttacksSquare(before.board,attacker,defended,enemyPiece))continue;
-      if(after.board[attacker]!==enemyPiece)continue;
-      if(attacked(before,attacker,side)||!attacked(after,attacker,side))continue;
-      targets.push({attackerSquare:sqName(attacker),attacker:enemyPiece.toLowerCase(),
-        threatenedPieceSquare:sqName(defended),threatenedPiece:ownPiece.toLowerCase()});
+         !pieceAttacksSquare(before.board,attacker,defended,enemyPiece)||
+         attacked(before,attacker,side))continue;
+      sources.push({attacker,enemyPiece,defended,ownPiece});
     }
+  }
+  return sources;
+}
+function exchangeIntermezzoTargets(before,after,side,sources=null) {
+  const candidates=sources||exchangeIntermezzoSources(before,side), targets=[];
+  for(const source of candidates) {
+    if(after.board[source.attacker]!==source.enemyPiece||
+       !attacked(after,source.attacker,side))continue;
+    targets.push({attackerSquare:sqName(source.attacker),
+      attacker:source.enemyPiece.toLowerCase(),
+      threatenedPieceSquare:sqName(source.defended),
+      threatenedPiece:source.ownPiece.toLowerCase()});
   }
   return targets;
 }
