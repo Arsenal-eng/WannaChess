@@ -1429,7 +1429,9 @@ function fourPlySafetyAudit(p,m,child,side) {
   const penalty=Math.max(afterMove.risk,worstBranchRisk)+structuralPenalty+prophylacticPenalty;
   const beforeSquares=new Set(before.items.map(x=>x.square+':'+x.piece));
   const newlyExposed=worst.items.filter(x=>!beforeSquares.has(x.square+':'+x.piece));
-  return {move:uci(m),before,afterMove,worstAfterReply:worst,
+  const beforeMoveSquares=new Set(before.items.map(x=>x.square+':'+x.piece));
+  const newlyExposedAfterMove=afterMove.items.filter(x=>!beforeMoveSquares.has(x.square+':'+x.piece));
+  return {move:uci(m),before,afterMove,newlyExposedAfterMove,worstAfterReply:worst,
     structureBefore,structureAfter,structureChange,structuralPenalty,
     prophylaxis,prophylacticPenalty,
     worstReply,bestResponse,worstFollowup,replyCount,examinedReplies,
@@ -1438,9 +1440,35 @@ function fourPlySafetyAudit(p,m,child,side) {
       responseBranches.some(x=>x.responsesTruncated||x.followupsTruncated),
     penalty,newlyExposed};
 }
-function fourPlySafetyOrderPenalty(p,m,child,side) {
-  const audit=fourPlySafetyAudit(p,m,child,side);
+function getFourPlySafetyAudit(p,m,child,side,ctx=null) {
+  if(!ctx)return fourPlySafetyAudit(p,m,child,side);
+  if(!ctx.rootSafetyAuditCache)ctx.rootSafetyAuditCache=new Map();
+  const id=uci(m);
+  if(!ctx.rootSafetyAuditCache.has(id))
+    ctx.rootSafetyAuditCache.set(id,fourPlySafetyAudit(p,m,child,side));
+  return ctx.rootSafetyAuditCache.get(id);
+}
+function fourPlySafetyOrderPenalty(p,m,child,side,ctx=null) {
+  const audit=getFourPlySafetyAudit(p,m,child,side,ctx);
   return Math.min(60000,audit.penalty*32);
+}
+// Root-only extension: if a candidate newly exposes valuable material or
+// allows a forcing sequence with a real material loss, search one ply deeper.
+// This is an extension, never a move ban; sacrifices remain searchable.
+function rootSafetyExtensionForAudit(audit,depth) {
+  if(!audit||depth<1||depth>4)return 0;
+  const beforeRisk=audit.before?.risk||0;
+  const immediateRisk=audit.afterMove?.risk||0;
+  const futureRisk=audit.worstAfterReply?.risk||0;
+  const newlyExposed=audit.newlyExposedAfterMove||[];
+  const valuableExposure=newlyExposed.some(item=>item.value>=300&&item.risk>=150);
+  const forcedMaterialLoss=(audit.responseBranches||[]).some(branch=>(branch.materialLost||0)>=180);
+  const sharpFutureRisk=futureRisk-beforeRisk>=420;
+  const structuralCollapse=(audit.structuralPenalty||0)>=320;
+  const prophylacticDanger=(audit.prophylacticPenalty||0)>=420;
+  return valuableExposure||forcedMaterialLoss||
+    immediateRisk-beforeRisk>=300||sharpFutureRisk||
+    structuralCollapse||prophylacticDanger?1:0;
 }
 // Count only attacks that survive a king-safety legality test. The target
 // is temporarily removed so the attacking piece can be tested as a capture.
@@ -2090,7 +2118,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
 
     if(!ctx.rootSafetyCache)ctx.rootSafetyCache=new Map();
     if(!ctx.rootSafetyCache.has(id))
-      ctx.rootSafetyCache.set(id,fourPlySafetyOrderPenalty(p,m,child,p.turn));
+      ctx.rootSafetyCache.set(id,fourPlySafetyOrderPenalty(p,m,child,p.turn,ctx));
     safety+=ctx.rootSafetyCache.get(id);
     if(!ctx.rootStructureCache)ctx.rootStructureCache=new Map();
     if(!ctx.rootStructureCache.has(id))
@@ -2335,6 +2363,24 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
         });
       }
     }
+    const safetyAudit=ctx.rootSafetyAuditCache?.get(uci(m))||null;
+    const safetyExtra=rootSafetyExtensionForAudit(safetyAudit,depth);
+    if(safetyExtra&&candidateDepth<depth+2) {
+      candidateDepth+=safetyExtra;
+      ctx.rootSafetyExtensionDiagnostics.set(uci(m),{
+        move:uci(m),extraPlies:safetyExtra,
+        newlyExposed:(safetyAudit.newlyExposedAfterMove||[]).map(item=>({
+          square:item.square,piece:item.piece,value:item.value,risk:item.risk
+        })),
+        immediateRisk:safetyAudit.afterMove?.risk||0,
+        beforeRisk:safetyAudit.before?.risk||0,
+        worstReply:safetyAudit.worstReply,
+        bestResponse:safetyAudit.bestResponse,
+        worstFollowup:safetyAudit.worstFollowup,
+        forcingMaterialLoss:(safetyAudit.responseBranches||[])
+          .some(branch=>(branch.materialLost||0)>=180)
+      });
+    }
     let score;
     if(index===0) score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,1,true);
     else {
@@ -2546,7 +2592,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -2697,6 +2743,19 @@ function bestMove(fen=START_FEN, options={}) {
       }
     } else strategicVariety.reason='current-plan-not-repeated';
   }
+  const selectedSafetyAudit=best?
+    getFourPlySafetyAudit(p,best,make(p,best),p.turn,ctx):null;
+  const selectedMoveSafety=selectedSafetyAudit?{
+    move:uci(best),penalty:selectedSafetyAudit.penalty,
+    beforeRisk:selectedSafetyAudit.before.risk,
+    immediateRisk:selectedSafetyAudit.afterMove.risk,
+    newlyExposedAfterMove:selectedSafetyAudit.newlyExposedAfterMove,
+    worstAfterReplyRisk:selectedSafetyAudit.worstAfterReply.risk,
+    worstReply:selectedSafetyAudit.worstReply,
+    bestResponse:selectedSafetyAudit.bestResponse,
+    worstFollowup:selectedSafetyAudit.worstFollowup,
+    truncated:selectedSafetyAudit.truncated
+  }:null;
   const exposure=best?sacrificeExposure(p,best):null;
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
   if(best&&(openingVariety?.accepted||strategicVariety?.accepted))
@@ -2707,7 +2766,7 @@ function bestMove(fen=START_FEN, options={}) {
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
   return {move:best?uci(best):null,score,depth:completedDepth,emergencyFallback:completedDepth===0,
-    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
+    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -2721,7 +2780,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.61.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.62.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
