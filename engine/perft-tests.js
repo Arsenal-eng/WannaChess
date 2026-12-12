@@ -908,7 +908,7 @@ export function runOpeningDiversityTests(engine = WGE) {
     depth:1,maxDepth:1,maxNodes:50000,timeMs:2500,openingRoll:0
   });
   const second=engine.bestMove(engine.startFEN,{
-    depth:1,maxDepth:1,maxNodes:50000,timeMs:2500,openingRoll:0.999
+    depth:1,maxDepth:1,maxNodes:50000,timeMs:2500,openingRoll:0.5
   });
   const cases=[
     ['opening lottery exposes distinct repertoire candidates for deterministic rolls',
