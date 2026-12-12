@@ -103,3 +103,10 @@ The autonomous trainer now uses one-factor-at-a-time candidate generation: each 
 ## Albin Countergambit repertoire expansion
 
 WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09): the main ...Nge7 development plan and ...Ng6/...Ngxe5 pawn recovery, Nbd2 and a3 setups, the Spassky Variation, the Lasker Trap motif, and declined-gambit branches after 3.Nc3 and 3.Nf3. These are opening-book preferences, not an engine claim that every stored continuation is objectively best. Regression tests replay the critical branches and verify that the expected book replies are recognized.
+
+
+## WGE 0.57 · Legal Tactical Motif Recognition
+
+- Tactical motif reporting now validates target attacks through legal capture tests. Pinned attackers and pieces whose capture would expose their own king are excluded from fork/discovered-attack evidence.
+- Fork reports distinguish king-and-piece and double-valuable motifs, expose the legal target squares, and mark whether the motif is confirmed by at least one legal attack.
+- The new regression suite checks a knight fork against king and queen, verifies legal-attack confirmation, and rejects illegal candidate moves. Motif labels remain search-ordering/diagnostic evidence, not proof that the target can be won after the opponent's best reply.
