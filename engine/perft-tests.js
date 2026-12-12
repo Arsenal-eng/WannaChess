@@ -842,7 +842,7 @@ export function runTacticalMotifSearchIntegrationTests(engine = WGE) {
   const cases=[
     ['legal fork is represented in the expanded tactical audit',
       !!fork&&fork.tacticalAudit.forks.some(x=>x.kind==='king-and-piece')],
-    ['fork audit contributes a bounded positive ordering bonus '+JSON.stringify(fork&&fork.tacticalAudit),
+    ['fork audit contributes a bounded positive ordering bonus',
       !!fork&&fork.tacticalAudit.bonus>0&&fork.tacticalAudit.bonus<=12000],
     ['quiet move with no tactical motif receives no motif bonus',
       !!quiet&&quiet.tacticalAudit.bonus===0],
