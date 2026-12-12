@@ -1151,6 +1151,19 @@ export function runMinorPieceComparisonTests(engine = WGE) {
     colors:{light:colors.lightSquareBishopScore,dark:colors.darkSquareBishopScore},deployment}};
 }
 
+export function runSearchAttackMapTests(engine=WGE) {
+  const fen='4k3/4r3/8/8/4N3/3P4/8/4K3 w - - 0 1';
+  const black=engine.analyzeAttackersTo(fen,'e4','b');
+  const white=engine.analyzeAttackersTo(fen,'e4','w');
+  requireTest(black.some(item=>item.square==='e7'&&item.piece==='r'),
+    'reverse attack lookup finds a rook on an open file');
+  requireTest(white.some(item=>item.square==='d3'&&item.piece==='p'),
+    'reverse attack lookup finds a pawn attacking diagonally');
+  requireTest(black.length===1&&white.length===1,
+    'reverse attack lookup does not invent extra attackers');
+  return {passed:true,black,white};
+}
+
 export function runOpeningMinorPiecePlacementTests(engine=WGE) {
   const history=[engine.startFEN];
   for(const move of ['e2e4','g8f6','e4e5']){
