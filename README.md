@@ -1,5 +1,14 @@
 # WannaChess
 
+## WGE 0.65–0.66 · Search safety and evaluation performance
+
+- Removed multi-branch four-ply safety audits from the pre-search ordering path. The live search now uses a cheap immediate exposure scan for root candidates, applies a bounded extension to newly exposed valuable pieces, and retains the detailed four-ply audit for the selected-move report.
+- Added a regression fixture from the recorded Sicilian game: the queen move to f6 is identified as hanging to the g8-knight and g7-pawn, and the engine search rejects it.
+- Move review now escalates to a larger analysis budget when both searches stop at depth 3. At preliminary depth, a blunder/mistake can still be labelled when the principal variation's legal reply directly captures a newly hanging piece.
+- Replaced duplicate full minor-piece comparison work inside every evaluation with lightweight pawn-colour and knight-outpost terms. Detailed knight/bishop and light-/dark-square bishop comparisons remain available through the analysis API.
+- Regression tests cover the root audit budget, queen-hanging position, preliminary direct-capture proof and exposed-rook extension.
+
+
 ## WGE 0.63 · Contextual Minor-Piece Intelligence
 
 - Compares knights and bishops against the current pawn structure, including closed/open centers, stable outposts, safe mobility, attacks on valuable pieces and endgame phase.
