@@ -1237,6 +1237,16 @@ export function runRecordedGameTacticalSafetyTests(engine=WGE) {
   const afterBlackRook=engine.play(engine.toFEN(afterRxe8),'a8e8');
   requireTest(!!afterBlackRook,'recorded ...Rxe8 fixture move is legal');
   const mateThreatPosition=engine.toFEN(afterBlackRook);
+  const afterH3=engine.play(mateThreatPosition,'h2h3');
+  requireTest(!!afterH3,'recorded h3 blunder is legal');
+  const afterH3Mate=engine.play(engine.toFEN(afterH3),'g1g2');
+  requireTest(!!afterH3Mate&&engine.legalMoves(afterH3Mate).length===0,
+    'recorded ...Qxg2 is verified as immediate checkmate after h3');
+  const afterC4=engine.play(mateThreatPosition,'c3c4');
+  requireTest(!!afterC4,'c3-c4 is a legal escape-square preparation');
+  const afterC4Check=engine.play(engine.toFEN(afterC4),'g1g2');
+  requireTest(!!afterC4Check&&engine.legalMoves(afterC4Check).some(move=>move.uci==='d2c3'),
+    'c3-c4 leaves the king a legal escape from ...Qxg2+');
   const mateThreat=engine.bestMove(mateThreatPosition,{
     depth:2,maxDepth:2,maxNodes:220000,timeMs:5000,useBook:false
   });
