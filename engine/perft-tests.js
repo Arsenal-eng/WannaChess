@@ -394,9 +394,14 @@ export function runOpeningTheoryTests(engine = WGE) {
   const afterNf3=engine.play(engine.toFEN(afterRecapture),'g1f3');
   const blackC5=engine.openingTheoryMove(engine.toFEN(afterNf3),'c6c5');
   const blackBf5=engine.openingTheoryMove(engine.toFEN(afterNf3),'c8f5');
+  const openingSearch=engine.bestMove(engine.startFEN,{
+    depth:1,timeMs:1200,maxNodes:30000,useBook:true,openingRoll:0
+  });
   const cases=[
     ["recognizes a Queen's Gambit move from the opening book",!!theory&&theory.move==='c2c4'&&theory.name.includes('Queen')],
     ['does not label a legal non-book move as theory',offBook===null],
+    ['opening book supplies a deterministic preference for tests',openingSearch.openingBookMove==='d2d4'],
+    ['opening book does not restrict the root to its selected move',openingSearch.rootMoveCount===20],
     ['recognizes the Alien Gambit knight sacrifice',!!alienSacrifice&&alienSacrifice.name.includes('Alien Gambit')],
     ['keeps the forced king recapture in the Alien Gambit book',!!blackRecapture],
     ['recognizes White\'s developing follow-up after the sacrifice',!!whiteDevelopment],
