@@ -376,6 +376,25 @@ export function runCheckingQueenTempoTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),chased};
 }
 
+export function runSearchTreeTacticalExtensionTests(engine = WGE) {
+  const fen='4k3/6n1/8/8/8/4N3/8/4K3 w - - 0 1';
+  const result=engine.bestMove(fen,{
+    depth:3,maxDepth:3,timeMs:2200,maxNodes:70000,useBook:false,
+    searchMoves:['e1f1']
+  });
+  const samples=result.tacticalExposureSamples||[];
+  const cases=[
+    ['search reaches at least depth two in the restricted legal line',result.depth>=2],
+    ['extends a non-root move that leaves a knight legally capturable',
+      samples.some(x=>x.move==='g7f5'&&x.piece==='n'&&x.extraPlies===1)],
+    ['reports tactical extensions separately from root-only exposure extensions',
+      result.tacticalExposureExtensions>=1&&Array.isArray(samples)],
+    ['keeps the restricted root move legal',result.move==='e1f1']
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),sample:result};
+}
+
 export function runQuietCheckQuiescenceTests(engine = WGE) {
   const fen='6k1/8/8/8/8/8/5PPP/4R1K1 w - - 0 1';
   const result=engine.bestMove(fen,{depth:2,timeMs:1800,maxNodes:50000,useBook:false});
@@ -821,6 +840,7 @@ export function runAllWGETests(engine = WGE) {
     openingIntelligence: runOpeningIntelligenceTests(engine),
     middlegameSafety: runMiddlegameSafetyTests(engine),
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
+    searchTreeTacticalExtensions: runSearchTreeTacticalExtensionTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
