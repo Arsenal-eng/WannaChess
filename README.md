@@ -149,3 +149,13 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Root move ordering now evaluates newly created legal forks, discovered attacks, pins, and attacks on overloaded defenders. Motif evidence uses legal attacker/defender checks so pinned pieces are not counted as usable attackers.
 - The bounded motif bonus is a move-ordering hint only. It never removes legal moves, declares a sacrifice sound, or overrides the search score. The root result exposes `rootTacticalMotifAudits`, and `analyzeTactics(fen, move)` returns a detailed `tacticalAudit` alongside the earlier motif report.
 - Regression tests cover a legal king-and-queen fork, bounded scoring, a quiet non-tactical move, and integration with root search. This remains a tactical heuristic, not a proof of a forced win.
+
+
+## WGE 0.62 · Mandatory Own-Piece Safety
+
+- Root candidates now reuse a full four-ply safety audit instead of calculating the same audit separately for ordering and search.
+- The audit explicitly reports valuable pieces newly exposed immediately after a move, including pieces uncovered when a different friendly piece leaves a file or diagonal.
+- When a candidate exposes a valuable piece, suffers a forcing material-loss sequence, or creates a sharp defensive collapse, root search receives one additional ply (bounded to root depths 1–4). This is a search extension, not a move ban: sound sacrifices and forced material concessions remain legal and can still be selected.
+- Search results include rootSafetyExtensions and selectedMoveSafety, so the chosen move's own-piece risk and the reason for any extension can be inspected.
+- Regression tests include a knight move that uncovers a rook to an enemy rook. The test verifies the rook is identified even though the moved knight is safe, and that root search extends the candidate.
+- This improves tactical verification but does not prove complete safety: the audit remains bounded and deeper quiet manoeuvres can still require deeper search.
