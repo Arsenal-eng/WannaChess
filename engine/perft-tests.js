@@ -330,9 +330,9 @@ export function runQueenExposureExtensionTests(engine = WGE) {
   const hanging=engine.bestMove(exposedQueenFen,{
     depth:1,timeMs:1400,maxNodes:40000,useBook:false,searchMoves:['g4h5']
   });
-  const exposedRookFen='4k3/8/5n2/8/6R1/8/8/4K3 w - - 0 1';
+  const exposedRookFen='4k3/8/5n2/6R1/8/8/8/4K3 w - - 0 1';
   const hangingRook=engine.bestMove(exposedRookFen,{
-    depth:1,timeMs:1400,maxNodes:40000,useBook:false,searchMoves:['g4h5']
+    depth:1,timeMs:1400,maxNodes:40000,useBook:false,searchMoves:['g5h5']
   });
   const safe=engine.bestMove(exposedQueenFen,{
     depth:1,timeMs:1400,maxNodes:40000,useBook:false,searchMoves:['g4f5']
@@ -341,7 +341,7 @@ export function runQueenExposureExtensionTests(engine = WGE) {
     ['extends search when a queen move allows a profitable legal capture',
       hanging.majorPieceExposureExtensions.some(x=>x.move==='g4h5'&&x.piece==='q'&&x.extraPlies===2)],
     ['extends a rook exposed to a profitable minor-piece capture',
-      hangingRook.majorPieceExposureExtensions.some(x=>x.move==='g4h5'&&x.piece==='r'&&x.extraPlies===1)],
+      hangingRook.majorPieceExposureExtensions.some(x=>x.move==='g5h5'&&x.piece==='r'&&x.extraPlies===1)],
     ['reports the queen sacrifice in post-search diagnostics',
       !!hanging.sacrifice&&hanging.sacrifice.sacrificeCp>=500],
     ['does not extend a queen move that is not profitably capturable',
