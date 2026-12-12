@@ -1095,18 +1095,22 @@ export function runLearningCoreTests() {
   ];
   const batch=selectDiverseReviewBatch(pending,4);
   const focus=buildLearningFocus(Array.from({length:6},(_,i)=>({teacher:{
-    source:'Stockfish 19',category:i<3?'blunder':'mistake',bestLineMotifs:['fork','king-safety']
+    source:'Stockfish 19',category:i<3?'blunder':'mistake',
+    bestLineMotifs:['quiet-development'],playedLineMotifs:['fork','king-safety']
   }})),6);
   const identity={engineVersion:'0.60.0',engineFingerprint:'new-hash',createdAt:'2026-12-12T00:00:00.000Z'};
   const reconciled=reconcileTrainingCandidate({candidate:{id:'old',engineVersion:'0.48.0',
     engineFingerprint:'old-hash',result:{games:100}}},identity);
   const coverage=summarizeLearningCoverage(pending,[]);
+  const midgamePhase='r3k2r/ppp2ppp/2n5/3pp3/3PP3/2N5/PPP2PPP/R3K2R w KQkq - 0 20';
+  const phaseCoverage=summarizeLearningCoverage([{id:'open',fen:fen(2)},{id:'middle',fen:midgamePhase},{id:'end',fen:'8/8/8/8/8/8/4k3/4K3 w - - 0 60'}],[]);
   const cases=[
     ['learning core version is explicit',LEARNING_CORE_VERSION==='1.0.0'],
     ['review batch preserves all eligible positions',batch.length===4&&new Set(batch.map(x=>x.id)).size===4],
     ['review batch balances phases and actors',new Set(batch.map(x=>x.actor)).size===2],
-    ['teacher focus requires repeated independent evidence',focus.length===2&&focus[0].count===6],
+    ['teacher focus uses repeated motifs from the played-move refutation',focus.length===2&&focus[0].count===6&&focus.some(x=>x.motif==='fork')&&!focus.some(x=>x.motif==='quiet-development')],
     ['engine version change archives rather than mixes candidate results',reconciled.archived&&reconciled.state.candidate===null&&reconciled.state.candidateArchive.length===1],
+    ['phase classifier distinguishes opening, middlegame and low-material endings',phaseCoverage.phaseCoverage===3],
     ['coverage reports sampled positions and phase coverage',coverage.total===4&&coverage.phaseCoverage>=1]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
