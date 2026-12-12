@@ -2572,7 +2572,6 @@ function bestMove(fen=START_FEN, options={}) {
     if(!allowedMoves.length)
       return {move:null,score:0,depth:0,nodes:0,error:'No legal root move matched searchMoves',fen:toFEN(p)};
   }
-  const emergencyChoice=emergencyRootChoice(p,allowedMoves);
   const openingRoll=Number.isFinite(options.openingRoll)?options.openingRoll:Math.random();
   let openingPick=options.searchMoves||options.useBook===false?null:
     randomizedBookMove(p,book,openingRoll);
@@ -2609,6 +2608,7 @@ function bestMove(fen=START_FEN, options={}) {
       best=ctx.partialRootBest.move;score=ctx.partialRootBest.score;
       fallbackSource='partial-root-search';
     } else {
+      const emergencyChoice=emergencyRootChoice(p,allowedMoves);
       best=emergencyChoice.move;score=emergencyChoice.score;
       fallbackSource='static-evaluation';
     }
