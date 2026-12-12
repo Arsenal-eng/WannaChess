@@ -24,6 +24,7 @@ jobs:
       - name: Check autonomous trainer and Stockfish teacher syntax
         run: |
           node --check engine/autonomous-trainer.js
+          node --check engine/learning-core.js
           node --check engine/stockfish-teacher.js
           node --check engine/teacher-library.js
           node --check engine/import-teacher-pgn.js
