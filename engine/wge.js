@@ -720,15 +720,17 @@ function analyzeOpeningPiecePlacement(fen,history=[],color=null) {
 }
 function legalTacticalSafetyProfile(p,side) {
   const foe=enemy(side),vulnerable=[],defenderLoads=new Map();
-  let risk=0,pseudoOnlyAttacks=0;
+  let risk=0,pseudoOnlyAttacks=0,ownPins=null,enemyPins=null;
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=p.board[sq];
     if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='p'||pc.toLowerCase()==='k')continue;
     if(!attacked(p,sq,foe))continue;
-    const attackers=legalAttackersTo(p,sq,foe);
+    if(!ownPins)ownPins=pinnedRayMap(p,side);
+    if(!enemyPins)enemyPins=pinnedRayMap(p,foe);
+    const attackers=legalAttackersTo(p,sq,foe,enemyPins);
     if(!attackers.length){pseudoOnlyAttacks++;continue;}
-    const defenders=legalDefendersOf(p,sq,side);
+    const defenders=legalDefendersOf(p,sq,side,ownPins);
     const value=VALUES[pc.toLowerCase()];
     const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
     const leastDefender=defenders.length?Math.min(...defenders.map(item=>VALUES[item.piece]||0)):Infinity;
@@ -1554,12 +1556,13 @@ function cctMoveOrderBonus(before,after,side) {
 
 function defensiveStructureProfile(p,side) {
   const foe=enemy(side),pieces=[],defendedBy=new Map(),soleDependencies=[];
+  const ownPins=pinnedRayMap(p,side),enemyPins=pinnedRayMap(p,foe);
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=p.board[sq];
     if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='k')continue;
-    const defenders=legalDefendersOf(p,sq,side);
-    const attackers=legalAttackersTo(p,sq,foe);
+    const defenders=legalDefendersOf(p,sq,side,ownPins);
+    const attackers=legalAttackersTo(p,sq,foe,enemyPins);
     const item={square:sqName(sq),piece:pc.toLowerCase(),
       value:VALUES[pc.toLowerCase()]||0,defenders,attackers,
       attacked:attackers.length>0};
@@ -3313,7 +3316,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.5', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.6', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
