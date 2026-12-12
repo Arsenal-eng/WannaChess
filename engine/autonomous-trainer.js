@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { WGE } from './wge.js';
-import { trainingGameSetup } from './training-game-setup.js';
+import { trainingGameSetup, TRAINING_MAX_PLIES } from './training-game-setup.js';
 import { createTrainingCandidate, focusParametersForPatterns } from './training-candidate.js';
 import { analyzeTacticalLine } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
@@ -14,7 +14,7 @@ const REPORT_PATH = new URL('./training/latest-report.json', import.meta.url);
 const PARAMS_PATH = new URL('./wge-trained-params.js', import.meta.url);
 const TEACHER_LIBRARY_PATH = new URL('./training/teacher-library.json', import.meta.url);
 const GAMES_PER_RUN = 10;
-const MAX_PLIES = 100;
+const MAX_PLIES = TRAINING_MAX_PLIES;
 const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true };
 const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 18000, timeMs: 180, useBook: false, fastMode: true };
 const LEARNING_REVIEWS_PER_RUN = 24;
@@ -92,7 +92,7 @@ function playGame(gameNo,candidate,champion,candidateId){
     fen=WGE.toFEN(next);
     plies++;
   }
-  return finish('draw','ply-limit');
+  return finish('draw','max-ply-adjudication');
 }
 
 function reviewLearningPositions(memory,champion){
