@@ -1923,11 +1923,21 @@ function targetOnPinRay(p,from,target,dir) {
   }
   return false;
 }
+function kingCanCaptureTarget(p,from,target,side) {
+  const board=p.board,kingPiece=board[from],captured=board[target];
+  board[from]='.';
+  board[target]=kingPiece;
+  const safe=!attacked(p,target,enemy(side));
+  board[from]=kingPiece;
+  board[target]=captured;
+  return safe;
+}
 function legalAttackersTo(p,target,side,pins=null) {
   const victim=p.board[target];
   if(victim==='.'||colorOf(victim)===side)return [];
   const pinMap=pins||pinnedRayMap(p,side);
   return attackersTo(p,target,side).filter(item=>{
+    if(item.piece==='k')return kingCanCaptureTarget(p,item.square,target,side);
     const dir=pinMap.get(item.square);
     return dir===undefined||targetOnPinRay(p,item.square,target,dir);
   }).map(item=>({square:sqName(item.square),piece:item.piece}));
@@ -1938,6 +1948,7 @@ function legalDefendersOf(p,target,side,pins=null) {
   const pinMap=pins||pinnedRayMap(p,side);
   return attackersTo(p,target,side).filter(item=>{
     if(item.square===target)return false;
+    if(item.piece==='k')return kingCanCaptureTarget(p,item.square,target,side);
     const dir=pinMap.get(item.square);
     return dir===undefined||targetOnPinRay(p,item.square,target,dir);
   }).map(item=>({square:sqName(item.square),piece:item.piece}));
@@ -3302,7 +3313,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.4', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.5', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
