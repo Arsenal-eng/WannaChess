@@ -1304,7 +1304,7 @@ function see(p,m) {
 // alternative legal recaptures and lets each side decline an unfavourable
 // continuation. This matters when several pieces attack the same square.
 function legalExchangeContinuation(p,target,occupantValue,depth,budget) {
-  if(depth>=8||budget.nodes>=48)return 0;
+  if(depth>=8||budget.nodes>=budget.limit)return 0;
   const checked=inCheck(p);
   let recaptures;
   if(checked) {
@@ -1321,7 +1321,7 @@ function legalExchangeContinuation(p,target,occupantValue,depth,budget) {
   if(!recaptures.length)return 0;
   let best=checked?-Infinity:0;
   for(const reply of recaptures) {
-    if(budget.nodes>=48)break;
+    if(budget.nodes>=budget.limit)break;
     budget.nodes++;
     const promotionGain=reply.promo?VALUES[reply.promo]-VALUES.p:0;
     const immediate=occupantValue+promotionGain;
@@ -1332,16 +1332,40 @@ function legalExchangeContinuation(p,target,occupantValue,depth,budget) {
   }
   return Number.isFinite(best)?Math.max(0,best):0;
 }
-function legalStaticExchange(p,move) {
+function legalStaticExchange(p,move,nodeLimit=24) {
   const victim=move.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[move.to];
   if(victim==='.'&&!move.promo)return 0;
   const initial=(victim==='.'?0:VALUES[victim.toLowerCase()])+
     (move.promo?VALUES[move.promo]-VALUES.p:0);
   const after=make(p,move),occupant=after.board[move.to];
   if(occupant==='.')return initial;
-  const budget={nodes:0};
+  const budget={nodes:0,limit:Math.max(8,Math.min(64,nodeLimit))};
   const reply=legalExchangeContinuation(after,move.to,VALUES[occupant.toLowerCase()],0,budget);
   return initial-reply;
+}
+// Cheaper legal greedy SEE for ordering/extension heuristics. The deeper
+// branching minimax evaluator is reserved for quiescence pruning decisions.
+function legalStaticExchangeGreedy(p,move) {
+  const victim=move.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[move.to];
+  if(victim==='.'&&!move.promo)return 0;
+  let gain=(victim==='.'?0:VALUES[victim.toLowerCase()])+
+    (move.promo?VALUES[move.promo]-VALUES.p:0);
+  let current=make(p,move),occupant=current.board[move.to],depth=0;
+  const gains=[gain];
+  while(depth<12) {
+    const recaptures=pseudo(current).filter(reply=>reply.to===move.to)
+      .filter(reply=>!inCheck(make(current,reply),current.turn));
+    if(!recaptures.length)break;
+    recaptures.sort((a,b)=>VALUES[current.board[a.from].toLowerCase()]-
+      VALUES[current.board[b.from].toLowerCase()]);
+    const reply=recaptures[0],promotionGain=reply.promo?VALUES[reply.promo]-VALUES.p:0;
+    depth++;
+    gains[depth]=VALUES[occupant.toLowerCase()]-gains[depth-1]+promotionGain;
+    current=make(current,reply);
+    occupant=current.board[move.to];
+  }
+  while(depth>0){gains[depth-1]=-Math.max(-gains[depth-1],gains[depth]);depth--;}
+  return gains[0];
 }
 // Evaluate whether a move leaves the moved piece available for a profitable
 // capture. Search then decides whether the resulting position compensates.
@@ -1352,7 +1376,7 @@ function sacrificeExposure(p,m) {
   let best=null;
   for(const reply of legal(child)) {
     if(reply.to!==m.to) continue;
-    const gain=legalStaticExchange(child,reply);
+    const gain=legalStaticExchangeGreedy(child,reply);
     if(gain>0 && (!best || gain>best.gain))
       best={gain,piece:moved.toLowerCase(),reply:uci(reply)};
   }
@@ -2613,7 +2637,7 @@ function legalCaptureGainOnSquare(p,target) {
   let best=0;
   for(const reply of legal(p)) {
     if(reply.to!==target)continue;
-    best=Math.max(best,legalStaticExchange(p,reply));
+    best=Math.max(best,legalStaticExchangeGreedy(p,reply));
   }
   return best;
 }
@@ -3258,7 +3282,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.1', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.2', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
