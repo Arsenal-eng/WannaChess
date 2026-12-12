@@ -411,7 +411,7 @@ export function runCaptureRecaptureExtensionTests(engine = WGE) {
     ['reports recapture extensions independently of hanging-piece extensions',
       result.recaptureExtensions>=1&&Array.isArray(samples)]
   ];
-  for(const [name,passed] of cases)requireTest(passed,name);
+  for(const [name,passed] of cases)if(!passed)throw new Error('WGE test failed: '+name+' '+JSON.stringify({result,samples}));
   return {passed:true,checks:cases.map(([name])=>name),sample:result};
 }
 
