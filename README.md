@@ -76,3 +76,4 @@ The autonomous trainer now uses one-factor-at-a-time candidate generation: each 
 - Thresholds are piece-sensitive: 180 cp for knights/bishops, 250 cp for rooks and 500 cp for queens. Minor-piece and queen exposures receive two extra plies; rook exposures receive one.
 - This is a search extension, not a prohibition on sacrifices. The continuation still decides whether compensation justifies the material loss.
 - Regression coverage includes a knight moving onto a square controlled by an enemy knight, alongside the existing rook and queen exposure cases.
+- Quiescence now also examines a small bounded set of quiet forcing moves: newly created queen/rook attacks and deflections of sole defenders. This improves coverage of zwischenzug-style ideas without expanding every quiet move.
