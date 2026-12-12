@@ -119,6 +119,16 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - The new regression suite checks a knight fork against king and queen, verifies legal-attack confirmation, and rejects illegal candidate moves. Motif labels remain search-ordering/diagnostic evidence, not proof that the target can be won after the opponent's best reply.
 
 
+
+## WGE Learning Core 1.0
+
+- Autonomous training now fingerprints the engine and training source files. A candidate is tied to that fingerprint and engine version; when either changes, the in-progress candidate is archived instead of mixing results from different engine generations.
+- Each training game contributes up to four spread-out positions (plies 8, 24, 40 and 56), rather than only two fixed samples. The bounded memory remains capped and deduplicates position IDs.
+- Review batches are selected with deterministic phase, actor and game diversity, reducing the chance that one long game or one position type dominates a batch. Up to 32 positions are reviewed per run by WGE and, when configured, Stockfish 19.
+- Parameter focus now requires repeated Stockfish-confirmed evidence (minimum six motif observations) before a motif influences the next candidate's parameter focus. Candidate promotion remains controlled by the independent paired-game SPRT; tactical exams and pattern counts cannot promote a candidate.
+- Reports now include source fingerprint, engine version, commit provenance, candidate archival status, sample coverage by phase/actor, and the evidence-backed adaptive focus list.
+- This is a more disciplined classical-engine training loop, not neural-network or NNUE training. It improves data selection and experiment hygiene; strength gains still require independent tournament evidence.
+
 ## WGE 0.60 · Middlegame Plan Diversity
 
 - Adds strategic-plan labels for central pawn breaks, central control, space expansion, outpost occupation, rook activity, king safety, minor development, and piece manoeuvres.
