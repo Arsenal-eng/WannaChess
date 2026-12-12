@@ -1,5 +1,13 @@
 # WannaChess
 
+## WGE 0.63 · Contextual Minor-Piece Intelligence
+
+- Compares knights and bishops against the current pawn structure, including closed/open centers, stable outposts, safe mobility, attacks on valuable pieces and endgame phase.
+- Scores light-square and dark-square bishops separately, including same-color pawn congestion, enemy same-color targets and blocked/open diagonals.
+- Adds a deliberately modest contextual term to evaluation so the engine does not blindly prefer one minor piece type.
+- Exposes `analyzeMinorPieceComparison(fen)` and `analyzeKnightDeployment(fen, color)` to compare a knight's safest legal retreat with its most active legal deployment. This is a positional heuristic, not a forced multi-ply proof.
+
+
 Шахматная игра WannaChess. Основная игра и WGE работают локально; режим Stockfish загружает браузерную WASM-сборку по сети при первом запуске.
 
 ## WGE 0.61 · Resilient Search Completion
