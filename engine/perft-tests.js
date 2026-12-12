@@ -1170,6 +1170,9 @@ export function runOpeningMinorPiecePlacementTests(engine=WGE) {
   const g8=sicilian.sides.b.knights.find(knight=>knight.square==='g8');
   const b8=sicilian.sides.b.knights.find(knight=>knight.square==='b8');
   const noHistory=engine.analyzeOpeningPiecePlacement(sicilianHistory[2],[],'b');
+  const sicilianSearch=engine.bestMove(sicilianHistory[2],{
+    depth:1,maxDepth:1,maxNodes:90000,timeMs:3000,useBook:false
+  });
   const cases=[
     ['recognizes Alekhine only from legal move history',alekhine.openingFamily==='Alekhine Defense'],
     ['identifies legal e5-pawn pressure on the f6 knight',!!f6&&f6.pawnAttackers>0&&f6.recommendation==='retreat-or-counterattack'],
@@ -1180,7 +1183,8 @@ export function runOpeningMinorPiecePlacementTests(engine=WGE) {
     ['does not guess a named opening without move history',noHistory.openingFamily==='unknown'],
     ['Alekhine guidance lists legal knight destinations, not an impossible ...Nb6 retreat from f6',alekhine.guidance.includes('...Nd5')&&alekhine.guidance.includes('...Nd7')&&!alekhine.guidance.includes('...b6')],
     ['Sicilian guidance distinguishes b8-knight ...Nc6/...Nd7 from g8-knight ...Nf6',sicilian.guidance.includes('...Nc6')&&sicilian.guidance.includes('...Nd7')&&sicilian.guidance.includes('...Nf6')],
-    ['reports bishop square colour and development choices',sicilian.sides.b.bishops.every(bishop=>['light','dark'].includes(bishop.squareColor)&&Array.isArray(bishop.candidates))]
+    ['reports bishop square colour and development choices',sicilian.sides.b.bishops.every(bishop=>['light','dark'].includes(bishop.squareColor)&&Array.isArray(bishop.candidates))],
+    ['opening search scores safe knight and bishop development candidates',Array.isArray(sicilianSearch.rootMinorDeploymentDiagnostics)&&sicilianSearch.rootMinorDeploymentDiagnostics.some(item=>['n','b'].includes(item.piece)&&Number.isFinite(item.bonus))]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(x=>x[0]),samples:{alekhine:{openingFamily:alekhine.openingFamily,f6},sicilian:{openingFamily:sicilian.openingFamily,g8,b8}}};
