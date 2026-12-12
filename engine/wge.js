@@ -1747,7 +1747,9 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     const positional=positionalExchangeIntel(p,m,exchange);
     return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical-safety;
   }
-  const checkBonus=inCheck(child,child.turn)?25000:0;
+  // A check is not automatically a good move. Keep routine checks ahead of
+  // quiet moves without letting easily parried checks dominate ordering.
+  const checkBonus=inCheck(child,child.turn)?6500:0;
   const cctBonus=ctx&&ctx.fastMode?0:cctMoveOrderBonus(p,child,p.turn);
   if(ctx && ctx.killers[ply]) {
     if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus-safety;
