@@ -1,4 +1,6 @@
 // Paired candidate-vs-Champion games: same opening, opposite candidate colors.
+// A 200-ply adjudication cap gives endgames substantially more time to resolve.
+export const TRAINING_MAX_PLIES = 200;
 export function trainingGameSetup(gameNo, openingCount) {
   if (!Number.isInteger(gameNo) || gameNo < 1) {
     throw new RangeError('gameNo must be a positive integer');
