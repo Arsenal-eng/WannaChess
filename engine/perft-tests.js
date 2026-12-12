@@ -1178,6 +1178,8 @@ export function runOpeningMinorPiecePlacementTests(engine=WGE) {
     ['does not invent pawn pressure on the undeveloped Sicilian g8 knight',!!g8&&g8.pawnAttackers===0],
     ['compares active and safer Sicilian development for both knights',!!g8&&!!b8&&!!g8.mostActiveMove&&!!b8.mostActiveMove],
     ['does not guess a named opening without move history',noHistory.openingFamily==='unknown'],
+    ['Alekhine guidance lists legal knight destinations, not an impossible ...Nb6 retreat from f6',alekhine.guidance.includes('...Nd5')&&alekhine.guidance.includes('...Nd7')&&!alekhine.guidance.includes('...b6')],
+    ['Sicilian guidance distinguishes b8-knight ...Nc6/...Nd7 from g8-knight ...Nf6',sicilian.guidance.includes('...Nc6')&&sicilian.guidance.includes('...Nd7')&&sicilian.guidance.includes('...Nf6')],
     ['reports bishop square colour and development choices',sicilian.sides.b.bishops.every(bishop=>['light','dark'].includes(bishop.squareColor)&&Array.isArray(bishop.candidates))]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
