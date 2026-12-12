@@ -2346,6 +2346,7 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   // audits are then spent only on the six strongest candidates, so they cannot
   // consume the deadline before the actual alpha-beta search begins.
   if(ctx&&!ctx.fastMode&&ply===0&&moves.length>6) {
+    const auditBatchStart=ctx.rootAuditOrderingMoves?.size||0;
     const previousDeferred=ctx.deferRootAudits;
     ctx.deferRootAudits=true;
     let preliminary;
@@ -2361,6 +2362,8 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
       try { return scoreOne(item.move,item.index); }
       finally { ctx.deferRootAudits=previous; }
     });
+    const batchCount=(ctx.rootAuditOrderingMoves?.size||0)-auditBatchStart;
+    ctx.rootSafetyAuditMaxBatch=Math.max(ctx.rootSafetyAuditMaxBatch||0,batchCount);
     return audited.sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
   }
   return moves.map((move,index)=>scoreOne(move,index))
@@ -2961,7 +2964,7 @@ function bestMove(fen=START_FEN, options={}) {
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
   return {move:best?uci(best):null,score,depth:completedDepth,emergencyFallback:completedDepth===0,
-    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootSafetyOrderingAuditCount:ctx.rootAuditOrderingMoves?.size||0,selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
+    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootSafetyOrderingAuditCount:ctx.rootSafetyAuditMaxBatch||0,rootSafetyOrderingAuditUniqueCount:ctx.rootAuditOrderingMoves?.size||0,selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
