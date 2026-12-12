@@ -415,6 +415,24 @@ export function runCaptureRecaptureExtensionTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),sample:result};
 }
 
+export function runExchangeAwareQuiescenceTests(engine = WGE) {
+  const losingCaptureFen='r3k3/p7/8/8/8/8/8/R3K3 w - - 0 1';
+  const base=engine.evaluate(engine.position(losingCaptureFen));
+  const losing=engine.analyzeQuiescence(losingCaptureFen,base+300,Infinity);
+  const checkFen='k3r3/8/8/8/8/8/4Q3/4K3 w - - 0 1';
+  const checked=engine.analyzeQuiescence(checkFen,5000,Infinity);
+  const cases=[
+    ['recognizes a clearly losing rook capture after legal recapture analysis',
+      losing.quiescenceSeePruned>0&&losing.quiescenceSeeSamples.some(x=>x.move==='a1a7'&&x.see< -150)],
+    ['does not prune captures while the side to move is in check',
+      checked.quiescenceSeePruned===0],
+    ['reports finite quiescence scores and preserves source FEN',
+      Number.isFinite(losing.score)&&losing.fen===losingCaptureFen&&checked.fen===checkFen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),losingCapture:losing,checkEvasion:checked};
+}
+
 export function runQuietCheckQuiescenceTests(engine = WGE) {
   const fen='6k1/8/8/8/8/8/5PPP/4R1K1 w - - 0 1';
   const result=engine.bestMove(fen,{depth:2,timeMs:1800,maxNodes:50000,useBook:false});
@@ -910,6 +928,7 @@ export function runAllWGETests(engine = WGE) {
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
     searchTreeTacticalExtensions: runSearchTreeTacticalExtensionTests(engine),
     captureRecaptureExtensions: runCaptureRecaptureExtensionTests(engine),
+    exchangeAwareQuiescence: runExchangeAwareQuiescenceTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
