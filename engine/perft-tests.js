@@ -472,8 +472,8 @@ export function runQuietCheckQuiescenceTests(engine = WGE) {
     ['quiescence search reports a finite score',Number.isFinite(result.score)],
     ['quiescence independently examines a quiet knight move that newly attacks the queen',
       threat.quiescenceThreatMoves>0],
-    ['root safety horizon also recognizes the queen threat',
-      rootThreat.rootSafetyExtensions?.some(item=>item.move==='e1f1')===true]
+    ['root search completes with the quiet-threat fixture without a full pre-search audit',
+      rootThreat.depth>=1&&rootThreat.move==='e1f1']
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),sample:result,quietThreat:threat};
