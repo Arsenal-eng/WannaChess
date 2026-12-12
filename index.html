@@ -252,7 +252,7 @@ async function playWGE(){
   }
 }
 
-let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaSfWorker=null,arenaSfReady=false,arenaSfReadyPromise=null,arenaSfWaiters=[],arenaSfLastNodes=0,arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0,arenaMode='wge';
+let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaSfWorker=null,arenaSfReady=false,arenaSfReadyPromise=null,arenaSfWaiters=[],arenaSfLastNodes=0,arenaSfLastLine='',arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0,arenaMode='wge';
 const arenaStatsEl=document.getElementById('arenaStats'),arenaLogEl=document.getElementById('arenaLog');
 function arenaResult(){
  const ms=legal(game);
@@ -282,11 +282,12 @@ function arenaStopStockfish(){
  for(const waiter of pending){clearTimeout(waiter.timer);waiter.reject(new Error('Stockfish остановлен'));}
 }
 function arenaStopAllWorkers(){arenaStopWorker();arenaStopStockfish();}
-function arenaSfWaitFor(predicate,timeoutMs=30000){
+function arenaSfWaitFor(predicate,timeoutMs=30000,waitingFor='ответ'){
  return new Promise((resolve,reject)=>{
   const waiter={predicate,resolve,reject,timer:setTimeout(()=>{
    const i=arenaSfWaiters.indexOf(waiter);if(i>=0)arenaSfWaiters.splice(i,1);
-   reject(new Error('Тайм-аут ответа Stockfish'));
+   const last=arenaSfLastLine?' Последний ответ: '+arenaSfLastLine:' Ответов от движка не было.';
+   reject(new Error('Тайм-аут: Stockfish не прислал '+waitingFor+' за '+Math.round(timeoutMs/1000)+' с.'+last));
   },timeoutMs)};
   arenaSfWaiters.push(waiter);
  });
@@ -294,11 +295,15 @@ function arenaSfWaitFor(predicate,timeoutMs=30000){
 function arenaSfHandleMessage(event){
  const raw=event.data;
  const line=typeof raw==='string'?raw:(raw&&raw.type==='loader-ready'?'__loader-ready__':(raw&&typeof raw.line==='string'?raw.line:''));
+ if(raw&&raw.type==='error'){
+  arenaSfFail(new Error(line||'Stockfish сообщил об ошибке без подробностей'));
+  return;
+ }
  if(!line)return;
- if(line.startsWith('Stockfish download failed:')||line.startsWith('Stockfish loader failed:')){arenaSfFail(new Error(line));return;}
+ arenaSfLastLine=line;
  if(line.startsWith('info ')){
-  const depth=Number((line.match(/\bdepth (\d+)/)||[])[1]||0);
-  const nodes=Number((line.match(/\bnodes (\d+)/)||[])[1]||0);
+  const depth=Number((line.match(/\\bdepth (\\d+)/)||[])[1]||0);
+  const nodes=Number((line.match(/\\bnodes (\\d+)/)||[])[1]||0);
   if(nodes)arenaSfLastNodes=nodes;
   if(depth||nodes)arenaStatsEl.textContent='WGE vs Stockfish 19 Lite · чёрные думают · глубина '+depth+' · узлов '+nodes.toLocaleString('ru-RU')+' · ходов '+arenaPly;
  }
@@ -314,14 +319,21 @@ function arenaSfFail(error){
 async function arenaSfEnsure(){
  if(arenaSfReady&&arenaSfWorker)return;
  if(arenaSfReadyPromise)return arenaSfReadyPromise;
+ arenaSfLastLine='';
  arenaSfReadyPromise=(async()=>{
   const worker=new Worker('./engine/stockfish-bridge.js');
   arenaSfWorker=worker;
   worker.onmessage=arenaSfHandleMessage;
-  worker.onerror=event=>arenaSfFail(new Error(event.message||'Ошибка загрузки Stockfish'));
-  let response=arenaSfWaitFor(line=>line==='__loader-ready__',60000);await response;
-  response=arenaSfWaitFor(line=>line==='uciok',45000);worker.postMessage('uci');await response;
-  response=arenaSfWaitFor(line=>line==='readyok',30000);worker.postMessage('isready');await response;
+  worker.onerror=event=>arenaSfFail(new Error('Ошибка Worker Stockfish: '+(event.message||'неизвестная ошибка')));
+  worker.onmessageerror=()=>arenaSfFail(new Error('Не удалось прочитать сообщение от Worker Stockfish'));
+  let response=arenaSfWaitFor(line=>line==='__loader-ready__',60000,'готовность WASM');
+  await response;
+  response=arenaSfWaitFor(line=>line==='uciok',45000,'uciok');
+  worker.postMessage('uci');
+  await response;
+  response=arenaSfWaitFor(line=>line==='readyok',30000,'readyok');
+  worker.postMessage('isready');
+  await response;
   arenaSfReady=true;
  })();
  try{await arenaSfReadyPromise;}catch(error){arenaStopStockfish();throw error;}
@@ -331,7 +343,7 @@ async function arenaStockfishMove(position,token){
  if(token!==arenaToken||!arenaActive)throw new Error('Партия остановлена');
  const depth=Number(document.getElementById('arenaDepth').value);
  arenaSfLastNodes=0;
- const bestMovePromise=arenaSfWaitFor(line=>line.startsWith('bestmove '),90000);
+ const bestMovePromise=arenaSfWaitFor(line=>line.startsWith('bestmove '),90000,'bestmove');
  arenaSfWorker.postMessage('position fen '+gameToFEN(position));
  arenaSfWorker.postMessage('go depth '+depth);
  const line=await bestMovePromise;
