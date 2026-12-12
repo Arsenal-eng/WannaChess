@@ -1191,6 +1191,62 @@ export function runQueenSafetyRegressionTests(engine=WGE) {
     queenHanging:report.white.vulnerable.find(piece=>piece.square==='f6')};
 }
 
+export function runRecordedGameTacticalSafetyTests(engine=WGE) {
+  const replay=sequence=>{
+    let fen=engine.startFEN;
+    for(const move of sequence) {
+      const next=engine.play(fen,move);
+      requireTest(!!next,'recorded-game fixture move is legal: '+move);
+      fen=engine.toFEN(next);
+    }
+    return fen;
+  };
+  const beforeBf4=replay(['e2e4','c7c5','d2d3','e7e5','b1c3','b8c6']);
+  const bishopChoice=engine.bestMove(beforeBf4,{
+    depth:1,maxDepth:1,maxNodes:120000,timeMs:3500,useBook:false
+  });
+  requireTest(bishopChoice.move!=='c1f4',
+    'engine refuses the recorded Bf4 bishop donation to exf4');
+
+  const beforeRe6=replay([
+    'e2e4','c7c5','d2d3','e7e5','b1c3','b8c6','c1f4','e5f4',
+    'g1f3','d7d6','d2d4','c5d4','c3d4','c6d4','d1d4','d8a5',
+    'd4f6','g8f6','e1c1','a5c3','b2c3','f6e4','d1e1','d7d5',
+    'f2f3','f8a3','c1d1','e8g8','f3e4','f8d8','e4d5','d8d5',
+    'f1d3','c8g4','d1d2','d5d3','c2d3','f4f3','h1g1','f3f2'
+  ]);
+  const promotionThreat=engine.bestMove(beforeRe6,{
+    depth:2,maxDepth:2,maxNodes:220000,timeMs:5000,useBook:false
+  });
+  requireTest(promotionThreat.move!=='e1e6',
+    'engine does not ignore the immediate ...fxg1=Q promotion threat');
+
+  const beforePromotion=engine.play(beforeRe6,'e1e6');
+  requireTest(!!beforePromotion,'recorded Re6 fixture move is legal for the follow-up test');
+  const afterPromotion=engine.play(engine.toFEN(beforePromotion),'f2g1q');
+  requireTest(!!afterPromotion,'recorded promotion capture is legal');
+  const re8Position=engine.toFEN(afterPromotion);
+  const re8Choice=engine.bestMove(re8Position,{
+    depth:2,maxDepth:2,maxNodes:220000,timeMs:5000,useBook:false
+  });
+  requireTest(re8Choice.move!=='e6e8',
+    'engine avoids the recorded rook move into the a8-rook capture line');
+
+  const afterRxe8=engine.play(re8Position,'e6e8');
+  requireTest(!!afterRxe8,'recorded Re8 fixture move is legal for the mate test');
+  const afterBlackRook=engine.play(engine.toFEN(afterRxe8),'a8e8');
+  requireTest(!!afterBlackRook,'recorded ...Rxe8 fixture move is legal');
+  const mateThreatPosition=engine.toFEN(afterBlackRook);
+  const mateThreat=engine.bestMove(mateThreatPosition,{
+    depth:2,maxDepth:2,maxNodes:220000,timeMs:5000,useBook:false
+  });
+  requireTest(mateThreat.move!=='h2h3',
+    'engine avoids allowing the recorded ...Qxg2 mate in one');
+  return {passed:true,bishopChoice:bishopChoice.move,
+    promotionThreat:promotionThreat.move,re8Choice:re8Choice.move,
+    mateThreat:mateThreat.move};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
@@ -1221,6 +1277,7 @@ export function runAllWGETests(engine = WGE) {
     rootAuditBudget: runRootAuditBudgetTests(engine),
     preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
     queenSafetyRegression: runQueenSafetyRegressionTests(engine),
+    recordedGameTacticalSafety: runRecordedGameTacticalSafetyTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
