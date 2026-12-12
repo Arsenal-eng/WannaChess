@@ -1210,7 +1210,7 @@ export function runRecordedGameTacticalSafetyTests(engine=WGE) {
 
   const beforeRe6=replay([
     'e2e4','c7c5','d2d3','e7e5','b1c3','b8c6','c1f4','e5f4',
-    'g1f3','d7d6','d3d4','c5d4','c3d4','c6d4','d1d4','d8a5',
+    'g1f3','d7d6','d3d4','c5d4','f3d4','c6d4','d1d4','d8a5',
     'd4f6','g8f6','e1c1','a5c3','b2c3','f6e4','d1e1','d6d5',
     'f2f3','f8a3','c1d1','e8g8','f3e4','f8d8','e4d5','d8d5',
     'f1d3','c8g4','d1d2','d5d3','c2d3','f4f3','h1g1','f3f2'
