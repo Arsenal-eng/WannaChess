@@ -1300,28 +1300,46 @@ function see(p,m) {
 // Legal-move SEE for selective quiescence pruning. Every recapture is generated
 // legally, so pinned attackers and illegal king captures cannot falsely justify
 // throwing away a capture.
+// Bounded minimax SEE. Unlike the old least-attacker line, this explores
+// alternative legal recaptures and lets each side decline an unfavourable
+// continuation. This matters when several pieces attack the same square.
+function legalExchangeContinuation(p,target,occupantValue,depth,budget) {
+  if(depth>=10||budget.nodes>=192)return 0;
+  const checked=inCheck(p);
+  const moves=legal(p);
+  if(!moves.length)return 0;
+  const recaptures=moves.filter(move=>move.to===target);
+  // If in check and another legal evasion exists, the local exchange is
+  // interrupted. Do not pretend the side is forced to recapture on target.
+  if(checked&&moves.some(move=>move.to!==target))return 0;
+  if(!recaptures.length)return 0;
+  let best=checked?-Infinity:0;
+  for(const reply of recaptures) {
+    if(budget.nodes>=192)break;
+    budget.nodes++;
+    const moving=p.board[reply.from];
+    const promotionGain=reply.promo?VALUES[reply.promo]-VALUES.p:0;
+    const immediate=occupantValue+promotionGain;
+    const child=make(p,reply);
+    const nextOccupant=child.board[target];
+    const future=legalExchangeContinuation(child,target,VALUES[nextOccupant.toLowerCase()],depth+1,budget);
+    const net=immediate-future;
+    if(net>best)best=net;
+    // In a non-check position, declining the exchange is always available.
+    if(!checked&&best<=0)best=0;
+  }
+  return Number.isFinite(best)?Math.max(0,best):0;
+}
 function legalStaticExchange(p,move) {
   const victim=move.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[move.to];
-  const gains=[victim==='.'?0:VALUES[victim.toLowerCase()]];
-  if(move.promo)gains[0]+=VALUES[move.promo]-VALUES.p;
-  let positionAfter=make(p,move), occupant=positionAfter.board[move.to], depth=0;
-  while(depth<30) {
-    const recaptures=legal(positionAfter).filter(reply=>reply.to===move.to);
-    if(!recaptures.length)break;
-    recaptures.sort((a,b)=>VALUES[positionAfter.board[a.from].toLowerCase()]-
-      VALUES[positionAfter.board[b.from].toLowerCase()]);
-    const reply=recaptures[0];
-    depth++;
-    gains[depth]=VALUES[occupant.toLowerCase()]-gains[depth-1]+
-      (reply.promo?VALUES[reply.promo]-VALUES.p:0);
-    positionAfter=make(positionAfter,reply);
-    occupant=positionAfter.board[move.to];
-  }
-  while(depth>0) {
-    gains[depth-1]=-Math.max(-gains[depth-1],gains[depth]);
-    depth--;
-  }
-  return gains[0];
+  if(victim==='.'&&!move.promo)return 0;
+  const initial=(victim==='.'?0:VALUES[victim.toLowerCase()])+
+    (move.promo?VALUES[move.promo]-VALUES.p:0);
+  const after=make(p,move),occupant=after.board[move.to];
+  if(occupant==='.')return initial;
+  const budget={nodes:0};
+  const reply=legalExchangeContinuation(after,move.to,VALUES[occupant.toLowerCase()],0,budget);
+  return initial-reply;
 }
 // Evaluate whether a move leaves the moved piece available for a profitable
 // capture. Search then decides whether the resulting position compensates.
@@ -3238,13 +3256,13 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.71.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   analyzeAttackersTo:(fen,square,color)=>{const p=typeof fen==='string'?position(fen):clone(fen);if(!/^[a-h][1-8]$/.test(square)||!['w','b'].includes(color))return [];const sq=(8-Number(square[1]))*16+(square.charCodeAt(0)-97);return attackersTo(p,sq,color).map(item=>({...item,square:sqName(item.square)}));},
   getEvaluationParameters, setEvaluationParameters,
-   analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeTacticalSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,legalTacticalSafetyProfile(pos,side)]));}, analyzeDefensiveIntegrity, analyzeEndgamePlan,
+   analyzeStaticExchange:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const m=legal(p).find(item=>uci(item)===move);return m?{move,score:legalStaticExchange(p,m),fen:toFEN(p)}:null;}, analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeTacticalSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,legalTacticalSafetyProfile(pos,side)]));}, analyzeDefensiveIntegrity, analyzeEndgamePlan,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   analyzeStrategicPlanMove:(fen,move,history=[])=>{
     const p=typeof fen==='string'?position(fen):clone(fen);
