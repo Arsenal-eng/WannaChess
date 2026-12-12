@@ -88,6 +88,17 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
 self.onmessage = event => {
   try {
     const data=event.data||{};
+    if(data.kind==='positionEvaluation') {
+      const result=WGE.bestMove(data.fen,{
+        depth:3,maxNodes:35000,timeMs:450,useBook:false,fastMode:true
+      });
+      const sideToMove=data.fen.split(' ')[1]==='b'?'b':'w';
+      const blackAdvantage=sideToMove==='b'?result.score:-result.score;
+      self.postMessage({type:'positionEvaluation',result:{
+        blackAdvantage,depth:result.depth,move:result.move,nodes:result.nodes
+      }});
+      return;
+    }
     if(data.kind==='analyzeMove') {
       self.postMessage({type:'analysis',result:analyzeMove(data.beforeFen,data.afterFen,data.uci,data.options||{})});
       return;
