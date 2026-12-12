@@ -12,7 +12,7 @@
 - Corrected adaptive-learning labels: phase coverage now uses the engine's 24-unit material phase, and Stockfish focus is learned from motifs in the played-move refutation rather than motifs in the best alternative line.
 - Stockfish teacher reports now store both best-line and played-line tactical motifs; the training workflow's review-count message matches its actual 32-position setting.
 
-## WGE 0.68.2 · Opening-aware minor-piece guidance correction
+## WGE 0.68.3 · Opening-aware minor-piece guidance correction
 
 - Keyed root mate-threat caching by the full FEN, including move counters, to avoid stale-position collisions.
 - Added opening-aware knight and bishop deployment analysis. It compares legal candidate squares by legal pawn pressure, legal attackers and defenders, safe mobility, central influence and tactical targets.
