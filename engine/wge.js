@@ -1966,15 +1966,12 @@ function captureRecaptureExtension(p,move,child,depth,budget) {
   if(budget<=0||depth>4||depth<1)return null;
   const isCapture=p.board[move.to]!=='.'||move.flags==='ep';
   if(!isCapture)return null;
-  // Extend only when the opponent has a legal recapture and the original
-  // mover has a legal recapture back on the same square. This resolves the
-  // exchange sequence instead of blindly extending every capture.
+  // Extend only when the opponent has a legal recapture on the capture
+  // square. One extra ply lets the search see that reply instead of ending
+  // immediately after the first capture.
   for(const reply of legal(child)) {
-    if(reply.to!==move.to)continue;
-    const afterReply=make(child,reply);
-    const recapture=legal(afterReply).find(next=>next.to===move.to);
-    if(recapture)return {square:sqName(move.to),reply:uci(reply),
-      recapture:uci(recapture),extraPlies:1};
+    if(reply.to===move.to)
+      return {square:sqName(move.to),reply:uci(reply),extraPlies:1};
   }
   return null;
 }
