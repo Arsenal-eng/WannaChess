@@ -815,6 +815,22 @@ export function runTrainingMemoryTests() {
   return {passed:true,checks:cases.map(([name])=>name),summary,legacyId:legacy.pending[0].id};
 }
 
+export function runTacticalMotifRecognitionTests(engine = WGE) {
+  const forkFen='4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1';
+  const fork=engine.analyzeTactics(forkFen,'f5d6');
+  const illegal=engine.analyzeTactics(forkFen,'a1a8');
+  const cases=[
+    ['recognizes a legal knight fork against king and queen',
+      !!fork&&fork.motifs.givesCheck&&fork.motifs.fork.some(x=>x.kind==='king-and-piece')&&
+      fork.motifs.legalForkTargets.includes('f7')],
+    ['reports only legal attackers for fork targets',
+      !!fork&&fork.motifs.fork.length>0&&fork.motifs.motifConfidence==='confirmed-by-legal-attack'],
+    ['rejects illegal motif candidates before analysis',illegal===null]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),sample:fork};
+}
+
 export function runTacticalTrainingTests(engine = WGE) {
   const forkFen='4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1';
   const line=analyzeTacticalLine(engine,forkFen,['f5d6']);
@@ -962,7 +978,8 @@ export function runAllWGETests(engine = WGE) {
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
-    tacticalTraining: runTacticalTrainingTests(engine),
+    tacticalMotifRecognition: runTacticalMotifRecognitionTests(engine),
+     tacticalTraining: runTacticalTrainingTests(engine),
     adaptiveCurriculum: runAdaptiveCurriculumTests(engine),
     stockfishTeacher: runStockfishTeacherTests(),
     teacherLibrary: runTeacherLibraryTests(engine),
