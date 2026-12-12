@@ -1889,36 +1889,34 @@ function rootSafetyExtensionForAudit(audit,depth) {
 // Count only attacks that survive a king-safety legality test. The target
 // is temporarily removed so the attacking piece can be tested as a capture.
 function legalAttackersTo(p,target,side) {
+  const board=p.board,victim=board[target];
+  if(victim==='.'||colorOf(victim)===side)return [];
   const attackers=[];
-  const victim=p.board[target];
-  if(victim==='.'||colorOf(victim)===side)return attackers;
-  for(let from=0;from<128;from++) {
-    if(!inside(from)){from+=7;continue;}
-    const pc=p.board[from];
-    if(pc==='.'||colorOf(pc)!==side||!pieceAttacksSquare(p.board,from,target,pc))continue;
-    const test=clone(p);
-    test.board[target]='.';
-    test.board[from]='.';
-    test.board[target]=pc;
-    test.turn=side;
-    if(!inCheck(test,side))attackers.push({square:sqName(from),piece:pc.toLowerCase()});
+  for(const candidate of attackersTo(p,target,side)) {
+    const from=candidate.square,pc=board[from],captured=board[target];
+    board[from]='.';
+    board[target]=pc;
+    const safe=!inCheck(p,side);
+    board[from]=pc;
+    board[target]=captured;
+    if(safe)attackers.push({square:sqName(from),piece:candidate.piece});
   }
   return attackers;
 }
 function legalDefendersOf(p,target,side) {
+  const board=p.board,victim=board[target];
+  if(victim==='.'||colorOf(victim)!==side)return [];
   const defenders=[];
-  const victim=p.board[target];
-  if(victim==='.'||colorOf(victim)!==side)return defenders;
-  for(let from=0;from<128;from++) {
-    if(!inside(from)){from+=7;continue;}
-    const pc=p.board[from];
-    if(pc==='.'||colorOf(pc)!==side||!pieceAttacksSquare(p.board,from,target,pc))continue;
-    const test=clone(p);
-    test.board[target]='.';
-    test.board[from]='.';
-    test.board[target]=pc;
-    test.turn=side;
-    if(!inCheck(test,side))defenders.push({square:sqName(from),piece:pc.toLowerCase()});
+  for(const candidate of attackersTo(p,target,side)) {
+    const from=candidate.square;
+    if(from===target)continue;
+    const pc=board[from],captured=board[target];
+    board[from]='.';
+    board[target]=pc;
+    const safe=!inCheck(p,side);
+    board[from]=pc;
+    board[target]=captured;
+    if(safe)defenders.push({square:sqName(from),piece:candidate.piece});
   }
   return defenders;
 }
@@ -3282,7 +3280,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.2', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.3', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
