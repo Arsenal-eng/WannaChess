@@ -252,3 +252,7 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 
 ### WGE 0.72.6: cached pin maps
 - Tactical safety and defensive-structure profiles now build each side's absolute-pin map once per position/profile and reuse it for every pressured target, rather than rescanning the king rays for each piece.
+
+
+### WGE 0.72.7: shared tactical safety data
+- Evaluation now computes both sides' pin maps once per position, shares candidate attack lists between legal filtering and safety scoring, and avoids a separate preliminary ray scan for every pressured piece.
