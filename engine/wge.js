@@ -2560,10 +2560,15 @@ function bestMove(fen=START_FEN, options={}) {
         const candidateScore=-search(make(p,candidate),Math.max(0,completedDepth-1),
           -Infinity,Infinity,tt,ctx,1,true);
         const lossCp=Math.max(0,score-candidateScore);
+        const repeat=openingRepeatPenalty(p,candidate,ctx.openingMoveHistory);
+        const repeatCostCp=repeat.repeatCount?Math.min(30,18*repeat.repeatCount):
+          repeat.reason==='same-piece-backtrack'?12:0;
+        const effectiveLossCp=lossCp+repeatCostCp;
         const marginCp=55;
-        const accepted=lossCp<=marginCp;
+        const accepted=effectiveLossCp<=marginCp;
         openingVariety={move:openingPick.move,name:openingPick.name,
-          candidateScore,bestScore:score,lossCp,marginCp,accepted};
+          candidateScore,bestScore:score,lossCp,repeatCostCp,effectiveLossCp,
+          marginCp,accepted,repeatReason:repeat.reason};
         if(accepted) { best=candidate; score=candidateScore; }
       } catch(error) {
         if(error.message!=='WGE_SEARCH_LIMIT')throw error;
@@ -2577,6 +2582,8 @@ function bestMove(fen=START_FEN, options={}) {
   }
   const exposure=best?sacrificeExposure(p,best):null;
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
+  if(best&&openingVariety?.accepted)
+    storeTT(tt,hash(p),{depth:completedDepth,score,flag:'exact',move:best});
   const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
