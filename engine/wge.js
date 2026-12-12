@@ -2578,7 +2578,8 @@ function bestMove(fen=START_FEN, options={}) {
     }
   } else if(best&&openingPick&&openingPick.move===uci(best)) {
     openingVariety={move:openingPick.move,name:openingPick.name,
-      bestScore:score,candidateScore:score,lossCp:0,marginCp:55,accepted:true};
+      bestScore:score,candidateScore:score,lossCp:0,repeatCostCp:0,
+      effectiveLossCp:0,marginCp:55,accepted:true,repeatReason:null};
   }
   const exposure=best?sacrificeExposure(p,best):null;
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
