@@ -831,6 +831,29 @@ export function runTacticalMotifRecognitionTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),sample:fork};
 }
 
+export function runTacticalMotifSearchIntegrationTests(engine = WGE) {
+  const forkFen='4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1';
+  const fork=engine.analyzeTactics(forkFen,'f5d6');
+  const quietFen='4k3/8/8/8/8/8/8/R3K3 w - - 0 1';
+  const quiet=engine.analyzeTactics(quietFen,'a1a2');
+  const search=engine.bestMove(forkFen,{
+    depth:2,maxDepth:2,maxNodes:60000,timeMs:2500,useBook:false
+  });
+  const cases=[
+    ['legal fork is represented in the expanded tactical audit',
+      !!fork&&fork.tacticalAudit.forks.some(x=>x.kind==='king-and-piece')],
+    ['fork audit contributes a bounded positive ordering bonus',
+      !!fork&&fork.tacticalAudit.bonus>0&&fork.tacticalAudit.bonus<=12000],
+    ['quiet move with no tactical motif receives no motif bonus',
+      !!quiet&&quiet.tacticalAudit.bonus===0],
+    ['root search exposes motif audits without changing legal move validity',
+      !!search&&!!search.move&&engine.legalMoves(forkFen).some(x=>x.uci===search.move)&&
+      Array.isArray(search.rootTacticalMotifAudits)]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),fork:fork&&fork.tacticalAudit,search:{move:search.move,depth:search.depth,audits:search.rootTacticalMotifAudits}};
+}
+
 export function runTacticalTrainingTests(engine = WGE) {
   const forkFen='4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1';
   const line=analyzeTacticalLine(engine,forkFen,['f5d6']);
@@ -979,6 +1002,7 @@ export function runAllWGETests(engine = WGE) {
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
     tacticalMotifRecognition: runTacticalMotifRecognitionTests(engine),
+    tacticalMotifSearchIntegration: runTacticalMotifSearchIntegrationTests(engine),
      tacticalTraining: runTacticalTrainingTests(engine),
     adaptiveCurriculum: runAdaptiveCurriculumTests(engine),
     stockfishTeacher: runStockfishTeacherTests(),
