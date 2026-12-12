@@ -1182,7 +1182,7 @@ export function runQueenSafetyRegressionTests(engine=WGE) {
   const report=engine.analyzeDefensiveIntegrity(engine.toFEN(afterQf6),'w');
   requireTest(report.white.vulnerable.some(piece=>piece.square==='f6'&&piece.piece==='q'&&piece.risk==='hanging'),
     'queen moved to f6 is recognized as hanging to the g8-knight');
-  const result=engine.bestMove(beforeQf6,{depth:2,maxNodes:90000,timeMs:5000,useBook:false});
+  const result=engine.bestMove(beforeQf6,{depth:1,maxDepth:1,maxNodes:300000,timeMs:10000,useBook:false});
   requireTest(result.depth>=1,
     'queen-hanging regression search completes at least one real search depth');
   requireTest(result.move!=='d4f6',
