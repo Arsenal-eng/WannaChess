@@ -71,6 +71,8 @@ The autonomous trainer now uses one-factor-at-a-time candidate generation: each 
 - SPRT и benchmark не заменяют внешние рейтинговые листы. Для сопоставления с CCRL нужны одинаковые условия, достаточно партий и независимый контрольный набор.
 
 
+- WGE 0.55.0 Exchange-Aware Quiescence: взятия в quiescence сортируются с учётом SEE. Явно проигрышное взятие может быть отсечено только при одновременном выполнении консервативной delta-границы и отрицательного legal-SEE; легальные размены учитывают связанные фигуры и ограничения короля. Отсечение отключено при шахе, превращении и взятиях с шахом. Диагностика: `quiescenceSeePruned`, `quiescenceSeeSamples`; публичный `analyzeQuiescence()` позволяет проверять поведение отдельно.
+
 ## WGE 0.51 · Tactical Exposure Extension
 
 - Root search now extends lines when a moved knight, bishop, rook or queen can be legally captured for a positive static-exchange gain.
