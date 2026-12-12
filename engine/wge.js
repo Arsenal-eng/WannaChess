@@ -1592,7 +1592,8 @@ function tacticalMotifAudit(before,after,move) {
   const deflections=deflectionTargets(before,after,side).map(sqName);
   const givesCheck=inCheck(after,foe);
   const forkBonus=Math.min(7000,forkKinds.reduce((n,x)=>n+(x.kind==='king-and-piece'?5000:3500),0));
-  const pinBonus=Math.min(3500,pins.length*1800);
+  const pinCount=Array.isArray(pins)?pins.length:(Number(pins)||0);
+  const pinBonus=Math.min(3500,pinCount*1800);
   const overloadBonus=Math.min(4000,overloads.reduce((n,x)=>n+(x.newlyAttacked?2600:1300),0));
   const discoveredBonus=Math.min(2500,discoveredAttacks.length*1200);
   const bonus=Math.min(12000,forkBonus+pinBonus+overloadBonus+discoveredBonus);
