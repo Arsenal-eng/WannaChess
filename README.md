@@ -112,7 +112,13 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - The new regression suite checks a knight fork against king and queen, verifies legal-attack confirmation, and rejects illegal candidate moves. Motif labels remain search-ordering/diagnostic evidence, not proof that the target can be won after the opponent's best reply.
 
 
-## WGE 0.58 · Tactical Motifs in Root Search
+## WGE 0.59 · Evaluated Opening Diversity
+
+- The opening lottery now influences the actual root move: WGE re-searches its selected repertoire candidate with a full window and plays it only when its score is within 55 centipawns of the best searched move.
+- A clearly inferior book move is rejected; search-budget exhaustion also falls back to the best completed search result. This is controlled variety, not blind randomness.
+- Results expose `openingVariety` with the candidate score, best score, centipawn loss, safety margin and acceptance reason. Deterministic `openingRoll` values make the selection reproducible in regression tests.
+
+
 
 - WGE 0.58.1 fixes confidence classification for newly created pins: pin diagnostics are numeric, so pin-only motifs now correctly receive the confirmed-motif label. A dedicated regression fixture verifies a rook-line pin created by moving a bishop off the file.
 
