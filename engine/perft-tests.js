@@ -903,6 +903,32 @@ export function runAdaptiveCurriculumTests(engine = WGE) {
 }
 
 
+export function runOpeningDiversityTests(engine = WGE) {
+  const first=engine.bestMove(engine.startFEN,{
+    depth:1,maxDepth:1,maxNodes:50000,timeMs:2500,openingRoll:0
+  });
+  const second=engine.bestMove(engine.startFEN,{
+    depth:1,maxDepth:1,maxNodes:50000,timeMs:2500,openingRoll:0.999
+  });
+  const cases=[
+    ['opening lottery exposes distinct repertoire candidates for deterministic rolls',
+      first.openingBookMove==='d2d4'&&second.openingBookMove==='e2e4'],
+    ['selected repertoire candidate is evaluated rather than blindly forced',
+      !!first.openingVariety&&Number.isFinite(first.openingVariety.bestScore)&&
+      (first.openingVariety.accepted
+        ? first.move===first.openingBookMove&&first.openingVariety.lossCp<=first.openingVariety.marginCp
+        : first.move!==first.openingBookMove&&
+          (first.openingVariety.reason==='search-budget-exhausted'||
+           first.openingVariety.lossCp>first.openingVariety.marginCp))],
+    ['accepted opening variation never exceeds its centipawn safety margin',
+      !first.openingVariety?.accepted||first.openingVariety.lossCp<=55]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),
+    first:{move:first.move,openingBookMove:first.openingBookMove,openingVariety:first.openingVariety},
+    second:{move:second.move,openingBookMove:second.openingBookMove,openingVariety:second.openingVariety}};
+}
+
 export function runRepetitionAwareSearchTests(engine = WGE) {
   const root=engine.startFEN;
   const repeatedChild=engine.toFEN(engine.play(root,'e2e4'));
@@ -1013,6 +1039,7 @@ export function runAllWGETests(engine = WGE) {
     stockfishTeacher: runStockfishTeacherTests(),
     teacherLibrary: runTeacherLibraryTests(engine),
     sprt: runSprtTests(),
+    openingDiversity: runOpeningDiversityTests(engine),
     repetitionAwareSearch: runRepetitionAwareSearchTests(engine)
   };
 }
