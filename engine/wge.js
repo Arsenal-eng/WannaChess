@@ -64,6 +64,38 @@ function attacked(p, sq, by) {
   for (const d of KING) { const s=sq+d; if (inside(s) && b[s] === (by==='w'?'K':'k')) return true; }
   return false;
 }
+function attackersTo(p,sq,by) {
+  const b=p.board,found=[],pawnSource=by==='w'?16:-16;
+  const add=from=>{
+    if(inside(from)){
+      const piece=b[from];
+      if(piece!=='.'&&colorOf(piece)===by)found.push({square:from,piece:piece.toLowerCase()});
+    }
+  };
+  for(const df of [-1,1]) {
+    const from=sq+pawnSource+df;
+    if(inside(from)&&b[from]===(by==='w'?'P':'p'))add(from);
+  }
+  for(const d of KNIGHT) {
+    const from=sq-d;
+    if(inside(from)&&b[from]===(by==='w'?'N':'n'))add(from);
+  }
+  for(const d of KING) {
+    const from=sq-d;
+    if(inside(from)&&b[from]===(by==='w'?'K':'k'))add(from);
+  }
+  for(const [dirs,chars] of [[BISHOP,'bq'],[ROOK,'rq']]) {
+    for(const d of dirs) {
+      for(let from=sq+d;inside(from);from+=d) {
+        const pc=b[from];
+        if(pc==='.')continue;
+        if(colorOf(pc)===by&&chars.includes(pc.toLowerCase()))add(from);
+        break;
+      }
+    }
+  }
+  return found;
+}
 function kingSquare(p, c) { return p.board.findIndex(x => x === (c==='w'?'K':'k')); }
 function inCheck(p,c=p.turn) { const k=kingSquare(p,c); return k>=0 && attacked(p,k,enemy(c)); }
 
@@ -792,14 +824,11 @@ function evaluate(p) {
     const pc=p.board[sq];
     if(pc==='.' || pc.toLowerCase()==='p' || pc.toLowerCase()==='k') continue;
     const c=colorOf(pc), foe=enemy(c), sign=c==='w'?1:-1, value=VALUES[pc.toLowerCase()];
-    let attackers=0,defenders=0,leastEnemy=Infinity,leastFriend=Infinity;
-    for(let from=0;from<128;from++) {
-      if(!inside(from)){from+=7;continue;}
-      const unit=p.board[from];
-      if(unit==='.'||from===sq||!pieceAttacksSquare(p.board,from,sq,unit))continue;
-      if(colorOf(unit)===foe){attackers++;leastEnemy=Math.min(leastEnemy,VALUES[unit.toLowerCase()]);}
-      else {defenders++;leastFriend=Math.min(leastFriend,VALUES[unit.toLowerCase()]);}
-    }
+    const enemyAttackers=attackersTo(p,sq,foe);
+    const friendlyDefenders=attackersTo(p,sq,c);
+    const attackers=enemyAttackers.length,defenders=friendlyDefenders.length;
+    const leastEnemy=attackers?Math.min(...enemyAttackers.map(unit=>VALUES[unit.piece])):Infinity;
+    const leastFriend=defenders?Math.min(...friendlyDefenders.map(unit=>VALUES[unit.piece])):Infinity;
     if(!attackers)continue;
     let risk=0;
     if(defenders===0) risk=value*0.30;
@@ -894,8 +923,12 @@ function evaluate(p) {
   }
   // Endgame plan: king activity, opposition, pawn majorities, connected
   // passers, escort distance and king blockades. Scaled out in middlegames.
-  const endgamePlans={w:endgamePlanProfile(p,'w'),b:endgamePlanProfile(p,'b')};
-  for(const c of ['w','b']) score+=(c==='w'?1:-1)*endgamePlans[c].score*endgameWeight*0.8;
+  // Endgame planning is expensive and has no influence in a full-material
+  // opening. Skip the profile entirely until its phase-scaled weight matters.
+  if(phase<=18) {
+    const endgamePlans={w:endgamePlanProfile(p,'w'),b:endgamePlanProfile(p,'b')};
+    for(const c of ['w','b']) score+=(c==='w'?1:-1)*endgamePlans[c].score*endgameWeight*0.8;
+  }
   // Rooks and queens gain value from files cleared of friendly pawns.
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
@@ -922,14 +955,9 @@ function evaluate(p) {
       const target=(kr+dr)*16+(kf+df);
       if(!inside(target))continue;
       zoneSquares++;
-      let local=0;
-      for(let from=0;from<128;from++) {
-        if(!inside(from)){from+=7;continue;}
-        const unit=p.board[from];
-        if(unit!=='.'&&colorOf(unit)===foe&&pieceAttacksSquare(p.board,from,target,unit))
-          local+=unit.toLowerCase()==='q'?5:unit.toLowerCase()==='r'?4:
-            (unit.toLowerCase()==='b'||unit.toLowerCase()==='n')?3:1;
-      }
+      const local=attackersTo(p,target,foe).reduce((sum,unit)=>
+        sum+(unit.piece==='q'?5:unit.piece==='r'?4:
+          (unit.piece==='b'||unit.piece==='n')?3:1),0);
       zonePressure+=Math.min(7,local);
     }
     for(const df of [-1,0,1]) {
@@ -2436,7 +2464,12 @@ function openingMinorDevelopmentBonus(before,after,move) {
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
-  const child=make(p,m), tactical=ctx&&ctx.fastMode?0:tacticalMoveOrderBonus(p,m,child);
+  const child=make(p,m);
+  // Expensive motif and counter-threat scans are most valuable near the root.
+  // At deeper plies, captures/checks/TT/killer/history ordering is cheaper and
+  // lets alpha-beta spend its budget on actual continuations.
+  const deepTactics=!!(ctx&&!ctx.fastMode&&ply<=2);
+  const tactical=deepTactics?tacticalMoveOrderBonus(p,m,child):0;
   // Keep the live search fast: a cheap immediate-exposure scan penalizes
   // newly hanging pieces without running a multi-branch four-ply audit for
   // every root move. The full audit is retained for the selected move report.
@@ -2476,7 +2509,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // A check is not automatically a good move. Keep routine checks ahead of
   // quiet moves without letting easily parried checks dominate ordering.
   const checkBonus=inCheck(child,child.turn)?6500:0;
-  const cctBonus=ctx&&ctx.fastMode?0:cctMoveOrderBonus(p,child,p.turn);
+  const cctBonus=deepTactics?cctMoveOrderBonus(p,child,p.turn):0;
   if(ctx && ctx.killers[ply]) {
     if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
     if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
@@ -3148,10 +3181,11 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.68.4', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.69.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
+  analyzeAttackersTo:(fen,square,color)=>{const p=typeof fen==='string'?position(fen):clone(fen);if(!/^[a-h][1-8]$/.test(square)||!['w','b'].includes(color))return [];const sq=(8-Number(square[1]))*16+(square.charCodeAt(0)-97);return attackersTo(p,sq,color).map(item=>({...item,square:sqName(item.square)}));},
   getEvaluationParameters, setEvaluationParameters,
    analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity, analyzeEndgamePlan,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
