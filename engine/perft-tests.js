@@ -437,7 +437,7 @@ export function runZwischenzugQuiescenceTests(engine = WGE) {
   // The white rook on a1 is attacked by the black b2-pawn. Moving Nc3-e4
   // uncovers Bd4's diagonal attack on that pawn: a quiet intermezzo before
   // White decides whether/how to address the rook threat.
-  const fen='r6k/8/8/8/3B4/2N5/1p6/R3K3 w - - 0 1';
+  const fen='r7/8/7k/8/3B4/2N5/1p6/R3K3 w - - 0 1';
   const move=engine.analyzeZwischenzugTargets(fen,'c3e4');
   const q=engine.analyzeQuiescence(fen,-Infinity,Infinity);
   const cases=[
