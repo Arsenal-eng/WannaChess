@@ -1126,6 +1126,19 @@ function compareDefensiveStructures(before,after) {
   return {departedKeyDefenders,lostMutualSupport,newlyOpenedLines,
     riskDelta:Math.max(0,after.structuralRisk-before.structuralRisk)};
 }
+function defensiveStructureMoveAudit(before,after,side) {
+  const prior=defensiveStructureProfile(before,side);
+  const next=defensiveStructureProfile(after,side);
+  const delta=compareDefensiveStructures(prior,next);
+  const lostSupport=delta.lostMutualSupport.length;
+  const openedLines=delta.newlyOpenedLines.length;
+  const lostKeyDefenders=delta.departedKeyDefenders.length;
+  const penalty=Math.min(18000,lostKeyDefenders*2600+openedLines*2200+
+    lostSupport*900+Math.min(5,delta.riskDelta)*650);
+  return {penalty,lostKeyDefenders,openedLines,lostSupport,riskDelta:delta.riskDelta,
+    details:{departedKeyDefenders:delta.departedKeyDefenders,
+      newlyOpenedLines:delta.newlyOpenedLines,lostMutualSupport:delta.lostMutualSupport}};
+}
 function prophylacticThreatForecast(p,side) {
   // p.turn must be the opponent: forecast their next move before it happens.
   if(p.turn!==enemy(side))return {side,replyCount:0,examinedReplies:0,
@@ -1879,6 +1892,13 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     if(!ctx.rootSafetyCache.has(id))
       ctx.rootSafetyCache.set(id,fourPlySafetyOrderPenalty(p,m,child,p.turn));
     safety+=ctx.rootSafetyCache.get(id);
+    if(!ctx.rootStructureCache)ctx.rootStructureCache=new Map();
+    if(!ctx.rootStructureCache.has(id))
+      ctx.rootStructureCache.set(id,defensiveStructureMoveAudit(p,child,p.turn));
+    const structureAudit=ctx.rootStructureCache.get(id);
+    safety+=structureAudit.penalty;
+    if(structureAudit.penalty&&ctx.rootStructureDiagnostics)
+      ctx.rootStructureDiagnostics.set(id,{move:uci(m),...structureAudit});
   }
   // The opening book is a move-order hint only. It must never lock the root
   // to a single randomly selected move and bypass the engine's comparison.
@@ -2287,7 +2307,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],quiescenceThreatMoves:0,rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],quiescenceThreatMoves:0,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -2351,7 +2371,7 @@ function bestMove(fen=START_FEN, options={}) {
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -2365,7 +2385,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.52.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.53.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
@@ -2391,6 +2411,12 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.52.0', startFEN
     if(!candidate)return null;
     const child=make(pos,candidate);
     return fourPlySafetyAudit(pos,candidate,child,pos.turn);
+  },
+  analyzeDefensiveStructureMove:(fen,move)=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const candidate=legal(pos).find(item=>uci(item)===move);
+    if(!candidate)return null;
+    return {move,...defensiveStructureMoveAudit(pos,make(pos,candidate),pos.turn)};
   },
   analyzeDefensiveStructure:(fen,color=null)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
