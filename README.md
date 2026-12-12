@@ -12,8 +12,9 @@
 - Corrected adaptive-learning labels: phase coverage now uses the engine's 24-unit material phase, and Stockfish focus is learned from motifs in the played-move refutation rather than motifs in the best alternative line.
 - Stockfish teacher reports now store both best-line and played-line tactical motifs; the training workflow's review-count message matches its actual 32-position setting.
 
-## WGE 0.68 · Opening-aware minor-piece placement
+## WGE 0.68.1 · Opening-aware minor-piece placement and mate-threat cache
 
+- Keyed root mate-threat caching by the full FEN, including move counters, to avoid stale-position collisions.
 - Added opening-aware knight and bishop deployment analysis. It compares legal candidate squares by legal pawn pressure, legal attackers and defenders, safe mobility, central influence and tactical targets.
 - Alekhine Defense and Sicilian Defense are identified only from supplied legal FEN history; the engine does not guess an opening from an isolated board.
 - Alekhine guidance compares retreat and counterplay options for the challenged f6-knight instead of treating retreat to the starting square as a universal rule.
