@@ -227,9 +227,9 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - This corrects evaluation and measurement; it does not establish an Elo rating.
 
 
-### WGE 0.72.1: optimized branching legal exchange search
+### WGE 0.72.2: bounded branching exchange search
 - Replaced greedy least-attacker legal SEE with a bounded minimax exchange tree.
 - The exchange evaluator explores alternative legal recaptures, accounts for promotions, allows either side to decline an unfavourable exchange, and conservatively stops local exchange accounting when a check has another legal evasion.
 - Search sacrifice-exposure checks and quiescence pruning use the improved evaluator.
 - Added regression coverage for multiple recapture candidates, clean captures, and source-position immutability.
-- Exchange tree is capped at 48 nodes and 8 recapture plies, with targeted pseudo-move generation and individual legality checks to bound search overhead. It is still a local exchange evaluator, not a substitute for full search of zwischenzugs or positional compensation.
+- Exchange tree is capped at 24 nodes and 8 recapture plies, with targeted pseudo-move generation and individual legality checks. The more expensive minimax version is used for quiescence pruning; root exposure extensions use a cheaper legal greedy exchange scan to protect search throughput to bound search overhead. It is still a local exchange evaluator, not a substitute for full search of zwischenzugs or positional compensation.
