@@ -1757,6 +1757,98 @@ function checkingQueenTempoAudit(p,m) {
   return {penalty:forcedTempo?11500:17500,checkingQueen:sqName(queenSq),pawnChases,
     safeQueenEscapes:Math.max(...pawnChases.map(x=>x.safeQueenEscapes))};
 }
+function isOpeningPhase(p) {
+  return gamePhase(p).phase >= 16 && p.full <= 12 && p.half < 24;
+}
+function openingPlanProfile(p,color) {
+  const sign=color==='w'?1:-1;
+  const home=color==='w'
+    ? {n:[113,118],b:[114,117],q:115,k:116}
+    : {n:[1,6],b:[2,5],q:3,k:4};
+  let developedMinors=0,undevelopedMinors=0,queenMoved=false;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.'||colorOf(pc)!==color)continue;
+    const type=pc.toLowerCase();
+    if(type==='n'||type==='b') {
+      if(!home[type].includes(sq))developedMinors++;
+      else undevelopedMinors++;
+    }
+    if(type==='q'&&!home.q===sq)queenMoved=true;
+    if(type==='q'&&sq!==home.q)queenMoved=true;
+  }
+  const centerSquares=color==='w'?[83,84,67,68]:[83,84,67,68];
+  let centralPawns=0,centerControl=0;
+  for(const sq of centerSquares) {
+    if(p.board[sq]===(color==='w'?'P':'p'))centralPawns++;
+    if(attacked(p,sq,color))centerControl++;
+  }
+  const king=kingSquare(p,color),homeRank=color==='w'?7:0;
+  const kingCastled=king>=0&&(king>>4)===homeRank&&((king&7)===2||(king&7)===6);
+  const rights=color==='w'?(p.castle.includes('K')||p.castle.includes('Q')):
+    (p.castle.includes('k')||p.castle.includes('q'));
+  const earlyQueenPenalty=queenMoved&&developedMinors<3?18:0;
+  const kingSafetyPenalty=!kingCastled&&!rights&&p.full<=10?8:0;
+  const score=developedMinors*16+centralPawns*12+centerControl*2+
+    (kingCastled?18:0)-earlyQueenPenalty-kingSafetyPenalty;
+  return {color,developedMinors,undevelopedMinors,centralPawns,centerControl,
+    queenMoved,kingCastled,castlingRights:rights,earlyQueenPenalty,
+    kingSafetyPenalty,score};
+}
+function openingPlanMoveOrderBonus(before,after,side) {
+  if(!isOpeningPhase(before))return 0;
+  const beforePlan=openingPlanProfile(before,side);
+  const afterPlan=openingPlanProfile(after,side);
+  // One centipawn is represented by roughly 100 ordering units. This is
+  // deliberately a move-ordering hint; the search still evaluates every move.
+  return Math.max(-4200,Math.min(4200,
+    Math.round((afterPlan.score-beforePlan.score)*70)));
+}
+function samePositionIdentity(a,b) {
+  return bookKey(a)===bookKey(b);
+}
+function inferMoveSequence(history,rootPosition) {
+  const positions=[];
+  for(const fen of (Array.isArray(history)?history.slice(-12):[])) {
+    try { positions.push(typeof fen==='string'?position(fen):clone(fen)); }
+    catch { /* malformed optional history entries are ignored */ }
+  }
+  if(!positions.length||!samePositionIdentity(positions[positions.length-1],rootPosition))
+    positions.push(clone(rootPosition));
+  const moves=[];
+  for(let i=0;i<positions.length-1;i++) {
+    const before=positions[i],after=positions[i+1];
+    if(before.turn===after.turn)continue;
+    const target=bookKey(after);
+    const match=legal(before).find(move=>bookKey(make(before,move))===target);
+    if(match)moves.push({move:uci(match),piece:before.board[match.from].toLowerCase(),
+      color:before.turn,from:sqName(match.from),to:sqName(match.to)});
+  }
+  return moves;
+}
+function openingRepeatPenalty(p,m,historyMoves) {
+  if(!isOpeningPhase(p))return {penalty:0,repeatCount:0,reason:null};
+  const moving=p.board[m.from],type=moving.toLowerCase();
+  if(type!=='n'&&type!=='b')return {penalty:0,repeatCount:0,reason:null};
+  const id=uci(m),recent=historyMoves.slice(-8);
+  const repeatCount=recent.filter(item=>item.move===id).length;
+  const previous=recent[recent.length-1];
+  const reversesPrevious=!!previous&&previous.from===sqName(m.to)&&
+    previous.to===sqName(m.from)&&previous.piece===type&&previous.color===p.turn;
+  const penalty=repeatCount?Math.min(6200,2200*repeatCount):
+    reversesPrevious?1500:0;
+  return {penalty,repeatCount,reason:repeatCount?'recent-identical-move':
+    reversesPrevious?'immediate-reversal':null};
+}
+function openingDiagnostics(p,historyMoves) {
+  const white=openingPlanProfile(p,'w'),black=openingPlanProfile(p,'b');
+  const recentMoves=historyMoves.slice(-8);
+  return {active:isOpeningPhase(p),white,black,recentMoves,
+    repeatedMinorMoves:recentMoves.filter((item,index)=>
+      recentMoves.slice(0,index).some(previous=>previous.move===item.move))};
+}
+
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
@@ -1778,24 +1870,32 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // The opening book is a move-order hint only. It must never lock the root
   // to a single randomly selected move and bypass the engine's comparison.
   const bookBonus=ctx&&ply===0&&ctx.bookPreferredMove===id?1800:0;
-  if(isTTMove)return 2000000000-safety;
+  let openingBonus=0;
+  if(ctx&&ply===0&&!ctx.fastMode&&isOpeningPhase(p)) {
+    const planBonus=openingPlanMoveOrderBonus(p,child,p.turn);
+    const repeat=openingRepeatPenalty(p,m,ctx.openingMoveHistory||[]);
+    openingBonus=planBonus-repeat.penalty;
+    if(repeat.penalty&&ctx.openingRepeatDiagnostics)
+      ctx.openingRepeatDiagnostics.set(id,{...repeat,move:uci(m),planBonus});
+  }
+  if(isTTMove)return 2000000000-safety+openingBonus;
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
     const positional=positionalExchangeIntel(p,m,exchange);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus-safety;
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus-safety;
   }
   // A check is not automatically a good move. Keep routine checks ahead of
   // quiet moves without letting easily parried checks dominate ordering.
   const checkBonus=inCheck(child,child.turn)?6500:0;
   const cctBonus=ctx&&ctx.fastMode?0:cctMoveOrderBonus(p,child,p.turn);
   if(ctx && ctx.killers[ply]) {
-    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus-safety;
-    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus-safety;
+    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus-safety;
+    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus+openingBonus-safety;
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
-    return history+checkBonus+tactical+cctBonus+bookBonus-safety;
+    return history+checkBonus+tactical+cctBonus+bookBonus+openingBonus-safety;
   }
-  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus-safety;
+  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus+openingBonus-safety;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
@@ -2143,7 +2243,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,rootMajorPieceExposure:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -2155,6 +2255,7 @@ function bestMove(fen=START_FEN, options={}) {
       ctx.pathCounts.set(key,(ctx.pathCounts.get(key)||0)+1);
     } catch { /* Ignore malformed optional history entries. */ }
   }
+  ctx.openingMoveHistory=inferMoveSequence(options.history,p);
   const rootKey=repetitionKey(p);
   ctx.pathCounts.set(rootKey,(ctx.pathCounts.get(rootKey)||0)+1);
   let best=null, score=0, completedDepth=0, previousScore=0;
@@ -2204,7 +2305,8 @@ function bestMove(fen=START_FEN, options={}) {
   const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,majorPieceExposureExtensions:[...ctx.rootMajorPieceExposure.values()],openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,
+  const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,majorPieceExposureExtensions:[...ctx.rootMajorPieceExposure.values()],openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -2226,6 +2328,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.48.0', startFEN
    analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity, analyzeEndgamePlan,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
+  analyzeOpeningPlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {active:isOpeningPhase(p),white:openingPlanProfile(p,'w'),black:openingPlanProfile(p,'b')};},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
   endgameInfo:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {...gamePhase(p),zugzwangSensitive:zugzwangSensitive(p),insufficientMaterial:insufficientMaterial(p)};},
