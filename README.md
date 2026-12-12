@@ -244,3 +244,7 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Replaced per-attacker board mutation checks with a per-side absolute-pin ray map.
 - Pinned pieces may still count as attackers/defenders when the destination remains on the pin ray; moves off the ray are excluded.
 - This preserves legal along-the-pin captures while keeping evaluation lightweight.
+
+
+### WGE 0.72.5: king safety in attack maps
+- King attacks/defences now require the destination square to be unattacked after the king captures there. A nearby king cannot be counted as a defender of a piece when the opponent controls the capture square.
