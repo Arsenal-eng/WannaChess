@@ -718,19 +718,21 @@ function analyzeOpeningPiecePlacement(fen,history=[],color=null) {
   return {openingFamily:family,phase:gamePhase(original),sideToMove:original.turn,sides:sideReports,guidance,
     note:'Compares legal development options, legal attackers and defenders, safe mobility and bishop colour-complex activity. Heuristics do not replace full search.'};
 }
-function legalTacticalSafetyProfile(p,side) {
+function legalTacticalSafetyProfile(p,side,pinMaps=null) {
   const foe=enemy(side),vulnerable=[],defenderLoads=new Map();
-  let risk=0,pseudoOnlyAttacks=0,ownPins=null,enemyPins=null;
+  const ownPins=pinMaps?.[side]||pinnedRayMap(p,side);
+  const enemyPins=pinMaps?.[foe]||pinnedRayMap(p,foe);
+  let risk=0,pseudoOnlyAttacks=0;
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=p.board[sq];
     if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='p'||pc.toLowerCase()==='k')continue;
-    if(!attacked(p,sq,foe))continue;
-    if(!ownPins)ownPins=pinnedRayMap(p,side);
-    if(!enemyPins)enemyPins=pinnedRayMap(p,foe);
-    const attackers=legalAttackersTo(p,sq,foe,enemyPins);
+    const pseudoAttackers=attackersTo(p,sq,foe);
+    if(!pseudoAttackers.length)continue;
+    const attackers=legalAttackersFromCandidates(p,sq,foe,pseudoAttackers,enemyPins);
     if(!attackers.length){pseudoOnlyAttacks++;continue;}
-    const defenders=legalDefendersOf(p,sq,side,ownPins);
+    const pseudoDefenders=attackersTo(p,sq,side).filter(item=>item.square!==sq);
+    const defenders=legalAttackersFromCandidates(p,sq,side,pseudoDefenders,ownPins);
     const value=VALUES[pc.toLowerCase()];
     const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
     const leastDefender=defenders.length?Math.min(...defenders.map(item=>VALUES[item.piece]||0)):Infinity;
@@ -894,8 +896,9 @@ function evaluate(p) {
   }
   // Tactical safety is based on legal captures and legal recaptures.
   // Pinned pieces cannot pretend to protect a general they cannot save.
-  const whiteSafety=legalTacticalSafetyProfile(p,'w');
-  const blackSafety=legalTacticalSafetyProfile(p,'b');
+  const pinMaps={w:pinnedRayMap(p,'w'),b:pinnedRayMap(p,'b')};
+  const whiteSafety=legalTacticalSafetyProfile(p,'w',pinMaps);
+  const blackSafety=legalTacticalSafetyProfile(p,'b',pinMaps);
   score+=(blackSafety.risk-whiteSafety.risk)*EVALUATION_PARAMETERS.tacticalSafety;
   // Reward knights that create a real multi-piece fork threat.
   for(let sq=0;sq<128;sq++) {
@@ -1935,26 +1938,23 @@ function kingCanCaptureTarget(p,from,target,side) {
   board[target]=captured;
   return safe;
 }
+function legalAttackersFromCandidates(p,target,side,candidates,pins) {
+  return candidates.filter(item=>{
+    if(item.piece==='k')return kingCanCaptureTarget(p,item.square,target,side);
+    const dir=pins.get(item.square);
+    return dir===undefined||targetOnPinRay(p,item.square,target,dir);
+  }).map(item=>({square:sqName(item.square),piece:item.piece}));
+}
 function legalAttackersTo(p,target,side,pins=null) {
   const victim=p.board[target];
   if(victim==='.'||colorOf(victim)===side)return [];
-  const pinMap=pins||pinnedRayMap(p,side);
-  return attackersTo(p,target,side).filter(item=>{
-    if(item.piece==='k')return kingCanCaptureTarget(p,item.square,target,side);
-    const dir=pinMap.get(item.square);
-    return dir===undefined||targetOnPinRay(p,item.square,target,dir);
-  }).map(item=>({square:sqName(item.square),piece:item.piece}));
+  return legalAttackersFromCandidates(p,target,side,attackersTo(p,target,side),pins||pinnedRayMap(p,side));
 }
 function legalDefendersOf(p,target,side,pins=null) {
   const victim=p.board[target];
   if(victim==='.'||colorOf(victim)!==side)return [];
-  const pinMap=pins||pinnedRayMap(p,side);
-  return attackersTo(p,target,side).filter(item=>{
-    if(item.square===target)return false;
-    if(item.piece==='k')return kingCanCaptureTarget(p,item.square,target,side);
-    const dir=pinMap.get(item.square);
-    return dir===undefined||targetOnPinRay(p,item.square,target,dir);
-  }).map(item=>({square:sqName(item.square),piece:item.piece}));
+  const candidates=attackersTo(p,target,side).filter(item=>item.square!==target);
+  return legalAttackersFromCandidates(p,target,side,candidates,pins||pinnedRayMap(p,side));
 }
 function analyzeTacticalStatus(fen) {
   const p=typeof fen==='string'?position(fen):clone(fen);
@@ -3316,7 +3316,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.6', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.7', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
