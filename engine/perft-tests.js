@@ -468,6 +468,7 @@ export function runOpeningIntelligenceTests(engine = WGE) {
     ['keeps the opening plan bounded and finite',Number.isFinite(developedPlan.white.score)&&Math.abs(developedPlan.white.score)<200],
     ['infers recent legal moves from FEN history',repeated.openingPlan.recentMoves.some(x=>x.move==='g1f3')],
     ['reports repeated minor-piece moves for diagnostics',repeated.openingRepeatDiagnostics.some(x=>x.move==='g1f3'&&x.repeatCount>0)],
+    ['detects a minor piece reversing its own previous development move',(()=>{const backtrack=engine.bestMove(cycle[2],{depth:1,maxDepth:1,timeMs:900,maxNodes:30000,useBook:false,history:cycle.slice(0,2),searchMoves:['f3g1','b1c3','d2d4']});return backtrack.openingRepeatDiagnostics.some(x=>x.move==='f3g1'&&x.reason==='same-piece-backtrack');})()],
     ['does not apply opening repetition penalties outside the opening',clean.openingPlan.active===true&&clean.openingRepeatDiagnostics.length===0]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
