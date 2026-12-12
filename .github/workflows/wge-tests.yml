@@ -34,8 +34,8 @@ jobs:
         run: node engine/stockfish-bridge-tests.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
-      - name: Run benchmark smoke test
-        run: node engine/benchmark.js --depth 3 --time-ms 300
+      - name: Run bounded search benchmark (8 positions, depth 4 / 1.2 s each)
+        run: node engine/benchmark.js --depth 4 --time-ms 1200 --nodes 400000
       - name: Upload benchmark smoke report
         uses: actions/upload-artifact@v4
         with:
