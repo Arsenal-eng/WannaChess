@@ -12,8 +12,9 @@
 main{max-width:980px;margin:24px auto;padding:16px;display:grid;grid-template-columns:minmax(280px,620px) minmax(230px,1fr);gap:20px}
 h1{margin:0 0 12px;font-size:26px}.board-wrap{width:100%;max-width:620px}
 .board-analytics{width:100%;max-width:620px;margin:8px auto 0;display:flex;flex-direction:column;gap:7px}
-.board-analytics.analytics-hidden{display:none}
+.board-analytics{display:flex}
 .analysis-panel{display:flex;flex-direction:column;gap:4px;padding:6px 8px;background:#1a2028;border:1px solid #394452;border-radius:8px}
+.analysis-panel.analysis-panel-hidden{display:none}
 .analysis-panel.analytics-disabled{display:none}
 .captured-row{min-height:25px;display:flex;align-items:center;gap:7px;padding:1px 4px;color:var(--muted);font-size:10px;overflow:hidden}
 .captured-label{white-space:nowrap;flex:0 0 auto;font-weight:700}
@@ -64,7 +65,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <section>
 <h1>Шахматы</h1>
 <div class="variant-picker"><label for="variant">Вариант партии</label><select id="variant" class="control"><option value="classic">Классические шахматы</option><option value="960">Фишер (Chess960)</option><option value="chaturanga">Чатуранга</option><option value="custom7">Авторский вариант (7×7)</option><option value="atomic">Ядерные шахматы</option><option value="duck">Шахматы с уткой</option><option value="threecheck">3-шаха</option><option value="koth">Царь горы</option><option value="crazyhouse">Crazyhouse</option><option value="antichess">Антишахматы</option><option value="kingrace">Гонки королей</option><option value="horde">Орда</option></select><label class="wge-toggle" title="Играть против WannaChess Gambit Engine"><input type="checkbox" id="wgeOn" disabled> WGE on</label><label class="wge-toggle" title="Оценивать каждый ход движком WGE"><input type="checkbox" id="wgeReview" disabled> Анализ по мнению WGE</label><label class="wge-toggle" title="Ходы из дебютной книги помечаются нейтральной теоретической оценкой"><input type="checkbox" id="wgeTheory" disabled> Теоретические ходы (эксперимент)</label><label class="wge-toggle" title="Выбери цвет своих фигур">Я играю: <select id="wgeSide" class="control" disabled><option value="white">белыми</option><option value="black">чёрными</option></select></label></div>
-<div id="pockets" class="controls"></div><div class="controls" style="margin:8px 0 4px"><button class="control" id="toggleAnalysis" aria-expanded="false">Анализ</button><span class="note" id="analysisHint">Шкалы и взятые фигуры скрыты</span></div><div class="board-analytics analytics-hidden" id="boardAnalytics"><div class="analysis-panel" id="materialPanel"><div class="captured-row" id="capturedByBlack"><span class="captured-label">Чёрные взяли</span><span class="captured-pieces" id="blackCapturedPieces"></span></div><div class="scale-heading">Материальное преимущество · − белые / + чёрные</div><div class="scale-track" id="materialTrack"><div class="scale-tick" style="left:0%"></div><div class="scale-tick-label" style="left:0%">−20</div><div class="scale-tick" style="left:25%"></div><div class="scale-tick-label" style="left:25%">−10</div><div class="scale-tick" style="left:50%"></div><div class="scale-tick-label" style="left:50%">0</div><div class="scale-tick" style="left:75%"></div><div class="scale-tick-label" style="left:75%">+10</div><div class="scale-tick" style="left:100%"></div><div class="scale-tick-label" style="left:100%">+20</div><div class="scale-marker" id="materialMarker"></div></div><div class="scale-meta"><span class="scale-value" id="materialValue">0.0</span><span class="scale-sub" id="materialSub">равно</span></div></div><div class="board-wrap"><div id="board" aria-label="Шахматная доска"></div></div><div class="analysis-panel" id="positionPanel"><div class="scale-heading">Общая оценка WGE · − белые / + чёрные</div><div class="scale-track" id="positionTrack"><div class="scale-tick" style="left:0%"></div><div class="scale-tick-label" style="left:0%">−20</div><div class="scale-tick" style="left:25%"></div><div class="scale-tick-label" style="left:25%">−10</div><div class="scale-tick" style="left:50%"></div><div class="scale-tick-label" style="left:50%">0</div><div class="scale-tick" style="left:75%"></div><div class="scale-tick-label" style="left:75%">+10</div><div class="scale-tick" style="left:100%"></div><div class="scale-tick-label" style="left:100%">+20</div><div class="scale-marker" id="positionMarker"></div></div><div class="scale-meta"><span class="scale-value" id="positionValue">0.0</span><span class="scale-sub" id="positionSub">равно</span></div><div class="captured-row" id="capturedByWhite"><span class="captured-label">Белые взяли</span><span class="captured-pieces" id="whiteCapturedPieces"></span></div></div></div>
+<div id="pockets" class="controls"></div><div class="controls" style="margin:8px 0 4px"><button class="control" id="toggleAnalysis" aria-expanded="false">Анализ</button><span class="note" id="analysisHint">Шкалы и взятые фигуры скрыты</span></div><div class="board-analytics" id="boardAnalytics"><div class="analysis-panel" id="materialPanel"><div class="captured-row" id="capturedByBlack"><span class="captured-label">Чёрные взяли</span><span class="captured-pieces" id="blackCapturedPieces"></span></div><div class="scale-heading">Материальное преимущество · − белые / + чёрные</div><div class="scale-track" id="materialTrack"><div class="scale-tick" style="left:0%"></div><div class="scale-tick-label" style="left:0%">−20</div><div class="scale-tick" style="left:25%"></div><div class="scale-tick-label" style="left:25%">−10</div><div class="scale-tick" style="left:50%"></div><div class="scale-tick-label" style="left:50%">0</div><div class="scale-tick" style="left:75%"></div><div class="scale-tick-label" style="left:75%">+10</div><div class="scale-tick" style="left:100%"></div><div class="scale-tick-label" style="left:100%">+20</div><div class="scale-marker" id="materialMarker"></div></div><div class="scale-meta"><span class="scale-value" id="materialValue">0.0</span><span class="scale-sub" id="materialSub">равно</span></div></div><div class="board-wrap"><div id="board" aria-label="Шахматная доска"></div></div><div class="analysis-panel analysis-panel-hidden" id="positionPanel"><div class="scale-heading">Общая оценка WGE · − белые / + чёрные</div><div class="scale-track" id="positionTrack"><div class="scale-tick" style="left:0%"></div><div class="scale-tick-label" style="left:0%">−20</div><div class="scale-tick" style="left:25%"></div><div class="scale-tick-label" style="left:25%">−10</div><div class="scale-tick" style="left:50%"></div><div class="scale-tick-label" style="left:50%">0</div><div class="scale-tick" style="left:75%"></div><div class="scale-tick-label" style="left:75%">+10</div><div class="scale-tick" style="left:100%"></div><div class="scale-tick-label" style="left:100%">+20</div><div class="scale-marker" id="positionMarker"></div></div><div class="scale-meta"><span class="scale-value" id="positionValue">0.0</span><span class="scale-sub" id="positionSub">равно</span></div></div><div class="captured-row" id="capturedByWhite"><span class="captured-label">Белые взяли</span><span class="captured-pieces" id="whiteCapturedPieces"></span></div></div>
 <p class="note">Выбери фигуру, затем клетку назначения. Подсветка показывает легальные ходы, а не просто геометрически возможные перемещения.</p>
 </section>
 <aside>
@@ -565,23 +566,28 @@ function wgeGameQualitySummary(){
    sub.textContent=score>20?'+20 и более':score< -20?'−20 и менее':labelPrefix;
  }
  function updateBoardAnalytics(){
-   const wrap=document.getElementById('boardAnalytics'),supported=analyticsSupported();
-   wrap.classList.toggle('analytics-disabled',!supported);wrap.classList.toggle('analytics-hidden',!analysisVisible||!supported);if(!supported||!analysisVisible)return;
-   const pieces=capturedPieces(),renderCaptured=(id,list)=>{const el=document.getElementById(id);el.innerHTML='';for(const p of list){const item=document.createElement('span');item.className='captured-piece '+(p===p.toUpperCase()?'white':'black');item.innerHTML=pieceSvg(p);el.appendChild(item);}};
-   renderCaptured('blackCapturedPieces',pieces.black);renderCaptured('whiteCapturedPieces',pieces.white);
-   const material=materialBalance();setScale('material',material.score,'материал');
-   if(positionEvalData&&positionEvalData.fen===gameToFEN(game)){
-     setScale('position',positionEvalData.blackAdvantage/100,'глубина '+positionEvalData.depth);
-     document.getElementById('positionSub').textContent=positionEvalData.error||('глубина '+positionEvalData.depth);
-   }else{
-     setScale('position',0,'считаю…');document.getElementById('positionValue').textContent='…';
-     document.getElementById('positionSub').textContent='WGE считает';
+   const supported=analyticsSupported(),showMaterial=analysisVisible&&supported,showWge=wgeReviewEl.checked&&supported;
+   document.getElementById('materialPanel').classList.toggle('analysis-panel-hidden',!showMaterial);
+   document.getElementById('capturedByWhite').classList.toggle('analysis-panel-hidden',!showMaterial);
+   document.getElementById('positionPanel').classList.toggle('analysis-panel-hidden',!showWge);
+   if(showMaterial){
+     const pieces=capturedPieces(),renderCaptured=(id,list)=>{const el=document.getElementById(id);el.innerHTML='';for(const p of list){const item=document.createElement('span');item.className='captured-piece '+(p===p.toUpperCase()?'white':'black');item.innerHTML=pieceSvg(p);el.appendChild(item);}};
+     renderCaptured('blackCapturedPieces',pieces.black);renderCaptured('whiteCapturedPieces',pieces.white);
+     const material=materialBalance();setScale('material',material.score,'материал');
+   }
+   if(showWge){
+     if(positionEvalData&&positionEvalData.fen===gameToFEN(game)){
+       setScale('position',positionEvalData.blackAdvantage/100,'глубина '+positionEvalData.depth);
+       document.getElementById('positionSub').textContent=positionEvalData.error||('глубина '+positionEvalData.depth);
+     }else{
+       document.getElementById('positionSub').textContent='WGE считает';
+     }
    }
  }
  function requestPositionEvaluation(){
    positionEvalToken++;const token=positionEvalToken;
    if(positionEvalWorker){positionEvalWorker.terminate();positionEvalWorker=null;}
-   if(!analysisVisible||!analyticsSupported()){return;}
+   if(!wgeReviewEl.checked||!analyticsSupported()){return;}
    const fen=gameToFEN(game);
    try{
      const worker=new Worker('./engine/wge-worker.js',{type:'module'});positionEvalWorker=worker;
@@ -634,7 +640,7 @@ document.getElementById('undo').onclick=()=>{if(history.length>1){wgeGameToken++
 document.getElementById('restart').onclick=init;document.getElementById('flip').onclick=()=>{flipped=!flipped;game._flipped=flipped;render();};
 document.getElementById('toggleAnalysis').onclick=()=>{if(!analyticsSupported()){document.getElementById('analysisHint').textContent='Анализ шкал доступен в классических шахматах.';return;}analysisVisible=!analysisVisible;const button=document.getElementById('toggleAnalysis');button.textContent=analysisVisible?'Скрыть анализ':'Анализ';button.setAttribute('aria-expanded',String(analysisVisible));document.getElementById('analysisHint').textContent=analysisVisible?'Оценка WGE считается отдельно, без блокировки доски.':'Шкалы и взятые фигуры скрыты';render();if(analysisVisible)requestPositionEvaluation();else{positionEvalToken++;if(positionEvalWorker){positionEvalWorker.terminate();positionEvalWorker=null;}}};
 document.getElementById('variant').onchange=()=>{wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;if(wgeOnEl.disabled)wgeOnEl.checked=false;if(wgeReviewEl.disabled)wgeReviewEl.checked=false;if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;wgeReviewToken++;init();};
-wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;wgeSideEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgeOnEl.onchange=()=>{wgeGameToken++;wgeThinking=false;wgeSideEl.disabled=!wgeOnEl.checked||variant()!=='classic';init();};wgeReviewEl.onchange=()=>{wgeReviewToken++;wgeTheoryEl.disabled=!wgeReviewEl.checked||variant()!=='classic';if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;if(!wgeReviewEl.checked){for(const p of history){p._wgeReview=null;p._wgePieceReviews={};}}render();};wgeTheoryEl.onchange=()=>{render();};wgeSideEl.onchange=()=>{if(wgeEligible())init();};
+wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;wgeSideEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgeOnEl.onchange=()=>{wgeGameToken++;wgeThinking=false;wgeSideEl.disabled=!wgeOnEl.checked||variant()!=='classic';init();};wgeReviewEl.onchange=()=>{wgeReviewToken++;wgeTheoryEl.disabled=!wgeReviewEl.checked||variant()!=='classic';if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;if(!wgeReviewEl.checked){for(const p of history){p._wgeReview=null;p._wgePieceReviews={};}positionEvalToken++;if(positionEvalWorker){positionEvalWorker.terminate();positionEvalWorker=null;}}render();if(wgeReviewEl.checked)requestPositionEvaluation();};wgeTheoryEl.onchange=()=>{render();};wgeSideEl.onchange=()=>{if(wgeEligible())init();};
 autoFlipEl.onchange=()=>{game._flipped=flipped;};
 
 // WGE Learning v3: local IndexedDB + authenticated Supabase cloud sync + archive snapshots.
