@@ -1,11 +1,12 @@
 # WannaChess
 
-## WGE 0.67 · Tactical regression and minor-piece evaluation correction
+## WGE 0.67.1 · Tactical regression and minor-piece evaluation correction
 
 - Fixed the bishop long-diagonal metric: a bishop only receives a long-ray score when the diagonal is genuinely clear for at least three squares; blocked diagonals no longer receive phantom activity.
 - Knight-versus-bishop comparison now compares average piece quality rather than total accumulated scores, so a side with two knights is not automatically judged to prefer knights over one bishop.
 - Evaluation now scores bishop colour-complex activity from reachable enemy pawns, own-pawn blockages and genuinely open diagonals instead of counting every same-colour pawn as if the bishop could reach it.
 - Added recorded-game regressions for the Bf4 bishop hang, the f-pawn promotion threat, the rook capture line and the mate-in-one blunder.
+- Fixed a quiescence stand-pat cutoff that could hide an immediate mating move in a materially winning position; the search now checks for mate-in-one before returning a stand-pat beta cutoff.
 
 ## WGE 0.65–0.66 · Search safety and evaluation performance
 
