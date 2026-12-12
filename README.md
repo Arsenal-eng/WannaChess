@@ -93,3 +93,8 @@ The autonomous trainer now uses one-factor-at-a-time candidate generation: each 
 - Structural concessions receive a bounded ordering penalty only. They are never illegal-move filters and the full search can still choose them when tactics justify the cost.
 - Search results expose `rootDefensiveStructureAudits`; the public `analyzeDefensiveStructureMove(fen, move)` API reports the same structural deltas for move review.
 - Regression tests cover legal/illegal candidate handling, bounded penalties and quiet opening moves.
+
+
+## Albin Countergambit repertoire expansion
+
+WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09): the main ...Nge7 development plan and ...Ng6/...Ngxe5 pawn recovery, Nbd2 and a3 setups, the Spassky Variation, the Lasker Trap motif, and declined-gambit branches after 3.Nc3 and 3.Nf3. These are opening-book preferences, not an engine claim that every stored continuation is objectively best. Regression tests replay the critical branches and verify that the expected book replies are recognized.
