@@ -443,6 +443,37 @@ export function runOpeningTheoryTests(engine = WGE) {
 }
 
 
+export function runOpeningIntelligenceTests(engine = WGE) {
+  const start=engine.startFEN;
+  const developed='rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
+  const startPlan=engine.analyzeOpeningPlan(start);
+  const developedPlan=engine.analyzeOpeningPlan(developed);
+  const cycle=[
+    start,
+    'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1',
+    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 2 2',
+    'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 3 2'
+  ];
+  const repeated=engine.bestMove(cycle[3],{
+    depth:1,maxDepth:1,timeMs:900,maxNodes:30000,useBook:false,
+    history:cycle.slice(0,3),searchMoves:['g1f3','b1c3','d2d4','e2e4']
+  });
+  const clean=engine.bestMove(start,{
+    depth:1,maxDepth:1,timeMs:900,maxNodes:30000,useBook:false
+  });
+  const cases=[
+    ['exposes separate opening profiles for both sides',!!startPlan.white&&!!startPlan.black],
+    ['recognizes the initial position as an opening',startPlan.active===true],
+    ['recognizes a developed minor piece in the opening',developedPlan.white.developedMinors>startPlan.white.developedMinors],
+    ['keeps the opening plan bounded and finite',Number.isFinite(developedPlan.white.score)&&Math.abs(developedPlan.white.score)<200],
+    ['infers recent legal moves from FEN history',repeated.openingPlan.recentMoves.some(x=>x.move==='g1f3')],
+    ['reports repeated minor-piece moves for diagnostics',repeated.openingRepeatDiagnostics.some(x=>x.move==='g1f3'&&x.repeatCount>0)],
+    ['does not apply opening repetition penalties outside the opening',clean.openingPlan.active===true&&clean.openingRepeatDiagnostics.length===0]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{start:startPlan,developed:developedPlan,repeated:repeated.openingRepeatDiagnostics}};
+}
+
 export function runDefensiveIntegrityTests(engine = WGE) {
   const hangingQueen='7k/8/8/5n2/3Q4/8/8/7K w - - 0 1';
   const defendedQueen='7k/8/8/5n2/3Q4/8/8/3R3K w - - 0 1';
@@ -771,6 +802,7 @@ export function runAllWGETests(engine = WGE) {
     endgameIntelligence: runEndgameIntelligenceTests(engine),
     legalTacticalStatus: runLegalTacticalStatusTests(engine),
     openingTheory: runOpeningTheoryTests(engine),
+    openingIntelligence: runOpeningIntelligenceTests(engine),
     middlegameSafety: runMiddlegameSafetyTests(engine),
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
