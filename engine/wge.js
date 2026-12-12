@@ -2653,6 +2653,12 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   const key=hash(p), cached=tt.get(key);
   const moves=(allowedMoves||legalRoot).slice();
   const orderedMoves=orderMoves(p,moves,ctx,0,cached&&cached.move);
+  // Search moves that do not allow an immediate mate before evaluating
+  // losing alternatives. The root mate scan is precomputed once in bestMove,
+  // so a narrow aspiration window cannot hide a quiet defensive move.
+  orderedMoves.sort((a,b)=>
+    Number(ctx.rootImmediateMateThreats.has(uci(a)))-
+    Number(ctx.rootImmediateMateThreats.has(uci(b))));
   const alphaOriginal=alpha, betaOriginal=beta;
   // The root may claim the 50-move draw, but a searched win is preferable.
   const canClaimFifty=p.half>=100;
@@ -2961,6 +2967,16 @@ function bestMove(fen=START_FEN, options={}) {
     else if(checkingQueenTempoAudit(p,selected).penalty>0)openingPick=null;
   }
   ctx.bookPreferredMove=openingPick?openingPick.move:null;
+  // Check every legal root candidate for a mate-in-one reply before search.
+  // This bounded scan prevents an early cutoff from leaving dangerous moves
+  // unaudited and makes the diagnostics complete for the root position.
+  for(const move of allowedMoves) {
+    const child=make(p,move);
+    const matingReply=immediateMateReplyAfterMove(child,ctx);
+    if(matingReply)ctx.rootImmediateMateThreats.set(uci(move),{
+      move:uci(move),matingReply,score:-MATE+2
+    });
+  }
   for(let d=1;d<=maxDepth;d++) {
     ctx.depth=d;
     try {
