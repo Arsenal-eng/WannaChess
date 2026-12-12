@@ -1519,11 +1519,16 @@ function tacticalMotifReport(before,after,move) {
       if(pieceAttacksSquare(after.board,move.to,sq,moved))kingFork=true;
       continue;
     }
-    if(value<300||!attacked(after,sq,side)||attacked(before,sq,side))continue;
-    const attacker=leastAttacker(after.board,sq,side);
-    if(attacker<0)continue;
-    const item={square:sqName(sq),piece:type,attacker:sqName(attacker)};
-    if(pieceAttacksSquare(after.board,move.to,sq,moved))direct.push(item);
+    if(value<300||attacked(before,sq,side))continue;
+    // Motifs are reported only when at least one attacker can legally capture
+    // the target without exposing its own king. Pinned pieces are not counted.
+    const attackers=legalAttackersTo(after,sq,side);
+    if(!attackers.length)continue;
+    const item={square:sqName(sq),piece:type,
+      attackers:attackers.map(a=>a.square),
+      attacker:attackers[0].square,
+      legalCaptureCount:attackers.length};
+    if(attackers.some(a=>a.square===sqName(move.to)))direct.push(item);
     else discovered.push(item);
   }
   const forks=[];
@@ -1538,7 +1543,9 @@ function tacticalMotifReport(before,after,move) {
     pins,
     deflections,
     overloadedDefenders:deflections,
-    givesCheck:checks
+    givesCheck:checks,
+    legalForkTargets:direct.map(x=>x.square),
+    motifConfidence:direct.length>=2|| (kingFork&&direct.length)?'confirmed-by-legal-attack':'candidate'
   };
 }
 function tacticalMoveOrderBonus(p,m,child) {
@@ -2503,7 +2510,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.56.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.57.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
