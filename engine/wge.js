@@ -1888,37 +1888,60 @@ function rootSafetyExtensionForAudit(audit,depth) {
 }
 // Count only attacks that survive a king-safety legality test. The target
 // is temporarily removed so the attacking piece can be tested as a capture.
-function legalAttackersTo(p,target,side) {
-  const board=p.board,victim=board[target];
-  if(victim==='.'||colorOf(victim)===side)return [];
-  const attackers=[];
-  for(const candidate of attackersTo(p,target,side)) {
-    const from=candidate.square,pc=board[from],captured=board[target];
-    board[from]='.';
-    board[target]=pc;
-    const safe=!inCheck(p,side);
-    board[from]=pc;
-    board[target]=captured;
-    if(safe)attackers.push({square:sqName(from),piece:candidate.piece});
+function pinnedRayMap(p,side) {
+  const king=kingSquare(p,side),foe=enemy(side),pins=new Map();
+  if(king<0)return pins;
+  const board=p.board;
+  for(const dir of [...ROOK,...BISHOP]) {
+    let candidate=-1;
+    for(let sq=king+dir;inside(sq);sq+=dir) {
+      const pc=board[sq];
+      if(pc==='.')continue;
+      if(candidate<0) {
+        if(colorOf(pc)===side&&pc.toLowerCase()!=='k') {
+          candidate=sq;
+          continue;
+        }
+        break;
+      }
+      if(colorOf(pc)===foe) {
+        const type=pc.toLowerCase();
+        const compatible=ROOK.includes(dir)?(type==='r'||type==='q'):(type==='b'||type==='q');
+        if(compatible)pins.set(candidate,dir);
+      }
+      break;
+    }
   }
-  return attackers;
+  return pins;
 }
-function legalDefendersOf(p,target,side) {
-  const board=p.board,victim=board[target];
-  if(victim==='.'||colorOf(victim)!==side)return [];
-  const defenders=[];
-  for(const candidate of attackersTo(p,target,side)) {
-    const from=candidate.square;
-    if(from===target)continue;
-    const pc=board[from],captured=board[target];
-    board[from]='.';
-    board[target]=pc;
-    const safe=!inCheck(p,side);
-    board[from]=pc;
-    board[target]=captured;
-    if(safe)defenders.push({square:sqName(from),piece:candidate.piece});
+function targetOnPinRay(p,from,target,dir) {
+  const king=kingSquare(p,colorOf(p.board[from]));
+  if(king<0)return false;
+  for(let sq=king+dir;inside(sq);sq+=dir) {
+    if(sq===target)return true;
+    if(sq===from)return false;
+    if(p.board[sq]!=='.')return false;
   }
-  return defenders;
+  return false;
+}
+function legalAttackersTo(p,target,side,pins=null) {
+  const victim=p.board[target];
+  if(victim==='.'||colorOf(victim)===side)return [];
+  const pinMap=pins||pinnedRayMap(p,side);
+  return attackersTo(p,target,side).filter(item=>{
+    const dir=pinMap.get(item.square);
+    return dir===undefined||targetOnPinRay(p,item.square,target,dir);
+  }).map(item=>({square:sqName(item.square),piece:item.piece}));
+}
+function legalDefendersOf(p,target,side,pins=null) {
+  const victim=p.board[target];
+  if(victim==='.'||colorOf(victim)!==side)return [];
+  const pinMap=pins||pinnedRayMap(p,side);
+  return attackersTo(p,target,side).filter(item=>{
+    if(item.square===target)return false;
+    const dir=pinMap.get(item.square);
+    return dir===undefined||targetOnPinRay(p,item.square,target,dir);
+  }).map(item=>({square:sqName(item.square),piece:item.piece}));
 }
 function analyzeTacticalStatus(fen) {
   const p=typeof fen==='string'?position(fen):clone(fen);
@@ -3280,7 +3303,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.3', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.4', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
