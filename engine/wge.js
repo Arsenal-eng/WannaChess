@@ -2897,7 +2897,10 @@ function bestMove(fen=START_FEN, options={}) {
       }
       if(!result.move) break;
       best=result.move; score=result.score; previousScore=score; completedDepth=d;
-      if(Math.abs(score)>MATE-100)break;
+      // Stop early only for a forced win by the side to move. A forced loss
+      // at shallow depth is a reason to search deeper for a defensive resource,
+      // not a reason to stop before checking whether the mate can be avoided.
+      if(score>MATE-100)break;
     } catch(error) {
       if(error.message!=='WGE_SEARCH_LIMIT')throw error;
       break;
@@ -3032,7 +3035,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.67.1', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.67.2', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
