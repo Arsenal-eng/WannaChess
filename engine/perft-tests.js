@@ -1348,6 +1348,7 @@ export function runAllWGETests(engine = WGE) {
     middlegamePlans: runMiddlegamePlanTests(engine),
     minorPieceComparison: runMinorPieceComparisonTests(engine),
     openingMinorPiecePlacement: runOpeningMinorPiecePlacementTests(engine),
+    searchAttackMap: runSearchAttackMapTests(engine),
     rootAuditBudget: runRootAuditBudgetTests(engine),
     preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
     queenSafetyRegression: runQueenSafetyRegressionTests(engine),
