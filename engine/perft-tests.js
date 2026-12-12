@@ -449,7 +449,7 @@ export function runZwischenzugQuiescenceTests(engine = WGE) {
     ['keeps the quiescence score finite without mutating the position',
       Number.isFinite(q.score)&&q.fen===fen]
   ];
-  for(const [name,passed] of cases)requireTest(passed,name);
+  for(const [name,passed] of cases)if(!passed)throw new Error('Zwischenzug diagnostic '+name+' '+JSON.stringify({move,q}));
   return {passed:true,checks:cases.map(([name])=>name),move,q};
 }
 
