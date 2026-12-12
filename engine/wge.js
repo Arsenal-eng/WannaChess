@@ -1926,11 +1926,28 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   for(const m of orderedMoves) {
     searchTick(ctx);
     const child=make(p,m);
+    // If a move leaves our queen capturable for a net material gain, search
+    // two extra plies beyond the normal horizon. This does not forbid a queen
+    // sacrifice: it gives the engine time to prove the forcing compensation.
+    let candidateDepth=depth-1;
+    const movedPiece=child.board[m.to];
+    if(movedPiece==='Q'||movedPiece==='q') {
+      let bestCaptureGain=0;
+      for(const reply of legal(child)) {
+        if(reply.to!==m.to)continue;
+        bestCaptureGain=Math.max(bestCaptureGain,see(child,reply));
+      }
+      if(bestCaptureGain>=500) {
+        candidateDepth+=2;
+        if(!ctx.rootQueenExposureMoves)ctx.rootQueenExposureMoves=new Set();
+        ctx.rootQueenExposureMoves.add(uci(m));
+      }
+    }
     let score;
-    if(index===0) score=-search(child,depth-1,-beta,-alpha,tt,ctx,1,true);
+    if(index===0) score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,1,true);
     else {
-      score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,1,false);
-      if(score>alpha && score<beta) score=-search(child,depth-1,-beta,-alpha,tt,ctx,1,true);
+      score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,1,false);
+      if(score>alpha && score<beta) score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,1,true);
     }
     index++;
     if(score>best){best=score;bestMove=m;}
@@ -2121,7 +2138,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,rootQueenExposureMoves:new Set(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -2182,7 +2199,7 @@ function bestMove(fen=START_FEN, options={}) {
   const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,queenExposureExtensions:[...ctx.rootQueenExposureMoves],openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -2196,7 +2213,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.47.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.48.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
