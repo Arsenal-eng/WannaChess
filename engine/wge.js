@@ -1922,6 +1922,26 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
     return {move,index,score};
   }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
 }
+function legalCaptureGainOnSquare(p,target) {
+  if(!inside(target)||p.board[target]==='.'||!attacked(p,target,p.turn))return 0;
+  let best=0;
+  for(const reply of legal(p)) {
+    if(reply.to!==target)continue;
+    best=Math.max(best,see(p,reply));
+  }
+  return best;
+}
+function tacticalExposureExtension(p,move,child,depth,budget) {
+  if(budget<=0||depth>3||depth<1)return null;
+  const piece=child.board[move.to];
+  if(piece==='.'||!['n','b','r','q'].includes(piece.toLowerCase()))return null;
+  if(!attacked(child,move.to,child.turn))return null;
+  const gain=legalCaptureGainOnSquare(child,move.to);
+  const type=piece.toLowerCase();
+  const threshold=type==='q'?500:type==='r'?250:180;
+  if(gain<threshold)return null;
+  return {piece:type,captureGain:gain,extraPlies:1};
+}
 function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {
   return withRepetitionGuard(p,ctx,()=>searchNode(p,depth,alpha,beta,tt,ctx,ply,pvNode,allowNull,extensionBudget));
 }
@@ -1989,24 +2009,33 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
   for(const m of legalMoves) {
     const quiet=p.board[m.to]==='.' && m.flags!=='ep' && !m.promo;
     const child=make(p,m);
+    const exposure=tacticalExposureExtension(p,m,child,depth,nextExtensionBudget);
+    const candidateDepth=depth-1+(exposure?exposure.extraPlies:0);
+    const childExtensionBudget=nextExtensionBudget-(exposure?1:0);
+    if(exposure) {
+      ctx.tacticalExposureExtensions=(ctx.tacticalExposureExtensions||0)+1;
+      if(!ctx.tacticalExposureSamples)ctx.tacticalExposureSamples=[];
+      if(ctx.tacticalExposureSamples.length<24)
+        ctx.tacticalExposureSamples.push({ply,move:uci(m),...exposure});
+    }
     let score;
     if(moveIndex===0) {
-      score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true,nextExtensionBudget);
+      score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget);
     } else {
-      const reducible=depth>=3 && moveIndex>=3 && quiet && !checked &&
+      const reducible=!exposure && depth>=3 && moveIndex>=3 && quiet && !checked &&
         !inCheck(child) && !m.flags.startsWith('castle');
       if(reducible) {
         const reduction=depth>=6 && moveIndex>=8 ? 2 : 1;
-        score=-search(child,depth-1-reduction,-alpha-1,-alpha,tt,ctx,ply+1,false,true,nextExtensionBudget);
+        score=-search(child,candidateDepth-reduction,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget);
         if(score>alpha) {
-          score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false,true,nextExtensionBudget);
+          score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget);
           if(score>alpha && score<beta)
-            score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true,nextExtensionBudget);
+            score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget);
         }
       } else {
-        score=-search(child,depth-1,-alpha-1,-alpha,tt,ctx,ply+1,false,true,nextExtensionBudget);
+        score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget);
         if(score>alpha && score<beta)
-          score=-search(child,depth-1,-beta,-alpha,tt,ctx,ply+1,true,true,nextExtensionBudget);
+          score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget);
       }
     }
     moveIndex++;
@@ -2258,7 +2287,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,quiescenceThreatMoves:0,rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],quiescenceThreatMoves:0,rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -2322,7 +2351,7 @@ function bestMove(fen=START_FEN, options={}) {
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,quiescenceThreatMoves:ctx.quiescenceThreatMoves,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
