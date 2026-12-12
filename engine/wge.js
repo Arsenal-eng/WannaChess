@@ -1775,10 +1775,9 @@ function openingPlanProfile(p,color) {
       if(!home[type].includes(sq))developedMinors++;
       else undevelopedMinors++;
     }
-    if(type==='q'&&!home.q===sq)queenMoved=true;
     if(type==='q'&&sq!==home.q)queenMoved=true;
   }
-  const centerSquares=color==='w'?[83,84,67,68]:[83,84,67,68];
+  const centerSquares=[51,52,67,68];
   let centralPawns=0,centerControl=0;
   for(const sq of centerSquares) {
     if(p.board[sq]===(color==='w'?'P':'p'))centralPawns++;
@@ -2320,7 +2319,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.48.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.50.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
