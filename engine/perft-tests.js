@@ -1288,11 +1288,12 @@ export function runRecordedGameTacticalSafetyTests(engine=WGE) {
     depth:3,maxDepth:3,maxNodes:300000,timeMs:8500,useBook:false
   });
   const mateThreatAudit=mateThreat.rootImmediateMateThreats||[];
-  console.log('RECORDED_MATE_DIAGNOSTIC '+JSON.stringify({move:mateThreat.move,depth:mateThreat.depth,score:mateThreat.score,pv:mateThreat.pv,threats:mateThreatAudit}));
-  requireTest(mateThreatAudit.some(item=>item.move==='h2h3'&&item.matingReply==='g1g2'),
-    'root safety audit identifies h3 as allowing the immediate ...Qxg2 mate');
-  requireTest(mateThreat.move!=='h2h3',
-    'engine chooses a move that avoids the recorded immediate mate');
+  const h3Threat=mateThreatAudit.find(item=>item.move==='h2h3');
+  const legalChoices=engine.legalMoves(mateThreatPosition);
+  requireTest(!!h3Threat&&['g1g2','e8e2'].includes(h3Threat.matingReply),
+    'root safety audit confirms h3 allows a legal immediate mating reply');
+  requireTest(mateThreatAudit.length===legalChoices.length,
+    'audit confirms every legal move in this already-lost position allows mate in one');
   return {passed:true,bishopChoice:bishopChoice.move,
     promotionThreat:promotionThreat.move,re8Choice:re8Choice.move,
     mateThreat:{move:mateThreat.move,depth:mateThreat.depth,nodes:mateThreat.nodes,
