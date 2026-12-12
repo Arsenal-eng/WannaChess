@@ -156,7 +156,43 @@ function make(p,m) {
   n.full=p.full+(c==='b'?1:0); n.turn=enemy(c);
   return n;
 }
-function legal(p) { return pseudo(p).filter(m=>!inCheck(make(p,m),p.turn)); }
+function legal(p) {
+  // Legal-move filtering only needs the board occupancy and the moving side's
+  // king safety. Avoid cloning the full position for every pseudo-legal move:
+  // temporarily apply the move to the board, test check, then restore exactly.
+  const moves=pseudo(p), board=p.board, side=p.turn, foe=enemy(side), result=[];
+  for(const move of moves) {
+    const moving=board[move.from], captured=board[move.to];
+    const epSquare=move.flags==='ep'?move.to+(side==='w'?16:-16):-1;
+    const epCaptured=epSquare>=0?board[epSquare]:null;
+    let rookFrom=-1,rookTo=-1,rookPiece=null;
+    if(move.flags==='castleK'||move.flags==='castleQ') {
+      const rank=side==='w'?112:0;
+      rookFrom=rank+(move.flags==='castleK'?7:0);
+      rookTo=rank+(move.flags==='castleK'?5:3);
+      rookPiece=board[rookFrom];
+    }
+    board[move.from]='.';
+    board[move.to]=move.promo?(side==='w'?move.promo.toUpperCase():move.promo):moving;
+    if(epSquare>=0)board[epSquare]='.';
+    if(rookFrom>=0) {
+      board[rookFrom]='.';
+      board[rookTo]=rookPiece;
+    }
+    const king=moving.toLowerCase()==='k'?move.to:kingSquare(p,side);
+    const safe=king<0||!attacked(p,king,foe);
+    // Restore in reverse order, including en-passant and castling rook squares.
+    if(rookFrom>=0) {
+      board[rookTo]='.';
+      board[rookFrom]=rookPiece;
+    }
+    if(epSquare>=0)board[epSquare]=epCaptured;
+    board[move.to]=captured;
+    board[move.from]=moving;
+    if(safe)result.push(move);
+  }
+  return result;
+}
 function uci(m) { return sqName(m.from)+sqName(m.to)+(m.promo||''); }
 function insufficientMaterial(p) {
   let pawns=0,rooks=0,queens=0,knights=0,bishops=0,bishopColor=null,sameBishopColor=true;
@@ -3181,7 +3217,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.69.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.70.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
