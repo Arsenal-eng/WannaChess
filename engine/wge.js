@@ -1931,16 +1931,21 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     // sacrifice: it gives the engine time to prove the forcing compensation.
     let candidateDepth=depth-1;
     const movedPiece=child.board[m.to];
-    if(movedPiece==='Q'||movedPiece==='q') {
+    const movedType=movedPiece.toLowerCase();
+    if(movedType==='q'||movedType==='r') {
       let bestCaptureGain=0;
       for(const reply of legal(child)) {
         if(reply.to!==m.to)continue;
         bestCaptureGain=Math.max(bestCaptureGain,see(child,reply));
       }
-      if(bestCaptureGain>=500) {
-        candidateDepth+=2;
-        if(!ctx.rootQueenExposureMoves)ctx.rootQueenExposureMoves=new Set();
-        ctx.rootQueenExposureMoves.add(uci(m));
+      const threshold=movedType==='q'?500:250;
+      if(bestCaptureGain>=threshold) {
+        const extraPlies=movedType==='q'?2:1;
+        candidateDepth+=extraPlies;
+        if(!ctx.rootMajorPieceExposure)ctx.rootMajorPieceExposure=new Map();
+        ctx.rootMajorPieceExposure.set(uci(m),{
+          move:uci(m),piece:movedType,captureGain:bestCaptureGain,extraPlies
+        });
       }
     }
     let score;
@@ -2138,7 +2143,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,rootQueenExposureMoves:new Set(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,rootMajorPieceExposure:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -2199,7 +2204,7 @@ function bestMove(fen=START_FEN, options={}) {
   const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,queenExposureExtensions:[...ctx.rootQueenExposureMoves],openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,majorPieceExposureExtensions:[...ctx.rootMajorPieceExposure.values()],openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
