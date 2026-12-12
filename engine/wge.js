@@ -550,7 +550,22 @@ function analyzeMinorPieceComparison(fen) {
       whiteKnightVsBishop: white.knightScore-white.bishopScore,
       blackKnightVsBishop:black.knightScore-black.bishopScore}};
 }
-function analyzeKnightDeployment(fen,color=null) {
+function inferOpeningFamilyFromHistory(current,history=[]) {
+  if(!Array.isArray(history)||history.length<2)return 'unknown';
+  const positions=[];
+  for(const item of history){try{positions.push(typeof item==='string'?position(item):clone(item));}catch{}}
+  if(!positions.length||!samePositionIdentity(positions[positions.length-1],current))positions.push(clone(current));
+  const moves=[];
+  for(let i=0;i<positions.length-1;i++){
+    const from=positions[i],to=positions[i+1],target=bookKey(to);
+    const move=legal(from).find(candidate=>bookKey(make(from,candidate))===target);
+    if(move)moves.push(uci(move));
+  }
+  if(moves[0]==='e2e4'&&moves[1]==='g8f6')return 'Alekhine Defense';
+  if(moves[0]==='e2e4'&&moves[1]==='c7c5')return 'Sicilian Defense';
+  return 'other';
+}
+function analyzeKnightDeployment(fen,color=null,history=[]) {
   const original=typeof fen==='string'?position(fen):clone(fen);
   const side=color||original.turn;
   const p=clone(original);p.turn=side;
@@ -561,14 +576,11 @@ function analyzeKnightDeployment(fen,color=null) {
     if(pc!==(side==='w'?'N':'n'))continue;
     const candidates=legal(p).filter(move=>move.from===from).map(move=>{
       const child=make(p,move),to=move.to;
-      const attackedNow=attacked(child,to,enemySide);
-      const defended=attackedNow&&attacked(child,to,side);
-      let pawnAttackers=0;
-      for(let sq=0;sq<128;sq++) {
-        if(!inside(sq)){sq+=7;continue;}
-        if(child.board[sq]===(enemySide==='w'?'P':'p')&&
-          pieceAttacksSquare(child.board,sq,to,child.board[sq]))pawnAttackers++;
-      }
+      const legalAttackers=legalAttackersTo(child,to,enemySide);
+      const legalDefenders=legalDefendersOf(child,to,side);
+      const attackedNow=legalAttackers.length>0;
+      const defended=legalDefenders.length>0;
+      const pawnAttackers=legalAttackers.filter(attacker=>attacker.piece==='p').length;
       const activity=minorMobilityProfile(child,to);
       let valuableTargets=0;
       for(const d of KNIGHT) {
@@ -583,20 +595,61 @@ function analyzeKnightDeployment(fen,color=null) {
         pawnAttackers,attacked:attackedNow,defended,safeMobility:activity.safe,
         valuableTargets,netScore:Math.round(activityScore-risk)};
     }).sort((a,b)=>b.netScore-a.netScore);
-    const currentAttacked=attacked(p,from,enemySide);
-    const currentPawnAttackers=(()=>{let n=0;for(let sq=0;sq<128;sq++){if(!inside(sq)){sq+=7;continue;}if(p.board[sq]===(enemySide==='w'?'P':'p')&&pieceAttacksSquare(p.board,sq,from,p.board[sq]))n++;}return n;})();
+    const currentAttackers=legalAttackersTo(p,from,enemySide);
+    const currentAttacked=currentAttackers.length>0;
+    const currentPawnAttackers=currentAttackers.filter(attacker=>attacker.piece==='p').length;
     const safest=candidates[0]||null;
     const active=candidates.slice().sort((a,b)=>b.activityScore-a.activityScore)[0]||null;
+    const recommendation=currentPawnAttackers>0?'retreat-or-counterattack':
+      active&&active.netScore>=8?'develop-to-active-square':'hold-if-no-concrete-gain';
     results.push({square:sqName(from),underAttack:currentAttacked,
       pawnAttackers:currentPawnAttackers,safestMove:safest,mostActiveMove:active,
-      candidates:candidates.slice(0,8),
-      recommendation:currentPawnAttackers>0&&safest&&safest.netScore>=0?
-        'retreat-or-counterattack':'keep-or-develop-actively'});
+      candidates:candidates.slice(0,8),recommendation});
   }
-  return {side,opening: isOpeningPhase(p),phase:gamePhase(p),knights:results,
-    note:'Candidate moves are legal and compared by immediate pawn pressure, legal mobility and tactical targets; this is a positional heuristic, not a forced multi-ply proof.'};
+  return {side,opening:isOpeningPhase(p),phase:gamePhase(p),
+    openingFamily:inferOpeningFamilyFromHistory(original,history),knights:results,
+    note:'Candidate moves are legal and compared using legal attackers/defenders, pawn pressure, safe mobility and tactical targets. Recommendations are positional heuristics, not forced multi-ply proofs.'};
 }
 
+function analyzeOpeningPiecePlacement(fen,history=[],color=null) {
+  const original=typeof fen==='string'?position(fen):clone(fen);
+  const family=inferOpeningFamilyFromHistory(original,history);
+  const sides=color?[color]:['w','b'],sideReports={};
+  for(const side of sides){
+    const p=clone(original);p.turn=side;
+    const enemySide=enemy(side),bishops=[];
+    for(let from=0;from<128;from++){
+      if(!inside(from)){from+=7;continue;}
+      if(p.board[from]!==(side==='w'?'B':'b'))continue;
+      const candidates=legal(p).filter(move=>move.from===from).map(move=>{
+        const child=make(p,move),to=move.to;
+        const attackers=legalAttackersTo(child,to,enemySide),defenders=legalDefendersOf(child,to,side);
+        const pawnAttackers=attackers.filter(item=>item.piece==='p').length;
+        const activity=minorMobilityProfile(child,to);
+        const risk=pawnAttackers*(defenders.length?6:20)+(attackers.length&&!defenders.length?24:0)+(activity.safe===0?10:0);
+        const activityScore=activity.weighted*3+activity.central*2+Math.min(4,activity.safe);
+        return {move:uci(move),destination:sqName(to),pawnAttackers,attacked:attackers.length>0,
+          defended:defenders.length>0,safeMobility:activity.safe,activityScore,risk,netScore:Math.round(activityScore-risk)};
+      }).sort((a,b)=>b.netScore-a.netScore);
+      const attackers=legalAttackersTo(p,from,enemySide),pawnAttackers=attackers.filter(item=>item.piece==='p').length;
+      const safest=candidates[0]||null,mostActive=candidates.slice().sort((a,b)=>b.activityScore-a.activityScore)[0]||null;
+      const squareColor=((from&7)+(from>>4))%2===0?'light':'dark';
+      bishops.push({square:sqName(from),squareColor,underAttack:attackers.length>0,pawnAttackers,
+        safestMove:safest,mostActiveMove:mostActive,candidates:candidates.slice(0,6),
+        recommendation:pawnAttackers>0?'move-or-calculate-a-tactical-response':
+          mostActive&&mostActive.netScore>=8?'develop-if-it-improves-coordination':'hold-if-no-concrete-gain'});
+    }
+    const knights=analyzeKnightDeployment(original,side,history);
+    sideReports[side]={knights:knights.knights,bishops,comparison:minorPieceComparisonProfile(original,side)};
+  }
+  const guidance=family==='Alekhine Defense'
+    ?'Alekhine: after ...Nf6 and e5, compare legal retreats such as ...d5, ...b6 or ...d7 with counterplay. Do not retreat automatically to the starting square; judge the centre and tactics.'
+    :family==='Sicilian Defense'
+      ?'Sicilian: ...Nf6 and ...Nc6 are active only when the centre cannot gain tempo against them. Compare ...Nc6 with ...Nd7 and delay ...Nf6 if e5 or a tactical pin makes it vulnerable.'
+      :'Opening identity is inferred only from supplied legal FEN history. Without history, no named opening is guessed.';
+  return {openingFamily:family,phase:gamePhase(original),sideToMove:original.turn,sides:sideReports,guidance,
+    note:'Compares legal development options, legal attackers and defenders, safe mobility and bishop colour-complex activity. Heuristics do not replace full search.'};
+}
 function evaluate(p) {
   if(insufficientMaterial(p))return 0;
   let score=0;
@@ -3061,12 +3114,12 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.67.3', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.68.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   getEvaluationParameters, setEvaluationParameters,
-   analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity, analyzeEndgamePlan,
+   analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity, analyzeEndgamePlan,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   analyzeStrategicPlanMove:(fen,move,history=[])=>{
     const p=typeof fen==='string'?position(fen):clone(fen);
