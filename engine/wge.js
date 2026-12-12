@@ -292,6 +292,38 @@ function middlegamePlanProfile(p,color) {
   const score=bishopPair+outposts+rookFileBonus+seventhBonus+connectedBonus+spaceBonus+centerBonus;
   return {color,bishops,rooks,bishopPair,outposts,openRookFiles,seventhRankRooks,connectedRooks,space,centerControl,score,pieces};
 }
+function strategicPlanMoveAudit(before,after,move,historyMoves=[]) {
+  const side=before.turn, type=before.board[move.from].toLowerCase();
+  const prior=middlegamePlanProfile(before,side),next=middlegamePlanProfile(after,side);
+  const delta={
+    outposts:next.outposts-prior.outposts,
+    rookActivity:(next.openRookFiles-prior.openRookFiles)*13+
+      (next.seventhRankRooks-prior.seventhRankRooks)*13+
+      (next.connectedRooks-prior.connectedRooks)*12,
+    centerControl:next.centerControl-prior.centerControl,
+    space:next.space-prior.space,
+    score:next.score-prior.score
+  };
+  let plan='piece-reposition';
+  const to=move.to,from=move.from,row=to>>4,file=to&7;
+  if(type==='k'&&(file===2||file===6))plan='king-safety';
+  else if(delta.outposts>0)plan='outpost-occupation';
+  else if(delta.rookActivity>0)plan='rook-activity';
+  else if(type==='p'&&[2,3,4,5].includes(file)&&[2,3,4,5].includes(from&7))
+    plan='central-pawn-break';
+  else if(delta.centerControl>=0.5)plan='central-control';
+  else if(delta.space>0)plan='space-expansion';
+  else if((type==='n'||type==='b')&&
+    ((side==='w'?(from>>4)===7:(from>>4)===0))&&
+    (side==='w'?row<7:row>0))plan='minor-development';
+  else if(type==='r')plan='rook-maneuver';
+  else if(type==='q')plan='queen-activity';
+  const recent=historyMoves.filter(item=>item.color===side&&item.plan).slice(-6);
+  const repeatCount=recent.filter(item=>item.plan===plan).length;
+  return {plan,repeatCount,repeatCostCp:Math.min(30,repeatCount*12),delta,
+    recentPlans:recent.map(item=>item.plan)};
+}
+
 
 function endgamePlanProfile(p,color) {
   const sign=color==='w'?1:-1, own=color==='w'?'P':'p', foe=color==='w'?'p':'P';
@@ -2004,8 +2036,12 @@ function inferMoveSequence(history,rootPosition) {
     if(before.turn===after.turn)continue;
     const target=bookKey(after);
     const match=legal(before).find(move=>bookKey(make(before,move))===target);
-    if(match)moves.push({move:uci(match),piece:before.board[match.from].toLowerCase(),
-      color:before.turn,from:sqName(match.from),to:sqName(match.to)});
+    if(match) {
+      const afterMove=make(before,match);
+      const strategic=strategicPlanMoveAudit(before,afterMove,match,moves);
+      moves.push({move:uci(match),piece:before.board[match.from].toLowerCase(),
+        color:before.turn,from:sqName(match.from),to:sqName(match.to),plan:strategic.plan});
+    }
   }
   return moves;
 }
@@ -2581,6 +2617,56 @@ function bestMove(fen=START_FEN, options={}) {
       bestScore:score,candidateScore:score,lossCp:0,repeatCostCp:0,
       effectiveLossCp:0,marginCp:55,accepted:true,repeatReason:null};
   }
+
+  let strategicVariety=null;
+  const currentPhase=gamePhase(p).phase;
+  if(best&&completedDepth>=2&&currentPhase>8&&currentPhase<=16&&
+     !inCheck(p)&&!options.searchMoves) {
+    const bestAudit=strategicPlanMoveAudit(p,make(p,best),best,ctx.openingMoveHistory);
+    strategicVariety={move:uci(best),plan:bestAudit.plan,repeatCount:bestAudit.repeatCount,
+      accepted:false,considered:0,marginCp:25,reason:'no-better-alternative'};
+    if(bestAudit.repeatCount>0) {
+      const alternatives=legalRoot.filter(move=>{
+        if(uci(move)===uci(best)||move.flags==='ep'||p.board[move.to]!=='.')return false;
+        const child=make(p,move);
+        return !inCheck(child,enemy(p.turn));
+      }).map(move=>{
+        const child=make(p,move);
+        return {move,child,audit:strategicPlanMoveAudit(p,child,move,ctx.openingMoveHistory)};
+      }).filter(item=>item.audit.plan!==bestAudit.plan&&
+        item.audit.repeatCount<bestAudit.repeatCount)
+        .sort((a,b)=>a.audit.repeatCount-b.audit.repeatCount||
+          b.audit.delta.score-a.audit.delta.score).slice(0,2);
+      let selected=null;
+      for(const item of alternatives) {
+        try {
+          const candidateScore=-search(item.child,completedDepth-1,
+            -Infinity,Infinity,tt,ctx,1,true);
+          const lossCp=Math.max(0,score-candidateScore);
+          strategicVariety.considered++;
+          if(lossCp<=25&&(!selected||
+            item.audit.repeatCount<selected.audit.repeatCount||
+            (item.audit.repeatCount===selected.audit.repeatCount&&lossCp<selected.lossCp))) {
+            selected={...item,candidateScore,lossCp};
+          }
+        } catch(error) {
+          if(error.message!=='WGE_SEARCH_LIMIT')throw error;
+          strategicVariety.reason='search-budget-exhausted';
+          break;
+        }
+      }
+      if(selected) {
+        best=selected.move;score=selected.candidateScore;
+        strategicVariety={move:uci(best),plan:selected.audit.plan,
+          previousPlan:bestAudit.plan,repeatCount:selected.audit.repeatCount,
+          previousRepeatCount:bestAudit.repeatCount,lossCp:selected.lossCp,
+          marginCp:25,accepted:true,considered:strategicVariety.considered,
+          reason:'avoided-repeated-plan'};
+      } else if(strategicVariety.reason!=='search-budget-exhausted') {
+        strategicVariety.reason=alternatives.length?'alternatives-outside-safety-margin':'no-distinct-plan';
+      }
+    } else strategicVariety.reason='current-plan-not-repeated';
+  }
   const exposure=best?sacrificeExposure(p,best):null;
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
   if(best&&openingVariety?.accepted)
@@ -2590,7 +2676,7 @@ function bestMove(fen=START_FEN, options={}) {
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -2604,13 +2690,34 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.59.1', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.60.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   getEvaluationParameters, setEvaluationParameters,
    analyzeMinorActivity, analyzePawnStructure, analyzeTacticalStatus, analyzeDefensiveIntegrity, analyzeEndgamePlan,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
+  analyzeStrategicPlanMove:(fen,move,history=[])=>{
+    const p=typeof fen==='string'?position(fen):clone(fen);
+    const m=legal(p).find(item=>uci(item)===move);
+    if(!m)return null;
+    const prior=[];
+    for(const previousFen of (Array.isArray(history)?history.slice(-12):[])) {
+      try { prior.push(typeof previousFen==='string'?position(previousFen):clone(previousFen)); }
+      catch { /* malformed history is ignored */ }
+    }
+    if(!prior.length||!samePositionIdentity(prior[prior.length-1],p))prior.push(clone(p));
+    const moves=[];
+    for(let i=0;i<prior.length-1;i++) {
+      const from=prior[i],to=prior[i+1],target=bookKey(to);
+      const previousMove=legal(from).find(candidate=>bookKey(make(from,candidate))===target);
+      if(previousMove) {
+        const next=make(from,previousMove);
+        moves.push({color:from.turn,plan:strategicPlanMoveAudit(from,next,previousMove,moves).plan});
+      }
+    }
+    return strategicPlanMoveAudit(p,make(p,m),m,moves);
+  },
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   analyzeOpeningPlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {active:isOpeningPhase(p),white:openingPlanProfile(p,'w'),black:openingPlanProfile(p,'b')};},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
