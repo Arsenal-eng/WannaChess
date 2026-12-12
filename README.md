@@ -225,3 +225,11 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Added a regression fixture where a rook geometrically defends a queen but is pinned to its king and cannot legally recapture.
 - Fixed benchmark runner: production search is the default; reduced-ordering mode requires `--fast true`.
 - This corrects evaluation and measurement; it does not establish an Elo rating.
+
+
+### WGE 0.72.0: branching legal exchange search
+- Replaced greedy least-attacker legal SEE with a bounded minimax exchange tree.
+- The exchange evaluator explores alternative legal recaptures, accounts for promotions, allows either side to decline an unfavourable exchange, and conservatively stops local exchange accounting when a check has another legal evasion.
+- Search sacrifice-exposure checks and quiescence pruning use the improved evaluator.
+- Added regression coverage for multiple recapture candidates, clean captures, and source-position immutability.
+- Exchange tree is capped at 192 nodes and 10 recapture plies to bound search overhead. It is still a local exchange evaluator, not a substitute for full search of zwischenzugs or positional compensation.
