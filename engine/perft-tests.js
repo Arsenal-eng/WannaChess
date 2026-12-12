@@ -658,7 +658,7 @@ export function runBranchingLegalExchangeTests(engine=WGE) {
     'returns a finite minimax exchange score when several recaptures are possible');
   requireTest(engine.toFEN(engine.position(fen))===before,
     'exchange analysis does not mutate the source position');
-  const simple='4k3/8/8/3p4/4R3/8/8/4K3 w - - 0 1';
+  const simple='4k3/8/8/8/3pR3/8/8/4K3 w - - 0 1';
   const winning=engine.analyzeStaticExchange(simple,'e4d4');
   requireTest(!!winning&&winning.score===100,
     'recognizes a clean rook capture of a pawn with no legal recapture');
@@ -1403,7 +1403,9 @@ export function runAllWGETests(engine = WGE) {
     queenSafetyRegression: runQueenSafetyRegressionTests(engine),
     recordedGameTacticalSafety: runRecordedGameTacticalSafetyTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
-    branchingLegalExchange: runBranchingLegalExchangeTests(engine),\n    legalTacticalSafety: runLegalTacticalSafetyTests(engine),\n    defensiveIntegrity: runDefensiveIntegrityTests(engine),
+    branchingLegalExchange: runBranchingLegalExchangeTests(engine),
+    legalTacticalSafety: runLegalTacticalSafetyTests(engine),
+    defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
     prophylacticThreatForecast: runProphylacticThreatForecastTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
