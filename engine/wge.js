@@ -2312,13 +2312,13 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   let safety=0,motifBonus=0;
   if(ctx&&!ctx.fastMode&&ply===0) {
     if(!ctx.rootQuickSafetyCache)ctx.rootQuickSafetyCache=new Map();
-    if(!ctx.rootQuickSafetyCache.has(id)) {
+    if(!ctx.rootQuickSafetyCache.has(uci(m))) {
       const audit=quickRootSafetyAudit(p,child,p.turn,ctx);
-      ctx.rootQuickSafetyCache.set(id,audit);
+      ctx.rootQuickSafetyCache.set(uci(m),audit);
       if(ctx.rootQuickSafetyDiagnostics&&audit.penalty)
-        ctx.rootQuickSafetyDiagnostics.set(id,{move:uci(m),...audit});
+        ctx.rootQuickSafetyDiagnostics.set(uci(m),{move:uci(m),...audit});
     }
-    safety+=ctx.rootQuickSafetyCache.get(id).penalty;
+    safety+=ctx.rootQuickSafetyCache.get(uci(m)).penalty;
   }
   // The opening book is a move-order hint only. It must never lock the root
   // to a single randomly selected move and bypass the engine's comparison.
