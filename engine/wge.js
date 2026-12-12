@@ -2273,7 +2273,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // Expensive four-half-move safety audit is restricted to root move ordering.
   // It checks our pieces through forcing replies and counter-responses.
   let safety=0,motifBonus=0;
-  if(ctx&&!ctx.fastMode&&ply===0) {
+  if(ctx&&!ctx.fastMode&&ply===0&&!ctx.deferRootAudits) {
     if(!ctx.rootMotifCache)ctx.rootMotifCache=new Map();
     if(!ctx.rootMotifCache.has(id))
       ctx.rootMotifCache.set(id,tacticalMotifAudit(p,child,m));
@@ -2287,8 +2287,10 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     safety+=ctx.queenCheckCache.get(id);
 
     if(!ctx.rootSafetyCache)ctx.rootSafetyCache=new Map();
-    if(!ctx.rootSafetyCache.has(id))
+    if(!ctx.rootSafetyCache.has(id)) {
       ctx.rootSafetyCache.set(id,fourPlySafetyOrderPenalty(p,m,child,p.turn,ctx));
+      if(ctx.rootAuditOrderingMoves)ctx.rootAuditOrderingMoves.add(id);
+    }
     safety+=ctx.rootSafetyCache.get(id);
     if(!ctx.rootStructureCache)ctx.rootStructureCache=new Map();
     if(!ctx.rootStructureCache.has(id))
@@ -2331,7 +2333,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
   const checkers=checked?checkingPieces(p):[];
-  return moves.map((move,index)=>{
+  const scoreOne=(move,index)=>{
     const child=make(p,move);
     const capture=p.board[move.to]!=='.'||move.flags==='ep'||move.promo;
     const evasionBonus=checked?checkEvasionOrderBonus(p,move,child,checkers):0;
@@ -2339,7 +2341,30 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
     const score=moveOrder(p,move,ctx,ply,ttMove)+evasionBonus+exchangeOrder+
       (quiescenceMode?(inCheck(child,child.turn)?25000:0)+(capture?0:100):0);
     return {move,index,score};
-  }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
+  };
+  // Rank all root moves cheaply first. Expensive tactical, safety and structure
+  // audits are then spent only on the six strongest candidates, so they cannot
+  // consume the deadline before the actual alpha-beta search begins.
+  if(ctx&&!ctx.fastMode&&ply===0&&moves.length>6) {
+    const previousDeferred=ctx.deferRootAudits;
+    ctx.deferRootAudits=true;
+    let preliminary;
+    try {
+      preliminary=moves.map((move,index)=>scoreOne(move,index))
+        .sort((a,b)=>b.score-a.score||a.index-b.index);
+    } finally { ctx.deferRootAudits=previousDeferred; }
+    const auditLimit=Math.min(6,preliminary.length);
+    const audited=preliminary.map((item,rank)=>{
+      if(rank>=auditLimit)return item;
+      const previous=ctx.deferRootAudits;
+      ctx.deferRootAudits=false;
+      try { return scoreOne(item.move,item.index); }
+      finally { ctx.deferRootAudits=previous; }
+    });
+    return audited.sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
+  }
+  return moves.map((move,index)=>scoreOne(move,index))
+    .sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
 }
 function legalCaptureGainOnSquare(p,target) {
   if(!inside(target)||p.board[target]==='.'||!attacked(p,target,p.turn))return 0;
@@ -2762,7 +2787,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootAuditOrderingMoves:new Set(),rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -2936,7 +2961,7 @@ function bestMove(fen=START_FEN, options={}) {
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
   return {move:best?uci(best):null,score,depth:completedDepth,emergencyFallback:completedDepth===0,
-    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
+    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootSafetyOrderingAuditCount:ctx.rootAuditOrderingMoves?.size||0,selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -2950,7 +2975,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.63.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.64.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
