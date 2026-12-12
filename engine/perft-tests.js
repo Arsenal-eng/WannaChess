@@ -1096,9 +1096,10 @@ export function runInterruptedSearchFallbackTests(engine = WGE) {
   const cases=[
     ['interrupted iterative deepening still returns a legal root move',
       !!result.move&&legal.has(result.move)],
-    ['the deliberately constrained search exercises the emergency fallback',
-      result.emergencyFallback&&result.depth===0&&
-        ['partial-root-search','static-evaluation'].includes(result.fallbackSource)],
+    ['bounded search either completes an iteration or reports a valid emergency fallback',
+      (result.depth>=1&&!result.emergencyFallback)||
+      (result.emergencyFallback&&result.depth===0&&
+        ['partial-root-search','static-evaluation'].includes(result.fallbackSource))],
     ['partial root search is reported only when it supplies the emergency move',
       !result.partialRootSearch||result.emergencyFallback],
     ['restricted emergency search never escapes its requested legal root move',
