@@ -1019,6 +1019,34 @@ export function runStockfishTeacherTests() {
 }
 
 export function runSprtTests(){const neutral=calculateSprt({wins:10,draws:80,losses:10}),good=calculateSprt({wins:100,draws:0,losses:0}),bad=calculateSprt({wins:0,draws:0,losses:100}),cases=[['balanced WDL stays inside bounds',neutral.decision==='continue'],['strong evidence increases LLR',good.llr>neutral.llr],['weak evidence decreases LLR',bad.llr<neutral.llr],['uses observed draw rate',neutral.games===100&&neutral.drawRate===.8],['does not decide before minimum games',sprtCandidateDecision({wins:2,draws:18,losses:0}).verdict==='continue'],['promotes only after upper bound',sprtCandidateDecision({wins:100,draws:0,losses:0}).verdict==='promote'],['rejects after lower bound',sprtCandidateDecision({wins:0,draws:0,losses:100}).verdict==='reject'],['stops an inconclusive candidate at the maximum sample',(()=>{const x=sprtCandidateDecision({wins:70,draws:60,losses:70},{minimumGames:20,maximumGames:200});return x.verdict==='reject'&&x.stoppedInconclusive;})()]];for(const[n,p]of cases)requireTest(p,n);return{passed:true,checks:cases.map(x=>x[0]),samples:{neutral,good,bad}};}
+export function runInterruptedSearchFallbackTests(engine = WGE) {
+  const fen=engine.startFEN;
+  const legal=new Set(engine.legalMoves(fen).map(move=>move.uci));
+  const result=engine.bestMove(fen,{
+    depth:12,maxDepth:12,maxNodes:10000,timeMs:250,useBook:false
+  });
+  const restricted=engine.bestMove(fen,{
+    depth:12,maxDepth:12,maxNodes:10000,timeMs:250,useBook:false,
+    searchMoves:['e2e4']
+  });
+  const cases=[
+    ['interrupted iterative deepening still returns a legal root move',
+      !!result.move&&legal.has(result.move)],
+    ['emergency fallback is explicitly marked when no depth completed',
+      result.emergencyFallback===(result.depth===0)],
+    ['partial root search is reported only when it supplies the emergency move',
+      !result.partialRootSearch||result.emergencyFallback],
+    ['restricted search never escapes its requested legal root move',
+      restricted.move==='e2e4'&&restricted.move!==null]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),
+    result:{move:result.move,depth:result.depth,emergencyFallback:result.emergencyFallback,
+      fallbackSource:result.fallbackSource,partialRootSearch:result.partialRootSearch},
+    restricted:{move:restricted.move,depth:restricted.depth,
+      emergencyFallback:restricted.emergencyFallback}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     perft: runPerftSuite(engine),
@@ -1061,6 +1089,7 @@ export function runAllWGETests(engine = WGE) {
     sprt: runSprtTests(),
     openingDiversity: runOpeningDiversityTests(engine),
     strategicPlanDiversity: runStrategicPlanDiversityTests(engine),
-    repetitionAwareSearch: runRepetitionAwareSearchTests(engine)
+    repetitionAwareSearch: runRepetitionAwareSearchTests(engine),
+    interruptedSearchFallback: runInterruptedSearchFallbackTests(engine)
   };
 }
