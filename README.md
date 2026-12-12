@@ -1,12 +1,13 @@
 # WannaChess
 
-## WGE 0.67.2 · Losing-mate deepening fix
+## WGE 0.67.3 · Root mate-threat safety
 
 - Fixed the bishop long-diagonal metric: a bishop only receives a long-ray score when the diagonal is genuinely clear for at least three squares; blocked diagonals no longer receive phantom activity.
 - Knight-versus-bishop comparison now compares average piece quality rather than total accumulated scores, so a side with two knights is not automatically judged to prefer knights over one bishop.
 - Evaluation now scores bishop colour-complex activity from reachable enemy pawns, own-pawn blockages and genuinely open diagonals instead of counting every same-colour pawn as if the bishop could reach it.
 - Added recorded-game regressions for the Bf4 bishop hang, the f-pawn promotion threat, the rook capture line and the mate-in-one blunder.
-- Fixed iterative deepening stopping when the current shallow result was a forced loss. WGE now keeps searching for a defensive resource instead of treating an opponent's mate as a reason to stop. Quiescence also checks for immediate mate before a stand-pat beta cutoff.
+- Fixed iterative deepening stopping when the current shallow result was a forced loss. WGE now keeps searching for a defensive resource instead of treating an opponent's mate as a reason to stop.
+- Added a root-level legal mate-in-one reply scan: a candidate that allows an immediate checkmate is scored as a forced loss before shallow search can overlook it.
 
 - Corrected adaptive-learning labels: phase coverage now uses the engine's 24-unit material phase, and Stockfish focus is learned from motifs in the played-move refutation rather than motifs in the best alternative line.
 - Stockfish teacher reports now store both best-line and played-line tactical motifs; the training workflow's review-count message matches its actual 32-position setting.
