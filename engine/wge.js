@@ -2354,7 +2354,7 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
       preliminary=moves.map((move,index)=>scoreOne(move,index))
         .sort((a,b)=>b.score-a.score||a.index-b.index);
     } finally { ctx.deferRootAudits=previousDeferred; }
-    const auditLimit=Math.min(6,preliminary.length);
+    const auditLimit=Math.min(2,preliminary.length);
     const audited=preliminary.map((item,rank)=>{
       if(rank>=auditLimit)return item;
       const previous=ctx.deferRootAudits;
