@@ -598,6 +598,36 @@ export function runOpeningIntelligenceTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{start:startPlan,developed:developedPlan,repeated:repeated.openingRepeatDiagnostics}};
 }
 
+export function runMandatoryMoveSafetyTests(engine = WGE) {
+  // Moving the a4-knight opens the a-file and exposes the rook on a1 to
+  // the black rook on a8. The knight's destination itself is not en prise.
+  const exposedRookFen='r3k3/8/8/8/N7/8/8/R3K3 w - - 0 1';
+  const audit=engine.analyzeMoveSafety(exposedRookFen,'a4b6');
+  const exposed=audit?.newlyExposedAfterMove?.find(item=>
+    item.square==='a1'&&item.piece==='r');
+  const legal=engine.legalMoves(exposedRookFen).some(move=>move.uci==='a4b6');
+  const searched=engine.bestMove(exposedRookFen,{
+    depth:2,maxDepth:2,timeMs:2200,maxNodes:65000,
+    useBook:false,searchMoves:['a4b6']
+  });
+  const extension=searched.rootSafetyExtensions?.find(item=>item.move==='a4b6');
+  const selected=searched.selectedMoveSafety;
+  const cases=[
+    ['detects a rook exposed by moving a different piece',!!exposed&&exposed.value>=500],
+    ['does not require the moved knight itself to be attacked',legal&&audit.move==='a4b6'],
+    ['identifies the newly exposed rook square and legal attacker',
+      !!exposed&&exposed.attackers.some(attacker=>attacker.square==='a8')],
+    ['extends root search when a move exposes valuable material',
+      !!extension&&extension.extraPlies===1],
+    ['publishes a final safety audit for the selected move',
+      !!selected&&selected.move==='a4b6'&&Number.isFinite(selected.penalty)],
+    ['safety extension remains an extension, not an illegal-move filter',
+      searched.move==='a4b6'&&engine.legalMoves(exposedRookFen).some(move=>move.uci===searched.move)]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{audit,extension,selected}};
+}
+
 export function runDefensiveStructureMoveAuditTests(engine = WGE) {
   const fen='r3k2r/ppp2ppp/2n1bn2/3qp3/3P4/2N1PN2/PPP2PPP/R2QKB1R w KQkq - 0 1';
   const audit=engine.analyzeDefensiveStructureMove(fen,'d1d2');
@@ -1103,6 +1133,7 @@ export function runAllWGETests(engine = WGE) {
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
+    mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
