@@ -151,13 +151,15 @@ async function reviewWithStockfish(positions,champion){
       try{
         const result=await teacher.analyzePosition(item.fen,item.move);
         const bestLine=analyzeTacticalLine(WGE,item.fen,result.bestPv);
+        const playedLine=analyzeTacticalLine(WGE,item.fen,result.playedPv);
         const bestLineMotifs=[...new Set(bestLine.flatMap(step=>step.motifs))];
+        const playedLineMotifs=[...new Set(playedLine.flatMap(step=>step.motifs))];
         reviews.push({
           id:item.id,source:'Stockfish 19',bestMove:result.bestMove,
           bestScoreCp:result.bestScoreCp,playedScoreCp:result.playedScoreCp,
           lossCp:result.lossCp,depth:result.depth,bestPv:result.bestPv,
           playedPv:result.playedPv,category:classifyTeacherLoss(result.lossCp),
-          bestLineMotifs,reviewedAt:new Date().toISOString()
+          bestLineMotifs,playedLineMotifs,reviewedAt:new Date().toISOString()
         });
       }catch(error){
         const message=String(error?.message||error);
