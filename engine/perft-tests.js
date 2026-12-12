@@ -395,6 +395,26 @@ export function runSearchTreeTacticalExtensionTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),sample:result};
 }
 
+export function runCaptureRecaptureExtensionTests(engine = WGE) {
+  const fen='r3k3/p7/8/2B5/8/8/8/R3K3 w - - 0 1';
+  const result=engine.bestMove(fen,{
+    depth:3,maxDepth:3,timeMs:2400,maxNodes:65000,useBook:false,
+    searchMoves:['a1a7']
+  });
+  const samples=result.recaptureExtensionSamples||[];
+  const cases=[
+    ['search reaches the forced root capture',result.depth>=2&&result.move==='a1a7'],
+    ['detects Black\'s legal rook recapture on a7',
+      samples.some(x=>x.reply==='a8a7'&&x.square==='a7')],
+    ['confirms White\'s legal bishop recapture before extending',
+      samples.some(x=>x.reply==='a8a7'&&x.recapture==='c5a7'&&x.extraPlies===1)],
+    ['reports recapture extensions independently of hanging-piece extensions',
+      result.recaptureExtensions>=1&&Array.isArray(samples)]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),sample:result};
+}
+
 export function runQuietCheckQuiescenceTests(engine = WGE) {
   const fen='6k1/8/8/8/8/8/5PPP/4R1K1 w - - 0 1';
   const result=engine.bestMove(fen,{depth:2,timeMs:1800,maxNodes:50000,useBook:false});
@@ -889,6 +909,7 @@ export function runAllWGETests(engine = WGE) {
     middlegameSafety: runMiddlegameSafetyTests(engine),
     dynamicPieceSafety: runDynamicPieceSafetyTests(engine),
     searchTreeTacticalExtensions: runSearchTreeTacticalExtensionTests(engine),
+    captureRecaptureExtensions: runCaptureRecaptureExtensionTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
