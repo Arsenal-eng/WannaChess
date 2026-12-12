@@ -433,6 +433,26 @@ export function runExchangeAwareQuiescenceTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),losingCapture:losing,checkEvasion:checked};
 }
 
+export function runZwischenzugQuiescenceTests(engine = WGE) {
+  // The white rook on a1 is attacked by the black b2-pawn. Moving Nc3-e4
+  // uncovers Bd4's diagonal attack on that pawn: a quiet intermezzo before
+  // White decides whether/how to address the rook threat.
+  const fen='r6k/8/8/8/3B4/2N5/1p6/R3K3 w - - 0 1';
+  const move=engine.analyzeZwischenzugTargets(fen,'c3e4');
+  const q=engine.analyzeQuiescence(fen,-Infinity,Infinity);
+  const cases=[
+    ['recognizes a quiet move attacking the pawn threatening a rook',
+      !!move&&move.targets.some(x=>x.attackerSquare==='b2'&&x.attacker==='p'&&
+        x.threatenedPieceSquare==='a1'&&x.threatenedPiece==='r')],
+    ['includes the quiet intermezzo in quiescence candidates',
+      q.quiescenceIntermezzoMoves>0&&q.quiescenceIntermezzoSamples.some(x=>x.move==='c3e4')],
+    ['keeps the quiescence score finite without mutating the position',
+      Number.isFinite(q.score)&&q.fen===fen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),move,q};
+}
+
 export function runQuietCheckQuiescenceTests(engine = WGE) {
   const fen='6k1/8/8/8/8/8/5PPP/4R1K1 w - - 0 1';
   const result=engine.bestMove(fen,{depth:2,timeMs:1800,maxNodes:50000,useBook:false});
@@ -929,6 +949,7 @@ export function runAllWGETests(engine = WGE) {
     searchTreeTacticalExtensions: runSearchTreeTacticalExtensionTests(engine),
     captureRecaptureExtensions: runCaptureRecaptureExtensionTests(engine),
     exchangeAwareQuiescence: runExchangeAwareQuiescenceTests(engine),
+    zwischenzugQuiescence: runZwischenzugQuiescenceTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
