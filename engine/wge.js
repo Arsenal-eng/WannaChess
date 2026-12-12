@@ -1962,6 +1962,22 @@ function tacticalExposureExtension(p,move,child,depth,budget) {
   if(gain<threshold)return null;
   return {piece:type,captureGain:gain,extraPlies:1};
 }
+function captureRecaptureExtension(p,move,child,depth,budget) {
+  if(budget<=0||depth>4||depth<1)return null;
+  const isCapture=p.board[move.to]!=='.'||move.flags==='ep';
+  if(!isCapture)return null;
+  // Extend only when the opponent has a legal recapture and the original
+  // mover has a legal recapture back on the same square. This resolves the
+  // exchange sequence instead of blindly extending every capture.
+  for(const reply of legal(child)) {
+    if(reply.to!==move.to)continue;
+    const afterReply=make(child,reply);
+    const recapture=legal(afterReply).find(next=>next.to===move.to);
+    if(recapture)return {square:sqName(move.to),reply:uci(reply),
+      recapture:uci(recapture),extraPlies:1};
+  }
+  return null;
+}
 function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {
   return withRepetitionGuard(p,ctx,()=>searchNode(p,depth,alpha,beta,tt,ctx,ply,pvNode,allowNull,extensionBudget));
 }
@@ -2030,19 +2046,27 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
     const quiet=p.board[m.to]==='.' && m.flags!=='ep' && !m.promo;
     const child=make(p,m);
     const exposure=tacticalExposureExtension(p,m,child,depth,nextExtensionBudget);
-    const candidateDepth=depth-1+(exposure?exposure.extraPlies:0);
-    const childExtensionBudget=nextExtensionBudget-(exposure?1:0);
+    const recapture=exposure?null:captureRecaptureExtension(p,m,child,depth,nextExtensionBudget);
+    const extension=exposure||recapture;
+    const candidateDepth=depth-1+(extension?extension.extraPlies:0);
+    const childExtensionBudget=nextExtensionBudget-(extension?1:0);
     if(exposure) {
       ctx.tacticalExposureExtensions=(ctx.tacticalExposureExtensions||0)+1;
       if(!ctx.tacticalExposureSamples)ctx.tacticalExposureSamples=[];
       if(ctx.tacticalExposureSamples.length<24)
         ctx.tacticalExposureSamples.push({ply,move:uci(m),...exposure});
     }
+    if(recapture) {
+      ctx.recaptureExtensions=(ctx.recaptureExtensions||0)+1;
+      if(!ctx.recaptureExtensionSamples)ctx.recaptureExtensionSamples=[];
+      if(ctx.recaptureExtensionSamples.length<24)
+        ctx.recaptureExtensionSamples.push({ply,move:uci(m),...recapture});
+    }
     let score;
     if(moveIndex===0) {
       score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget);
     } else {
-      const reducible=!exposure && depth>=3 && moveIndex>=3 && quiet && !checked &&
+      const reducible=!extension && depth>=3 && moveIndex>=3 && quiet && !checked &&
         !inCheck(child) && !m.flags.startsWith('castle');
       if(reducible) {
         const reduction=depth>=6 && moveIndex>=8 ? 2 : 1;
@@ -2307,7 +2331,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],quiescenceThreatMoves:0,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMajorPieceExposure:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -2371,7 +2395,7 @@ function bestMove(fen=START_FEN, options={}) {
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],
+  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -2385,7 +2409,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.53.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.54.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
