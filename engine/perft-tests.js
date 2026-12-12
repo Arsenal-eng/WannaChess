@@ -460,15 +460,19 @@ export function runQuietCheckQuiescenceTests(engine = WGE) {
   // After the forced king move, Black can play ...Nc6 and newly attack
   // White's queen on d4. This is quiet, but tactically forcing.
   const threatFen='1n2k3/8/8/8/3Q4/8/8/4K3 w - - 0 1';
-  const threat=engine.bestMove(threatFen,{
+  const afterKingMove=engine.play(threatFen,'e1f1');
+  const threat=engine.analyzeQuiescence(engine.toFEN(afterKingMove));
+  const rootThreat=engine.bestMove(threatFen,{
     depth:1,maxDepth:1,timeMs:1200,maxNodes:30000,useBook:false,
     searchMoves:['e1f1']
   });
   const cases=[
     ['search completes with shallow quiet-check quiescence enabled',result.depth>=1],
     ['quiescence search reports a finite score',Number.isFinite(result.score)],
-    ['quiescence examines a quiet knight move that newly attacks the queen',
-      threat.depth>=1&&threat.quiescenceThreatMoves>0]
+    ['quiescence independently examines a quiet knight move that newly attacks the queen',
+      threat.quiescenceThreatMoves>0],
+    ['root safety horizon also recognizes the queen threat',
+      rootThreat.rootSafetyExtensions?.some(item=>item.move==='e1f1')===true]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),sample:result,quietThreat:threat};
@@ -1110,6 +1114,7 @@ export function runLearningCoreTests() {
 
 export function runAllWGETests(engine = WGE) {
   return {
+    mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
     perft: runPerftSuite(engine),
     specialMoves: runSpecialMoveTests(engine),
     gameStatus: runGameStatusTests(engine),
@@ -1133,7 +1138,6 @@ export function runAllWGETests(engine = WGE) {
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
-    mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
     defensiveIntegrity: runDefensiveIntegrityTests(engine),
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
