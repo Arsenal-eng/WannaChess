@@ -77,3 +77,11 @@ The autonomous trainer now uses one-factor-at-a-time candidate generation: each 
 - This is a search extension, not a prohibition on sacrifices. The continuation still decides whether compensation justifies the material loss.
 - Regression coverage includes a knight moving onto a square controlled by an enemy knight, alongside the existing rook and queen exposure cases.
 - Quiescence now also examines a small bounded set of quiet forcing moves: newly created queen/rook attacks and deflections of sole defenders. This improves coverage of zwischenzug-style ideas without expanding every quiet move.
+
+
+## WGE 0.52 · Search-Tree Tactical Exposure
+
+- Tactical exposure is now checked below the root as well as at the root. At shallow search nodes, if a move leaves a knight, bishop, rook or queen on a square attacked by the opponent, the engine verifies whether a legal capture has a positive static-exchange gain.
+- A qualifying move receives one extra ply, subject to the existing per-line extension budget. This is deliberately bounded to avoid uncontrolled search growth.
+- Search results expose `tacticalExposureExtensions` and a capped `tacticalExposureSamples` list for diagnostics. Root-only exposure reporting remains available separately.
+- Regression tests cover a non-root knight move that walks onto a square where it can be legally captured.
