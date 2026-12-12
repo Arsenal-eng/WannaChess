@@ -2281,7 +2281,10 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
       }
     }
     moveIndex++;
-    if(score>best){best=score;bestMove=m;}
+    if(score>best){
+      best=score;bestMove=m;
+      ctx.partialRootBest={move:m,score,depth};
+    }
     if(score>alpha)alpha=score;
     if(alpha>=beta) {
       if(quiet)rememberQuiet(ctx,m,ply,depth,p.turn);
@@ -2524,6 +2527,19 @@ function principalVariation(positionState,tt,maxPlies=64) {
   }
   return {line,checkmate:false};
 }
+function emergencyRootChoice(p,moves) {
+  // A bounded static fallback guarantees a legal response even if the first
+  // iterative-deepening pass is interrupted before rootSearch completes.
+  const candidates=moves.slice(0,64);
+  let bestMove=candidates[0]||null,bestScore=-Infinity;
+  for(const move of candidates) {
+    const child=make(p,move);
+    const whiteScore=evaluate(child);
+    const score=p.turn==='w'?whiteScore:-whiteScore;
+    if(score>bestScore) { bestScore=score;bestMove=move; }
+  }
+  return {move:bestMove,score:Number.isFinite(bestScore)?bestScore:0};
+}
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   const endgame=gamePhase(p).phase<=8;
@@ -2556,6 +2572,7 @@ function bestMove(fen=START_FEN, options={}) {
     if(!allowedMoves.length)
       return {move:null,score:0,depth:0,nodes:0,error:'No legal root move matched searchMoves',fen:toFEN(p)};
   }
+  const emergencyChoice=emergencyRootChoice(p,allowedMoves);
   const openingRoll=Number.isFinite(options.openingRoll)?options.openingRoll:Math.random();
   let openingPick=options.searchMoves||options.useBook===false?null:
     randomizedBookMove(p,book,openingRoll);
@@ -2584,6 +2601,16 @@ function bestMove(fen=START_FEN, options={}) {
     } catch(error) {
       if(error.message!=='WGE_SEARCH_LIMIT')throw error;
       break;
+    }
+  }
+  let fallbackSource=null;
+  if(!best) {
+    if(ctx.partialRootBest) {
+      best=ctx.partialRootBest.move;score=ctx.partialRootBest.score;
+      fallbackSource='partial-root-search';
+    } else {
+      best=emergencyChoice.move;score=emergencyChoice.score;
+      fallbackSource='static-evaluation';
     }
   }
   // A randomized repertoire pick is a real candidate, not merely a move-order hint.
@@ -2671,12 +2698,13 @@ function bestMove(fen=START_FEN, options={}) {
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
   if(best&&(openingVariety?.accepted||strategicVariety?.accepted))
     storeTT(tt,hash(p),{depth:completedDepth,score,flag:'exact',move:best});
-  const pv=best?principalVariation(p,tt):{line:[],checkmate:false};
+  const pv=best?(completedDepth>0?principalVariation(p,tt):{line:[uci(best)],checkmate:false}):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
-  return {move:best?uci(best):null,score,depth:completedDepth,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
+  return {move:best?uci(best):null,score,depth:completedDepth,emergencyFallback:completedDepth===0,
+    fallbackSource,partialRootSearch:!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
