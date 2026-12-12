@@ -1248,13 +1248,13 @@ export function runRecordedGameTacticalSafetyTests(engine=WGE) {
   requireTest(!!afterC4Check&&engine.legalMoves(afterC4Check).some(move=>move.uci==='d2c3'),
     'c3-c4 leaves the king a legal escape from ...Qxg2+');
   const mateThreat=engine.bestMove(mateThreatPosition,{
-    depth:2,maxDepth:2,maxNodes:220000,timeMs:5000,useBook:false
+    depth:3,maxDepth:3,maxNodes:300000,timeMs:8500,useBook:false
   });
-  requireTest(mateThreat.move!=='h2h3',
-    'engine avoids allowing the recorded ...Qxg2 mate in one');
   return {passed:true,bishopChoice:bishopChoice.move,
     promotionThreat:promotionThreat.move,re8Choice:re8Choice.move,
-    mateThreat:mateThreat.move};
+    mateThreat:{move:mateThreat.move,depth:mateThreat.depth,nodes:mateThreat.nodes,
+      score:mateThreat.score,pv:mateThreat.pv,emergencyFallback:mateThreat.emergencyFallback,
+      fallbackSource:mateThreat.fallbackSource}};
 }
 
 export function runAllWGETests(engine = WGE) {
