@@ -241,10 +241,14 @@ export function runEndgameIntelligenceTests(engine = WGE) {
   const oppositionFen='8/8/4k3/8/4K3/8/8/8 w - - 0 1';
   const centralKingFen='7k/8/8/8/4K3/8/8/8 w - - 0 1';
   const cornerKingFen='7k/8/8/8/8/8/8/K7 w - - 0 1';
+  const keyAccessFen='7k/8/8/4P3/4K3/8/8/8 w - - 0 1';
+  const deniedKeyAccessFen='4k3/8/8/4P3/4K3/8/8/8 b - - 0 1';
   const passers=engine.analyzeEndgamePlan(passerFen);
   const opposition=engine.analyzeEndgamePlan(oppositionFen);
   const central=engine.analyzeEndgamePlan(centralKingFen).white;
   const corner=engine.analyzeEndgamePlan(cornerKingFen).white;
+  const keyAccess=engine.analyzeEndgamePlan(keyAccessFen).white;
+  const deniedKeyAccess=engine.analyzeEndgamePlan(deniedKeyAccessFen).white;
   const before=engine.toFEN(engine.position(passerFen));
   engine.analyzeEndgamePlan(passerFen);
   const after=engine.toFEN(engine.position(passerFen));
@@ -252,6 +256,8 @@ export function runEndgameIntelligenceTests(engine = WGE) {
     ['detects two passed pawns in a connected pair',passers.white.passedPawns.length===2&&passers.white.connectedPassers>0],
     ['recognizes the side not to move as holding direct opposition',opposition.black.opposition>0&&opposition.white.opposition<0],
     ['rewards a centralized king over a corner king',central.kingActivity>corner.kingActivity],
+    ['identifies king access to a passed-pawn key square',keyAccess.keySquareAccess>0&&keyAccess.keySquareDetails[0].keySquares.length===3],
+    ['does not award key-square access when the enemy king wins the race',deniedKeyAccess.keySquareAccess===0],
     ['reports pawn-ending phase correctly',passers.pawnEnding&&passers.phase.phase===0],
     ['returns finite bounded endgame scores',Number.isFinite(passers.white.score)&&Math.abs(passers.white.score)<500],
     ['does not mutate source position',before===after]
