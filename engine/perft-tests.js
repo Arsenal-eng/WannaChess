@@ -1151,6 +1151,26 @@ export function runMinorPieceComparisonTests(engine = WGE) {
     colors:{light:colors.lightSquareBishopScore,dark:colors.darkSquareBishopScore},deployment}};
 }
 
+export function runLegalMoveUndoTests(engine=WGE) {
+  const fixtures=[
+    ['start',engine.startFEN],
+    ['castling','r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1'],
+    ['en-passant','7k/8/8/3pP3/8/8/8/4K3 w - d6 0 1'],
+    ['promotion','7k/P7/8/8/8/8/8/7K w - - 0 1'],
+    ['king-in-check','4k3/8/8/8/8/5r2/8/4K2R w K - 0 1']
+  ];
+  const results=[];
+  for(const [name,fen] of fixtures) {
+    const position=engine.position(fen);
+    const before=engine.toFEN(position);
+    const moves=engine.legalMoves(position);
+    const after=engine.toFEN(position);
+    requireTest(before===after,'legal move generation restores the board exactly: '+name);
+    results.push({name,legalMoves:moves.length,unchanged:before===after});
+  }
+  return {passed:true,fixtures:results};
+}
+
 export function runSearchAttackMapTests(engine=WGE) {
   const fen='4k3/4r3/8/8/4N3/3P4/8/4K3 w - - 0 1';
   const black=engine.analyzeAttackersTo(fen,'e4','b');
@@ -1349,6 +1369,7 @@ export function runAllWGETests(engine = WGE) {
     minorPieceComparison: runMinorPieceComparisonTests(engine),
     openingMinorPiecePlacement: runOpeningMinorPiecePlacementTests(engine),
     searchAttackMap: runSearchAttackMapTests(engine),
+    legalMoveUndo: runLegalMoveUndoTests(engine),
     rootAuditBudget: runRootAuditBudgetTests(engine),
     preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
     queenSafetyRegression: runQueenSafetyRegressionTests(engine),
