@@ -2997,6 +2997,16 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
     storeTT(tt,key,{depth,score:scoreToTT(best,ply),flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
   return best;
 }
+function cachedRootLegalMoves(position,ctx) {
+  // Root candidates are revisited across iterative-deepening passes and by
+  // both the mate-in-one and exposure checks. Generate their legal replies
+  // once, then reuse the immutable move list for the lifetime of this search.
+  const key=toFEN(position);
+  if(!ctx.rootLegalReplyCache)ctx.rootLegalReplyCache=new Map();
+  if(!ctx.rootLegalReplyCache.has(key))
+    ctx.rootLegalReplyCache.set(key,legal(position));
+  return ctx.rootLegalReplyCache.get(key);
+}
 function immediateMateReplyAfterMove(positionAfterMove,ctx) {
   // A player may claim the 50-move or threefold draw before making a mating
   // reply. Do not label a position as a forced mate threat when the claim
@@ -3008,7 +3018,7 @@ function immediateMateReplyAfterMove(positionAfterMove,ctx) {
   const key=toFEN(positionAfterMove)+'|rep:'+repetitionCount;
   if(ctx.rootImmediateMateCache.has(key))return ctx.rootImmediateMateCache.get(key);
   let mateReply=null;
-  for(const reply of legal(positionAfterMove)) {
+  for(const reply of cachedRootLegalMoves(positionAfterMove,ctx)) {
     const afterReply=make(positionAfterMove,reply);
     if(!inCheck(afterReply,afterReply.turn))continue;
     if(legal(afterReply).length===0) {
@@ -3102,7 +3112,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     const movedType=movedPiece.toLowerCase();
     if(['n','b','r','q'].includes(movedType)) {
       let bestCaptureGain=0;
-      for(const reply of legal(child)) {
+      for(const reply of cachedRootLegalMoves(child,ctx)) {
         if(reply.to!==m.to)continue;
         bestCaptureGain=Math.max(bestCaptureGain,legalStaticExchange(child,reply));
       }
@@ -3424,7 +3434,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
+  const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
