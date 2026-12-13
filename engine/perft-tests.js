@@ -887,6 +887,11 @@ export function runTrainingMemoryTests() {
     pending:[{id:'undefined-g3-p91',fen:WGE.startFEN,move:'e2e4',side:'w',gameNo:3,ply:91,candidateId:null}],
     reviewed:[]
   });
+  const corrupted=createLearningMemory({
+    pending:[null,'invalid',[],{id:'safe-entry',fen:WGE.startFEN,move:'e2e4',side:'w'}],
+    reviewed:[null,'invalid',[]]
+  });
+  const recovered=addLearningPositions(corrupted,[]);
   const cases=[
     ['records valid positions, repetition history and deduplicates stable IDs',memory.pending.length===2&&memory.totals.recorded===2&&memory.pending[0].history.length===1],
     ['returns a bounded FIFO review batch',batch.length===1&&batch[0].id==='g1-p0'],
@@ -895,6 +900,7 @@ export function runTrainingMemoryTests() {
     ['aggregates error patterns and successful tactical motifs separately',summary.topErrorPatterns.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topErrorPatterns.some(x=>x.motif==='pin'&&x.count===1)&&summary.topErrorPatternsByPhase.middlegame.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topSuccessfulPatterns.some(x=>x.motif==='fork'&&x.count===1)&&summary.successfulPositions===1&&summary.tacticalDrills.some(x=>x.id==='g1-p0'&&x.solution==='d2d4'&&x.motifs.includes('fork')&&x.history.length===1)],
     ['caps pending memory to prevent unbounded state growth',capped.pending.length===500],
     ['repairs legacy undefined IDs without losing positions',legacy.pending.length===1&&!legacy.pending[0].id.startsWith('undefined-')&&legacy.pending[0].candidateId==='legacy-unknown'],
+    ['ignores corrupt non-object entries when restoring training memory',recovered.pending.length===1&&recovered.pending[0].id==='safe-entry'&&recovered.reviewed.length===0],
     ['Stockfish teacher findings override self-review when building drills',
       teacherSummary.teacherReviewed===1&&teacherSummary.teacherCategories.mistake===1&&
       teacherSummary.teacherAverageLossCp===220&&teacherSummary.teacherByActor.candidate.averageLossCp===220&&
@@ -1590,6 +1596,22 @@ export function runTacticalOrderingSafetyTests(engine=WGE) {
   return {passed:true,diagnostic};
 }
 
+export function runSearchNodeBudgetTests(engine = WGE) {
+  const result = engine.bestMove(engine.startFEN, {
+    depth: 10, maxDepth: 10, maxNodes: 10000, timeMs: 10000,
+    useBook: false, fastMode: true
+  });
+  const legal = engine.legalMoves(engine.startFEN).some(move => move.uci === result.move);
+  const cases = [
+    ['hard node budget is never exceeded, including the rejected tick', result.nodes <= 10000],
+    ['interrupted search still returns a legal fallback move', legal]
+  ];
+  for (const [name, passed] of cases) requireTest(passed, name);
+  return { passed: true, checks: cases.map(([name]) => name), sample: {
+    nodes: result.nodes, depth: result.depth, move: result.move
+  }};
+}
+
 export function runPruningDiagnosticsTests(engine = WGE) {
   const fen='r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P4/2PBPN2/PP3PPP/R1BQ1RK1 w - - 0 9';
   const result=engine.bestMove(fen,{
@@ -1714,6 +1736,7 @@ export function runAllWGETests(engine = WGE) {
     rootScoreIsolation: runRootScoreIsolationTests(engine),
     interruptedSearchFallback: runInterruptedSearchFallbackTests(engine),
     boundedCheckExtensions: runBoundedCheckExtensionTests(engine),
+    searchNodeBudget: runSearchNodeBudgetTests(engine),
     pruningDiagnostics: runPruningDiagnosticsTests(engine)
   };
 }
