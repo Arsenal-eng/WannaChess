@@ -1310,6 +1310,39 @@ export function runMinorPieceComparisonTests(engine = WGE) {
     colors:{light:colors.lightSquareBishopScore,dark:colors.darkSquareBishopScore},deployment}};
 }
 
+export function runRandomizedPositionIntegrityTests(engine = WGE) {
+  let seed = 0x51f15e;
+  const nextRandom = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed;
+  };
+  let positions = 0, plies = 0;
+  for (let game = 0; game < 4; game++) {
+    let fen = engine.startFEN;
+    for (let ply = 0; ply < 100; ply++) {
+      const parsed = engine.position(fen);
+      requireTest(engine.toFEN(parsed) === fen,
+        'random walk FEN parse/serialize round-trips at game ' + game + ', ply ' + ply);
+      const legal = engine.legalMoves(parsed);
+      const unique = new Set(legal.map(move => move.uci));
+      requireTest(unique.size === legal.length,
+        'random walk legal move generator emits no duplicate UCI moves');
+      positions++;
+      if (!legal.length) break;
+      const selected = legal[nextRandom() % legal.length];
+      const next = engine.play(fen, selected.uci);
+      requireTest(!!next,
+        'random walk accepts generated legal move ' + selected.uci);
+      const nextFen = engine.toFEN(next);
+      requireTest(engine.toFEN(engine.position(nextFen)) === nextFen,
+        'random walk next position round-trips after ' + selected.uci);
+      fen = nextFen;
+      plies++;
+    }
+  }
+  return { passed: true, games: 4, positions, plies, seed };
+}
+
 export function runLegalMoveUndoTests(engine=WGE) {
   const fixtures=[
     ['start',engine.startFEN],
@@ -1734,6 +1767,7 @@ export function runAllWGETests(engine = WGE) {
     minorPieceComparison: runMinorPieceComparisonTests(engine),
     openingMinorPiecePlacement: runOpeningMinorPiecePlacementTests(engine),
     searchAttackMap: runSearchAttackMapTests(engine),
+    randomizedPositionIntegrity: runRandomizedPositionIntegrityTests(engine),
     legalMoveUndo: runLegalMoveUndoTests(engine),
     rootAuditBudget: runRootAuditBudgetTests(engine),
     preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
