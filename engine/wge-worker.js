@@ -1,8 +1,8 @@
 import { WGE } from './wge.js';
 
 // analyzeDefensiveIntegrity returns reports under "white" and "black";
- // search/game state uses "w" and "b". Keep this translation in one place so
- // move-review diagnostics cannot silently read an undefined property.
+// search/game state uses "w" and "b". Keep this translation in one place so
+// move-review diagnostics cannot silently read an undefined property.
 export function newlyHangingPieces(beforeReport, afterReport, side) {
   const key=side==='w'?'white':side==='b'?'black':null;
   if(!key)return [];
