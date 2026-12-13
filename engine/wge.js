@@ -1073,8 +1073,19 @@ function hash(p) {
 }
 const TT_MAX_ENTRIES=50000;
 function storeTT(tt,key,entry) {
-  // Map insertion order gives us a cheap bounded FIFO replacement policy.
-  if(tt.has(key)) tt.delete(key);
+  // Preserve a deeper result when a reduced/shallow search reaches the same
+  // position. At equal depth, an exact score is more useful than a bound.
+  const previous=tt.get(key);
+  if(previous) {
+    if(previous.depth>entry.depth)return;
+    if(previous.depth===entry.depth && previous.flag==='exact' && entry.flag!=='exact') {
+      // Refresh its FIFO position without weakening the stored information.
+      tt.delete(key);
+      tt.set(key,previous);
+      return;
+    }
+    tt.delete(key);
+  }
   tt.set(key,entry);
   if(tt.size>TT_MAX_ENTRIES) tt.delete(tt.keys().next().value);
 }
@@ -1102,7 +1113,10 @@ function searchTick(ctx) {
   if(ctx.onProgress && (ctx.nodes===1 || (ctx.nodes & 511)===0)) {
     ctx.onProgress({nodes:ctx.nodes,depth:ctx.depth||0});
   }
-  if(ctx.nodes > ctx.maxNodes || ((ctx.nodes & 1023) === 0 && Date.now() >= ctx.deadline)) {
+  // Check the wall-clock budget every 128 nodes rather than every 1024.
+  // Expensive move generation/evaluation can otherwise overshoot short limits
+  // by a noticeable amount before the search notices its deadline.
+  if(ctx.nodes > ctx.maxNodes || ((ctx.nodes & 127) === 0 && Date.now() >= ctx.deadline)) {
     throw new Error('WGE_SEARCH_LIMIT');
   }
 }
