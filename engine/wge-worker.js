@@ -1,5 +1,18 @@
 import { WGE } from './wge.js';
 
+// analyzeDefensiveIntegrity returns reports under "white" and "black";
+// search/game state uses "w" and "b". Keep this translation in one place so
+// move-review diagnostics cannot silently read an undefined property.
+export function newlyHangingPieces(beforeReport, afterReport, side) {
+  const key=side==='w'?'white':side==='b'?'black':null;
+  if(!key)return [];
+  const before=beforeReport?.[key]?.vulnerable||[];
+  const after=afterReport?.[key]?.vulnerable||[];
+  return after.filter(piece=>
+    piece?.risk==='hanging'&&
+    !before.some(old=>old?.square===piece.square&&old?.risk==='hanging'));
+}
+
 export function directlyPunishedHangingPiece(afterFen, playedPv, newlyHanging) {
   if(!Array.isArray(playedPv)||playedPv.length<2||!Array.isArray(newlyHanging))return null;
   const reply=playedPv[1];
@@ -53,14 +66,16 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
 
   const depth=Math.min(best.depth,played.depth);
   const mover=beforeFen.split(' ')[1]==='b'?'b':'w';
-  const defenseBefore=WGE.analyzeDefensiveIntegrity(beforeFen)[mover];
-  const defenseAfter=WGE.analyzeDefensiveIntegrity(afterFen)[mover];
-  const newlyHanging=(defenseAfter?.vulnerable||[]).filter(piece=>
-    piece.risk==='hanging'&&!(defenseBefore?.vulnerable||[]).some(old=>old.square===piece.square&&old.risk==='hanging'));
+  const defenseBefore=WGE.analyzeDefensiveIntegrity(beforeFen);
+  const defenseAfter=WGE.analyzeDefensiveIntegrity(afterFen);
+  const sideReportKey=mover==='w'?'white':'black';
+  const newlyHanging=newlyHangingPieces(defenseBefore,defenseAfter,mover);
+  const defensiveBefore=defenseBefore[sideReportKey];
+  const defensiveAfter=defenseAfter[sideReportKey];
   const diagnostics={bestMove:best.move,playedMove:uci,depth,
     depthBefore:best.depth,depthAfter:played.depth,
     nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed,
-    defensiveIntegrity:{before: defenseBefore,after:defenseAfter,newlyHanging}};
+    defensiveIntegrity:{before:defensiveBefore,after:defensiveAfter,newlyHanging}};
   if(best.depth!==played.depth || depth<3)
     return {kind:'unclear',lossCp:0,...diagnostics,
       detail:'Поиск не смог сравнить варианты на одинаковой глубине (до: '+best.depth+', сыгранный ход: '+played.depth+'). Оценка не выставлена.'};

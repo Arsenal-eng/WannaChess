@@ -24,7 +24,6 @@ const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: f
 // comparison. The exam records the actual completed depth when depth three
 // cannot be reached, rather than pretending a one-ply result is conclusive.
 const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 100000, timeMs: 5000, useBook: false, fastMode: true };
-const LEARNING_REVIEWS_PER_RUN = 24;
 const STOCKFISH_REVIEWS_PER_RUN = 32;
 const STOCKFISH_DEPTH = 13;
 
@@ -102,7 +101,7 @@ function playGame(gameNo,candidate,champion,candidateId){
   return finish('draw','max-ply-adjudication');
 }
 
-function reviewLearningPositions(memory,champion,batch=selectDiverseReviewBatch(memory.pending,LEARNING_REVIEWS_PER_RUN)){
+function reviewLearningPositions(memory,champion,batch){
   const reviews=[];
   WGE.setEvaluationParameters(champion);
   for(const item of batch){

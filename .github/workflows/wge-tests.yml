@@ -36,14 +36,44 @@ jobs:
           node --check sw.js
           node engine/check-inline-scripts.mjs
           node engine/check-service-worker-cache.mjs
+      - name: Static undefined-variable check (ESLint)
+        run: >-
+          npx --yes eslint@9 --no-config-lookup
+          --rule 'no-undef:error'
+          --global process --global Buffer --global console
+          --global self --global Blob --global importScripts --global window --global document --global navigator
+          --global location --global localStorage --global sessionStorage
+          --global fetch --global Worker --global MessageChannel
+          --global setTimeout --global clearTimeout --global setInterval --global clearInterval
+          --global requestAnimationFrame --global cancelAnimationFrame
+          --global performance --global URL --global URLSearchParams
+          --global AbortController --global structuredClone
+          --global TextEncoder --global TextDecoder --global atob --global btoa
+          engine
       - name: Test Stockfish worker bridge fallback and readiness
         run: node engine/stockfish-bridge-tests.js
+      - name: Test move-review worker defensive report mapping
+        run: node engine/wge-worker-tests.js
       - name: Test tactical curriculum exam accounting
         run: node engine/training-curriculum-tests.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
-      - name: Run bounded search benchmark (8 positions, depth 4 / 2.5 s each)
+      - name: Run bounded search benchmark (normal mode, 8 positions)
         run: node engine/benchmark.js --depth 4 --time-ms 2500 --nodes 400000
+      - name: Upload normal-mode benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-benchmark-normal-${{ github.run_number }}
+          path: engine/training/latest-benchmark.json
+          retention-days: 30
+      - name: Run bounded search benchmark (fast mode, 8 positions)
+        run: node engine/benchmark.js --depth 4 --time-ms 2500 --nodes 400000 --fast true
+      - name: Upload fast-mode benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-benchmark-fast-${{ github.run_number }}
+          path: engine/training/latest-benchmark.json
+          retention-days: 30
       - name: Compare Null Move Pruning and LMR variants
         run: node engine/pruning-ab.js --depth 5 --nodes 75000 --time-ms 10000
       - name: Upload pruning A/B report
@@ -52,9 +82,27 @@ jobs:
           name: wge-pruning-ab-${{ github.run_number }}
           path: engine/training/latest-pruning-ab.json
           retention-days: 30
-      - name: Upload benchmark smoke report
+      - name: Deep fixed-candidate LMR rook-endgame diagnostic
+        run: node engine/lmr-rook-endgame-deep.js
+      - name: Upload deep LMR rook-endgame report
         uses: actions/upload-artifact@v4
         with:
-          name: wge-benchmark-smoke-${{ github.run_number }}
-          path: engine/training/latest-benchmark.json
+          name: wge-lmr-rook-endgame-deep-${{ github.run_number }}
+          path: engine/training/latest-lmr-rook-endgame-deep.json
+          retention-days: 30
+      - name: Test recorded-game tactical safety across pruning modes
+        run: node engine/pruning-tactical-regression.js
+      - name: Upload pruning tactical regression report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-pruning-tactical-${{ github.run_number }}
+          path: engine/training/latest-pruning-tactical.json
+          retention-days: 30
+      - name: Compare current search with historical baseline
+        run: node engine/historical-search-ab.js
+      - name: Upload historical search comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-historical-search-ab-${{ github.run_number }}
+          path: engine/training/latest-historical-search-ab.json
           retention-days: 30

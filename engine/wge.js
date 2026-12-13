@@ -2705,6 +2705,44 @@ function quickPositionSafetyProfile(p,side) {
   }
   return {risk,items};
 }
+function fastRootExistingThreatAudit(before,after,side,ctx) {
+  const foe=enemy(side), unresolvedExistingExposure=[];
+  let unresolvedExistingRisk=0;
+  // Compute the small set of already-pressured major pieces once per root,
+  // not once for every legal candidate and every iterative-deepening pass.
+  if(!ctx.rootFastExistingThreats) {
+    ctx.rootFastExistingThreats=[];
+    for(let sq=0;sq<128;sq++) {
+      if(!inside(sq)){sq+=7;continue;}
+      const pc=before.board[sq];
+      if(pc==='.'||colorOf(pc)!==side||!['n','b','r','q'].includes(pc.toLowerCase()))continue;
+      const attackers=legalAttackersTo(before,sq,foe);
+      if(attackers.length)ctx.rootFastExistingThreats.push({square:sq,piece:pc,value:VALUES[pc.toLowerCase()]||0});
+    }
+  }
+  for(const threatened of ctx.rootFastExistingThreats) {
+    const {square:sq,piece:pc,value}=threatened;
+    // Moving the threatened piece, taking its attacker, or adding enough
+    // defenders resolves the immediate danger. Otherwise keep a root penalty.
+    if(after.board[sq]!==pc)continue;
+    const attackers=legalAttackersTo(after,sq,foe);
+    if(!attackers.length)continue;
+    const defenders=legalDefendersOf(after,sq,side);
+    if(defenders.length>attackers.length)continue;
+    const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
+    const risk=Math.round(value*(defenders.length?0.34:0.62));
+    unresolvedExistingExposure.push({square:sqName(sq),piece:pc.toLowerCase(),
+      value,risk,attackers,defenders,leastAttacker});
+    unresolvedExistingRisk+=risk;
+  }
+  const unresolvedExposurePenaltyCp=Math.min(1800,Math.round(unresolvedExistingRisk*1.35));
+  return {beforeRisk:unresolvedExistingRisk,afterRisk:unresolvedExistingRisk,
+    newlyExposedAfterMove:[],addedRisk:0,unresolvedExistingExposure,
+    unresolvedExistingRisk,unresolvedExposurePenaltyCp,newlyOverloadedDefenders:[],
+    dependencyPenaltyCp:0,exposurePenaltyCp:0,
+    penaltyCp:unresolvedExposurePenaltyCp,
+    penalty:Math.min(90000,unresolvedExistingRisk*48)};
+}
 function quickRootSafetyAudit(p,child,side,ctx) {
   const before=ctx.rootQuickSafetyBaseline||
     (ctx.rootQuickSafetyBaseline=quickPositionSafetyProfile(p,side));
@@ -2767,6 +2805,28 @@ function openingMinorDevelopmentBonus(before,after,move) {
   const pressurePenalty=pawnPressure*(defenders.length?160:440)+(attackers.length&&!defenders.length?260:0);
   return Math.max(-1800,Math.min(1800,Math.round(activityGain+developmentBonus-pressurePenalty)));
 }
+// Before committing a piece to an attacking square, check whether the
+// opponent can legally capture it and whether our own pieces can really
+// recapture. This is a move-ordering warning, not a ban: search may still
+// approve a sound sacrifice with concrete compensation.
+function attackDestinationSafetyPenalty(child,move,side) {
+  const piece=child.board[move.to];
+  if(piece==='.'||piece.toLowerCase()==='p'||piece.toLowerCase()==='k')return 0;
+  const foe=enemy(side),value=VALUES[piece.toLowerCase()]||0;
+  const attackers=legalAttackersTo(child,move.to,foe);
+  if(!attackers.length)return 0;
+  const defenders=legalDefendersOf(child,move.to,side);
+  const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
+  if(leastAttacker>=value)return 0;
+  // A raw attacker/defender count is insufficient, but it is a useful cheap
+  // warning when a cheaper enemy piece can take our attacker and recaptures
+  // do not outnumber the legal captures.
+  if(defenders.length>attackers.length)return 0;
+  const imbalance=Math.max(0,attackers.length-defenders.length);
+  const attackerAdvantage=Math.max(0,value-leastAttacker);
+  const base=Math.round(Math.min(value*0.34,attackerAdvantage*0.28));
+  return Math.min(900,base+imbalance*120);
+}
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
@@ -2776,14 +2836,22 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // lets alpha-beta spend its budget on actual continuations.
   const deepTactics=!!(ctx&&!ctx.fastMode&&ply<=2);
   const tactical=deepTactics?tacticalMoveOrderBonus(p,m,child):0;
+  // Apply a bounded warning to attacks that leave the moving piece en prise.
+  // This is enabled in both normal and fast modes; the legal exchange check
+  // prevents pinned/illegal defenders from creating false reassurance.
+  const attackSafety=ply<=2?attackDestinationSafetyPenalty(child,m,p.turn):0;
   // Keep the live search fast: a cheap immediate-exposure scan penalizes
   // newly hanging pieces without running a multi-branch four-ply audit for
   // every root move. The full audit is retained for the selected move report.
   let safety=0,motifBonus=0;
-  if(ctx&&!ctx.fastMode&&ply===0) {
+  if(ctx&&ply===0) {
+    // Root safety is mandatory in both normal and fast search modes. Fast mode
+    // may simplify deeper ordering, but it must not ignore a queen already en prise.
     if(!ctx.rootQuickSafetyCache)ctx.rootQuickSafetyCache=new Map();
     if(!ctx.rootQuickSafetyCache.has(uci(m))) {
-      const audit=quickRootSafetyAudit(p,child,p.turn,ctx);
+      const audit=ctx.fastMode?
+        fastRootExistingThreatAudit(p,child,p.turn,ctx):
+        quickRootSafetyAudit(p,child,p.turn,ctx);
       ctx.rootQuickSafetyCache.set(uci(m),audit);
       if(ctx.rootQuickSafetyDiagnostics&&audit.penalty)
         ctx.rootQuickSafetyDiagnostics.set(uci(m),{move:uci(m),...audit});
@@ -2805,24 +2873,24 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     if(repeat.penalty&&ctx.openingRepeatDiagnostics)
       ctx.openingRepeatDiagnostics.set(id,{...repeat,move:uci(m),planBonus,minorDeploymentBonus});
   }
-  if(isTTMove)return 2000000000-safety+openingBonus+motifBonus;
+  if(isTTMove)return 2000000000-safety-attackSafety+openingBonus+motifBonus;
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
     const positional=positionalExchangeIntel(p,m,exchange);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+motifBonus-safety;
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+motifBonus-safety-attackSafety;
   }
   // A check is not automatically a good move. Keep routine checks ahead of
   // quiet moves without letting easily parried checks dominate ordering.
   const checkBonus=inCheck(child,child.turn)?6500:0;
   const cctBonus=deepTactics?cctMoveOrderBonus(p,child,p.turn):0;
   if(ctx && ctx.killers[ply]) {
-    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
-    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
+    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
-    return history+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
+    return history+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
   }
-  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
+  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
@@ -2997,6 +3065,16 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
     storeTT(tt,key,{depth,score:scoreToTT(best,ply),flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
   return best;
 }
+function cachedRootLegalMoves(position,ctx) {
+  // Root candidates are revisited across iterative-deepening passes and by
+  // both the mate-in-one and exposure checks. Generate their legal replies
+  // once, then reuse the immutable move list for the lifetime of this search.
+  const key=toFEN(position);
+  if(!ctx.rootLegalReplyCache)ctx.rootLegalReplyCache=new Map();
+  if(!ctx.rootLegalReplyCache.has(key))
+    ctx.rootLegalReplyCache.set(key,legal(position));
+  return ctx.rootLegalReplyCache.get(key);
+}
 function immediateMateReplyAfterMove(positionAfterMove,ctx) {
   // A player may claim the 50-move or threefold draw before making a mating
   // reply. Do not label a position as a forced mate threat when the claim
@@ -3008,7 +3086,7 @@ function immediateMateReplyAfterMove(positionAfterMove,ctx) {
   const key=toFEN(positionAfterMove)+'|rep:'+repetitionCount;
   if(ctx.rootImmediateMateCache.has(key))return ctx.rootImmediateMateCache.get(key);
   let mateReply=null;
-  for(const reply of legal(positionAfterMove)) {
+  for(const reply of cachedRootLegalMoves(positionAfterMove,ctx)) {
     const afterReply=make(positionAfterMove,reply);
     if(!inCheck(afterReply,afterReply.turn))continue;
     if(legal(afterReply).length===0) {
@@ -3102,7 +3180,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     const movedType=movedPiece.toLowerCase();
     if(['n','b','r','q'].includes(movedType)) {
       let bestCaptureGain=0;
-      for(const reply of legal(child)) {
+      for(const reply of cachedRootLegalMoves(child,ctx)) {
         if(reply.to!==m.to)continue;
         bestCaptureGain=Math.max(bestCaptureGain,legalStaticExchange(child,reply));
       }
@@ -3154,13 +3232,20 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     // Verify serious own-piece exposure with a bounded minimax tactical chain.
     // The resulting net-loss penalty is applied to the root score, while
     // material compensation found in the same line protects sound sacrifices.
-    if(!ctx.fastMode&&quickSafetyAudit&&
+    if(quickSafetyAudit&&
        ((quickSafetyAudit.penaltyCp||0)>=180||
         (quickSafetyAudit.newlyOverloadedDefenders||[]).length>0)&&
        (ctx.rootTacticalChainDiagnostics.has(uci(m))||ctx.rootTacticalChainDiagnostics.size<8)) {
       let chain=ctx.rootTacticalChainDiagnostics.get(uci(m));
       if(!chain) {
-        chain=tacticalChainAudit(child,p.turn,{depth:4,branchLimit:3,maxNodes:140});
+        // Fast mode previously skipped this verification entirely. That left
+        // its root exposure penalty as a heuristic guess, even when a short
+        // forcing sequence proved the threatened queen/rook was simply lost.
+        // Keep the fast-mode audit selective and smaller, but never omit it
+        // for a candidate that already triggered the material-safety alarm.
+        chain=tacticalChainAudit(child,p.turn,ctx.fastMode?
+          {depth:2,branchLimit:2,maxNodes:48}:
+          {depth:4,branchLimit:3,maxNodes:140});
         const confidenceScale=chain.truncated?0.45:0.65;
         const rawSafetyPenalty=quickSafetyAudit.penaltyCp||0;
         const chainPenaltyCp=Math.max(0,Math.min(1100,Math.round(chain.netLossCp*confidenceScale)));
@@ -3424,7 +3509,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
+  const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
