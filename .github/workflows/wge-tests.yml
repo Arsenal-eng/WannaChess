@@ -23,8 +23,16 @@ jobs:
           node-version: 22
       - name: Check autonomous trainer and Stockfish teacher syntax
         run: |
+          node --check engine/wge.js
+          node --check engine/wge-worker.js
+          node --check engine/wge-training-worker.js
           node --check engine/autonomous-trainer.js
           node --check engine/learning-core.js
+          node --check engine/training-candidate.js
+          node --check engine/training-game-setup.js
+          node --check engine/training-curriculum.js
+          node --check engine/tactical-training.js
+          node --check engine/stockfish-match.js
           node --check engine/stockfish-teacher.js
           node --check engine/teacher-library.js
           node --check engine/import-teacher-pgn.js
