@@ -377,9 +377,12 @@ async function main(){
     WGE,state.champion,candidate.parameters,tacticalCurriculum,
     {...REVIEW_SEARCH,maxPositions:12}
   );
-  const priorStockfishMatchHistory=await readJson(STOCKFISH_MATCH_HISTORY_PATH,{schemaVersion:1,batches:[]});
-  const stockfishMatch=await runStockfishMatchBatch(candidate,identity,priorStockfishMatchHistory);
-  await writeJson(STOCKFISH_MATCH_HISTORY_PATH,stockfishMatch.history);
+  let stockfishMatch=null;
+  if(process.env.GITHUB_EVENT_NAME!=='push'){
+    const priorStockfishMatchHistory=await readJson(STOCKFISH_MATCH_HISTORY_PATH,{schemaVersion:1,batches:[]});
+    stockfishMatch=await runStockfishMatchBatch(candidate,identity,priorStockfishMatchHistory);
+    await writeJson(STOCKFISH_MATCH_HISTORY_PATH,stockfishMatch.history);
+  }
   const sprt=decision(candidate.result);
   const verdict=sprt.verdict;
   let promoted=false;
@@ -410,7 +413,8 @@ async function main(){
       drawReasons:Object.fromEntries([...batch.filter(x=>x.outcome==='draw')
         .reduce((map,x)=>map.set(x.reason,(map.get(x.reason)||0)+1),new Map())])},
     cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
-    stockfishMatch:{
+    stockfishMatch:stockfishMatch?{
+      scheduled:true,
       batch:stockfishMatch.record.summary,
       complete:stockfishMatch.record.complete,
       games:stockfishMatch.record.games,
@@ -419,7 +423,7 @@ async function main(){
       search:stockfishMatch.record.wgeSearch,
       cumulative:stockfishMatch.cumulative,
       rolling20:stockfishMatch.rolling20
-    },
+    }:{scheduled:false,reason:'Push-triggered training runs skip the Stockfish match block; scheduled and manual runs execute it.'},
     mutation:candidate.mutation||null,mutationFocus:{parameters:candidate.focusParameters||[],
       patterns:candidate.focusPatterns||[]},pairedMatches:summarizePairs(candidate.games),
     teacherStyleMemory,
