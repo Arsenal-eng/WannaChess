@@ -60,6 +60,14 @@ jobs:
           name: wge-pruning-tactical-${{ github.run_number }}
           path: engine/training/latest-pruning-tactical.json
           retention-days: 30
+      - name: Compare current search with historical baseline
+        run: node engine/historical-search-ab.js
+      - name: Upload historical search comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-historical-search-ab-${{ github.run_number }}
+          path: engine/training/latest-historical-search-ab.json
+          retention-days: 30
       - name: Upload benchmark smoke report
         uses: actions/upload-artifact@v4
         with:
