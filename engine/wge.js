@@ -2546,11 +2546,13 @@ function openingDiagnostics(p,historyMoves) {
       recentMoves.slice(0,index).some(previous=>previous.move===item.move))};
 }
 
-function legalCaptureGainOnSquareDeep(p,target) {
+function legalCaptureGainOnSquareDeep(p,target,attackerSide=null) {
   if(!inside(target)||p.board[target]==='.')return 0;
-  const captures=legal(p).filter(move=>move.to===target).slice(0,4);
+  const side=attackerSide||p.turn;
+  const attackPosition=side===p.turn?p:{...p,turn:side};
+  const captures=legal(attackPosition).filter(move=>move.to===target).slice(0,4);
   let best=0;
-  for(const move of captures)best=Math.max(best,legalStaticExchange(p,move,16));
+  for(const move of captures)best=Math.max(best,legalStaticExchange(attackPosition,move,16));
   return best;
 }
 function quickPositionSafetyProfile(p,side) {
@@ -2565,7 +2567,7 @@ function quickPositionSafetyProfile(p,side) {
     if(!attackers.length)continue;
     const defenders=legalDefendersOf(p,sq,side);
     const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
-    const captureGain=legalCaptureGainOnSquareDeep(p,sq);
+    const captureGain=legalCaptureGainOnSquareDeep(p,sq,foe);
     let pieceRisk=0;
     if(defenders.length===0)
       pieceRisk=captureGain>0?Math.round(value*0.62):Math.round(value*0.08);
@@ -2602,7 +2604,7 @@ function quickRootSafetyAudit(p,child,side,ctx) {
       const square=parseSq(item.square);
       const underAttack=legalAttackersTo(child,square,enemy(side));
       return {...item,underAttack,criticalTargets:item.criticalTargets.map(target=>({
-        ...target,captureGain:legalCaptureGainOnSquareDeep(child,parseSq(target.square))
+        ...target,captureGain:legalCaptureGainOnSquareDeep(child,parseSq(target.square),enemy(side))
       }))};
     });
   const addedRisk=newlyExposedAfterMove.reduce((sum,item)=>sum+item.risk,0);
