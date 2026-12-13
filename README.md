@@ -280,3 +280,12 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Root search now spends one additional ply on candidates that create a newly overloaded defender with a meaningful combined target value.
 - Diagnostics include the newly overloaded defender and its critical targets, so a tactical deflection is visible rather than buried in a generic safety score.
 - Added a forced-root regression where a pawn move opens a rook line and creates a queen-defender overload; the search must flag and extend that candidate.
+
+
+### WGE 0.75.0: bounded tactical-chain verification
+
+- Adds a bounded minimax audit after risky root candidates. It follows forcing captures, checks, newly created threats and quiet escapes of attacked valuable pieces for up to four additional half-moves.
+- The leaf score compares net material loss against the position immediately after the candidate move and includes a capped residual own-piece safety risk. A sacrifice that wins material back is therefore not automatically labelled a blunder.
+- When the audit confirms a meaningful net loss, a bounded penalty is applied to that root candidate's search score. The audit never bans a legal move.
+- Search reports expose `rootTacticalChainAudits`; the public `analyzeTacticalChain(fen, move, options)` API supports direct review.
+- The audit is selective and branch-limited. It is not a proof of tactical safety or a replacement for deeper full-width search; truncated lines are explicitly marked.
