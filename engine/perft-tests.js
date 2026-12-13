@@ -1494,7 +1494,7 @@ export function runWGEArenaBlunderRegressionTests(engine=WGE) {
     'd2d4','g8f6','c2c4','d7d6','g1f3','c8d7','b1c3','h7h6',
     'e2e4','f6e4','c3e4','f7f5','e4d6','e7d6','c1g5','h6g5',
     'f3g5','d8g5','d4d5','d7a4','d1a4','e8f7','f2f4','g5f4',
-    'g2g3','f4h2','g3f4','h2h1','e1d2','h1h2','d2e3','h2b2',
+    'g2g3','h8h2','g3f4','h2h1','e1d2','h1h2','d2e3','h2b2',
     'a4a3','b2h2','a1e1','b8d7','e1e2','a8e8','e3d2','h2e2',
     'f1e2','a7a6'
   ]);
