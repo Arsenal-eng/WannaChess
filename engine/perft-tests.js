@@ -1129,6 +1129,11 @@ export function runRootScoreIsolationTests(engine=WGE) {
     mateLossStored===-29997&&mateLossRestored===-29990&&
     engine.normalizeMateScoreForTT(1200,4)===1200,
     'TT mate scores are normalized on store and restored for the current ply');
+  const mateInOne='7k/8/8/8/1kq5/8/8/K7 b - - 0 1';
+  requireTest(engine.analyzeImmediateMateReply(mateInOne)==='c4b3'&&
+    engine.analyzeImmediateMateReply(mateInOne.replace('0 1','100 1'))===null&&
+    engine.analyzeImmediateMateReply(mateInOne,[mateInOne,mateInOne])===null,
+    'immediate mate audit respects 50-move and threefold draw claims');
   requireTest(result.pv?.[0]===result.move,
     'principal variation begins with the move actually selected by root search');
   requireTest(result.move==='f3e5',
