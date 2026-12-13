@@ -1133,7 +1133,25 @@ export function runRootScoreIsolationTests(engine=WGE) {
   requireTest(engine.analyzeImmediateMateReply(mateInOne)==='d8h4'&&
     engine.analyzeImmediateMateReply(mateInOne.replace('0 1','100 1'))===null&&
     engine.analyzeImmediateMateReply(mateInOne,[mateInOne,mateInOne])===null,
-    'immediate mate audit respects 50-move and threefold draw claims; results='+JSON.stringify({normal:engine.analyzeImmediateMateReply(mateInOne),fifty:engine.analyzeImmediateMateReply(mateInOne.replace('0 1','100 1')),repetition:engine.analyzeImmediateMateReply(mateInOne,[mateInOne,mateInOne])}));
+    'immediate mate audit respects 50-move and threefold draw claims');
+  const claimableLoss='3qk3/8/8/8/8/8/8/4K3 w - - 100 1';
+  const claimed=engine.bestMove(claimableLoss,{
+    depth:1,maxDepth:1,maxNodes:30000,timeMs:900,useBook:false,
+    allowClaimDraw:true,searchMoves:['e1f1']
+  });
+  const winningClaim=engine.bestMove(mateInOne.replace('0 1','100 1'),{
+    depth:1,maxDepth:1,maxNodes:50000,timeMs:1200,useBook:false,
+    allowClaimDraw:true,searchMoves:['d8h4']
+  });
+  const repetitionClaim=engine.bestMove(mateInOne,{
+    depth:1,maxDepth:1,maxNodes:50000,timeMs:1200,useBook:false,
+    allowClaimDraw:true,history:[mateInOne,mateInOne],searchMoves:['d8h4']
+  });
+  requireTest(claimed.claimDraw?.includes('fifty-move-rule')&&!claimed.move,
+    'engine claims a draw when its restricted continuation is losing');
+  requireTest(winningClaim.move==='d8h4'&&!winningClaim.claimDraw&&
+    repetitionClaim.move==='d8h4'&&!repetitionClaim.claimDraw,
+    'engine continues to a forced win instead of claiming an optional draw');
   requireTest(result.pv?.[0]===result.move,
     'principal variation begins with the move actually selected by root search');
   requireTest(result.move==='f3e5',
