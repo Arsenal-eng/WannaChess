@@ -3365,18 +3365,25 @@ function principalVariation(positionState,tt,maxPlies=64) {
   return {line,checkmate:false};
 }
 function emergencyRootChoice(p,moves) {
-  // A bounded static fallback guarantees a legal response even if the first
-  // iterative-deepening pass is interrupted before rootSearch completes.
+  // A bounded fallback guarantees a legal response if search is interrupted
+  // before completing depth one. Keep its score in the root-side perspective
+  // and apply only cheap, fully verified tactical motifs.
   const candidates=moves.slice(0,64);
   let bestMove=candidates[0]||null,bestScore=-Infinity;
+  const diagnostics=[];
   for(const move of candidates) {
     const child=make(p,move);
-    // evaluate(child) is from the child side-to-move perspective, i.e.
-    // the opponent's perspective after this move. Negate for the root side.
-    const score=-evaluate(child);
+    const searchScore=-evaluate(child);
+    let score=searchScore;
+    const openingTrap=damianoTrapAudit(p,move,child);
+    if(openingTrap)score-=openingTrap.penaltyCp;
+    const damianoResponse=damianoWhiteRefutationAudit(p,move,child);
+    if(damianoResponse)score+=damianoResponse.bonusCp;
+    diagnostics.push({move:uci(move),searchScore,adjustedScore:score,
+      openingTrap,damianoResponse});
     if(score>bestScore) { bestScore=score;bestMove=move; }
   }
-  return {move:bestMove,score:Number.isFinite(bestScore)?bestScore:0};
+  return {move:bestMove,score:Number.isFinite(bestScore)?bestScore:0,diagnostics};
 }
 function bestMove(fen=START_FEN, options={}) {
   const p=typeof fen==='string'?position(fen):clone(fen);
@@ -3659,10 +3666,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.78.0', startFEN
     const moves=legal(pos);
     const result=emergencyRootChoice(pos,moves);
     return {move:result.move?uci(result.move):null,score:result.score,
-      candidates:moves.slice(0,64).map(move=>{
-        const child=make(pos,move);
-        return {move:uci(move),score:-evaluate(child)};
-      })};
+      candidates:result.diagnostics};
   },
   analyzeOpeningTrap:(fen,move)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
