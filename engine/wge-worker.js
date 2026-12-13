@@ -22,16 +22,18 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   if(!WGE.legalMoves(beforeFen).some(move=>move.uci===uci))
     return {kind:'unclear',lossCp:0,detail:'Ход для анализа не найден среди легальных ходов.'};
 
+  // Match the live game search mode and first-tier budget exactly. The
+  // review must not disable safety/tactical ordering that was active in play.
   const tiers=[
-    {depth:4,maxDepth:4,maxNodes:180000,timeMs:3200},
-    {depth:5,maxDepth:5,maxNodes:320000,timeMs:4800}
+    {depth:4,maxDepth:4,maxNodes:300000,timeMs:8500},
+    {depth:5,maxDepth:5,maxNodes:480000,timeMs:10500}
   ];
   let best=null, played=null, tierUsed=0;
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
     const limits=tiers[tier];
-    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true});
-    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:true,searchMoves:[uci]});
+    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false});
+    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,searchMoves:[uci]});
 
     // Never compare scores from different completed depths. If either search
     // stopped early, retry both at the same completed depth with the stronger
@@ -39,8 +41,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     const commonDepth=Math.min(best.depth,played.depth);
     if(commonDepth>=3 && best.depth!==played.depth) {
       const matched={...limits,depth:commonDepth,maxDepth:commonDepth};
-      best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:true});
-      played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:true,searchMoves:[uci]});
+      best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false});
+      played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,searchMoves:[uci]});
     }
     if(best.depth>=limits.depth && best.depth===played.depth) break;
     // If both searches only reached depth 3, continue to the larger budget tier.
@@ -88,7 +90,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   detail+=(isPreliminary?' Предварительная оценка.':'')+' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
-      {depth:5,timeMs:2600,maxNodes:140000,useBook:false,fastMode:true});
+      {depth:5,timeMs:8500,maxNodes:300000,useBook:false,fastMode:false});
     if(sacrifice && sacrifice.label==='brilliant-candidate' &&
        sacrifice.materialLossCp>=300 && sacrifice.sacrificeCp>=300 &&
        sacrifice.searchVsBaselineCp>=-20) {
