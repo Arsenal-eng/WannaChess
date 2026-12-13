@@ -196,6 +196,7 @@ function legal(p) {
 function uci(m) { return sqName(m.from)+sqName(m.to)+(m.promo||''); }
 function insufficientMaterial(p) {
   let pawns=0,rooks=0,queens=0,knights=0,bishops=0,bishopColor=null,sameBishopColor=true;
+  const knightsBySide={w:0,b:0};
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=p.board[sq];
@@ -204,7 +205,7 @@ function insufficientMaterial(p) {
     if(type==='p')pawns++;
     else if(type==='r')rooks++;
     else if(type==='q')queens++;
-    else if(type==='n')knights++;
+    else if(type==='n'){knights++;knightsBySide[colorOf(pc)]++;}
     else if(type==='b') {
       bishops++;
       const color=((sq&7)+(sq>>4))&1;
@@ -215,6 +216,9 @@ function insufficientMaterial(p) {
   if(pawns||rooks||queens)return false;
   const minors=knights+bishops;
   if(minors<=1)return true;
+  // K+NN versus a bare king is a dead position: no legal sequence can
+  // produce checkmate, even though many engines forget this edge case.
+  if(knights===2&&bishops===0&&(knightsBySide.w===2||knightsBySide.b===2))return true;
   return knights===0&&sameBishopColor;
 }
 function gamePhase(p) {
@@ -1109,9 +1113,16 @@ function repetitionKey(p) {
   if(p.ep>=0) {
     const sourceRow=p.ep>>4;
     const pawnRow=sourceRow+(p.turn==='w'?1:-1);
+    const capturedSquare=p.ep+(p.turn==='w'?16:-16);
     for(const df of [-1,1]) {
       const from=pawnRow*16+(p.ep&7)+df;
-      if(inside(from)&&p.board[from]===(p.turn==='w'?'P':'p')) { ep=p.ep; break; }
+      if(!inside(from)||p.board[from]!==(p.turn==='w'?'P':'p')||
+         p.board[capturedSquare] !== (p.turn==='w'?'p':'P'))continue;
+      // FIDE repetition identity includes the en-passant square only when
+      // an en-passant capture is actually legal, not merely geometrically
+      // available. A pinned pawn cannot create a distinct position identity.
+      const after=make(p,{from,to:p.ep,promo:null,flags:'ep'});
+      if(!inCheck(after,p.turn)){ep=p.ep;break;}
     }
   }
   return p.board.join('')+' '+p.turn+' '+p.castle+' '+ep;
