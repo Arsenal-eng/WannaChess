@@ -992,7 +992,7 @@ export function runTacticalCurriculumExamCompletionTests(engine = WGE) {
     useBook: false, fastMode: true, maxPositions: 1
   });
   requireTest(result.completed === 1,
-    'tactical curriculum exam completes a same-parameter reference comparison at depth three');
+    'tactical curriculum exam completes a same-parameter comparison at a fully searched depth');
   requireTest(result.results[0].depth >= 1,
     'tactical curriculum exam compares positions at a completed equal depth');
   return { passed: true, checks: [
