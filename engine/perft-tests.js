@@ -318,14 +318,22 @@ export function runDynamicPieceSafetyTests(engine = WGE) {
   const queen=report.pressured.find(x=>x.square==='d4');
   const before=engine.evaluate(engine.position(hanging));
   const after=engine.evaluate(engine.position(supported));
+  const overloadedFen='r3k3/8/8/7b/N2Q4/8/8/3R3K w - - 0 1';
+  const dependency=engine.analyzeOwnPieceSafety(overloadedFen,'w').w;
+  const queenDependency=dependency.defensiveStructure.overloadedDefenders.find(x=>x.square==='d4');
+  const dependencyTargets=queenDependency?.criticalTargets.map(x=>x.square)||[];
   const cases=[
     ['recognizes an undefended queen under knight attack',!!queen&&queen.status==='undefended'],
     ['supported queen is evaluated better than hanging queen',after>before],
     ['diagnostic retains attacker identities',!!queen&&queen.attackers.some(x=>x.square==='f5'&&x.piece==='n')],
+    ['detects one queen as the sole defender of two separately attacked pieces',
+      !!queenDependency&&dependencyTargets.includes('d1')&&dependencyTargets.includes('a4')],
+    ['exchange-aware audit identifies the rook capture as materially profitable',
+      dependency.profile.items.some(x=>x.square==='d1'&&x.captureGain>0)],
     ['evaluation does not mutate position',engine.toFEN(engine.position(hanging))===hanging]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging:before,supported:after,queen}};
+  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging:before,supported:after,queen,dependency:queenDependency}};
 }
 
 export function runQueenExposureExtensionTests(engine = WGE) {
