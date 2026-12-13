@@ -3232,13 +3232,20 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     // Verify serious own-piece exposure with a bounded minimax tactical chain.
     // The resulting net-loss penalty is applied to the root score, while
     // material compensation found in the same line protects sound sacrifices.
-    if(!ctx.fastMode&&quickSafetyAudit&&
+    if(quickSafetyAudit&&
        ((quickSafetyAudit.penaltyCp||0)>=180||
         (quickSafetyAudit.newlyOverloadedDefenders||[]).length>0)&&
        (ctx.rootTacticalChainDiagnostics.has(uci(m))||ctx.rootTacticalChainDiagnostics.size<8)) {
       let chain=ctx.rootTacticalChainDiagnostics.get(uci(m));
       if(!chain) {
-        chain=tacticalChainAudit(child,p.turn,{depth:4,branchLimit:3,maxNodes:140});
+        // Fast mode previously skipped this verification entirely. That left
+        // its root exposure penalty as a heuristic guess, even when a short
+        // forcing sequence proved the threatened queen/rook was simply lost.
+        // Keep the fast-mode audit selective and smaller, but never omit it
+        // for a candidate that already triggered the material-safety alarm.
+        chain=tacticalChainAudit(child,p.turn,ctx.fastMode?
+          {depth:2,branchLimit:2,maxNodes:48}:
+          {depth:4,branchLimit:3,maxNodes:140});
         const confidenceScale=chain.truncated?0.45:0.65;
         const rawSafetyPenalty=quickSafetyAudit.penaltyCp||0;
         const chainPenaltyCp=Math.max(0,Math.min(1100,Math.round(chain.netLossCp*confidenceScale)));
