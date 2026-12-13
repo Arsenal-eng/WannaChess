@@ -36,6 +36,20 @@ jobs:
           node --check sw.js
           node engine/check-inline-scripts.mjs
           node engine/check-service-worker-cache.mjs
+      - name: Static undefined-variable check (ESLint)
+        run: >-
+          npx --yes eslint@9 --no-config-lookup
+          --rule 'no-undef:error'
+          --global process --global Buffer --global console
+          --global self --global window --global document --global navigator
+          --global location --global localStorage --global sessionStorage
+          --global fetch --global Worker --global MessageChannel
+          --global setTimeout --global clearTimeout --global setInterval --global clearInterval
+          --global requestAnimationFrame --global cancelAnimationFrame
+          --global performance --global URL --global URLSearchParams
+          --global AbortController --global structuredClone
+          --global TextEncoder --global TextDecoder --global atob --global btoa
+          engine
       - name: Test Stockfish worker bridge fallback and readiness
         run: node engine/stockfish-bridge-tests.js
       - name: Test move-review worker defensive report mapping
