@@ -2805,6 +2805,28 @@ function openingMinorDevelopmentBonus(before,after,move) {
   const pressurePenalty=pawnPressure*(defenders.length?160:440)+(attackers.length&&!defenders.length?260:0);
   return Math.max(-1800,Math.min(1800,Math.round(activityGain+developmentBonus-pressurePenalty)));
 }
+// Before committing a piece to an attacking square, check whether the
+// opponent can legally capture it and whether our own pieces can really
+// recapture. This is a move-ordering warning, not a ban: search may still
+// approve a sound sacrifice with concrete compensation.
+function attackDestinationSafetyPenalty(child,move,side) {
+  const piece=child.board[move.to];
+  if(piece==='.'||piece.toLowerCase()==='p'||piece.toLowerCase()==='k')return 0;
+  const foe=enemy(side),value=VALUES[piece.toLowerCase()]||0;
+  const attackers=legalAttackersTo(child,move.to,foe);
+  if(!attackers.length)return 0;
+  const defenders=legalDefendersOf(child,move.to,side);
+  const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
+  if(leastAttacker>=value)return 0;
+  // A raw attacker/defender count is insufficient, but it is a useful cheap
+  // warning when a cheaper enemy piece can take our attacker and recaptures
+  // do not outnumber the legal captures.
+  const captureGain=legalCaptureGainOnSquare(child,move.to,foe);
+  if(captureGain<=0)return 0;
+  const imbalance=Math.max(0,attackers.length-defenders.length);
+  const base=Math.min(900,Math.round(captureGain*0.55));
+  return Math.min(1400,base+imbalance*120);
+}
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
@@ -2814,6 +2836,10 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // lets alpha-beta spend its budget on actual continuations.
   const deepTactics=!!(ctx&&!ctx.fastMode&&ply<=2);
   const tactical=deepTactics?tacticalMoveOrderBonus(p,m,child):0;
+  // Apply a bounded warning to attacks that leave the moving piece en prise.
+  // This is enabled in both normal and fast modes; the legal exchange check
+  // prevents pinned/illegal defenders from creating false reassurance.
+  const attackSafety=ply<=2?attackDestinationSafetyPenalty(child,m,p.turn):0;
   // Keep the live search fast: a cheap immediate-exposure scan penalizes
   // newly hanging pieces without running a multi-branch four-ply audit for
   // every root move. The full audit is retained for the selected move report.
@@ -2847,24 +2873,24 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     if(repeat.penalty&&ctx.openingRepeatDiagnostics)
       ctx.openingRepeatDiagnostics.set(id,{...repeat,move:uci(m),planBonus,minorDeploymentBonus});
   }
-  if(isTTMove)return 2000000000-safety+openingBonus+motifBonus;
+  if(isTTMove)return 2000000000-safety-attackSafety+openingBonus+motifBonus;
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
     const positional=positionalExchangeIntel(p,m,exchange);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+motifBonus-safety;
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+motifBonus-safety-attackSafety;
   }
   // A check is not automatically a good move. Keep routine checks ahead of
   // quiet moves without letting easily parried checks dominate ordering.
   const checkBonus=inCheck(child,child.turn)?6500:0;
   const cctBonus=deepTactics?cctMoveOrderBonus(p,child,p.turn):0;
   if(ctx && ctx.killers[ply]) {
-    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
-    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
+    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+    if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
-    return history+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
+    return history+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
   }
-  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety;
+  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
