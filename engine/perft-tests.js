@@ -113,6 +113,9 @@ export function runGameStatusTests(engine = WGE) {
   const mate75='7k/6Q1/6K1/8/8/8/8/8 b - - 150 1';
   const stalemate='7k/5Q2/6K1/8/8/8/8/8 b - - 150 1';
   const bareKings='7k/8/8/8/8/8/8/7K w - - 0 1';
+  const twoKnights='7k/8/8/8/8/8/2N1N3/K7 w - - 0 1';
+  const pinnedEp='4r1k1/8/8/3pP3/8/8/8/4K3 w - d6 0 1';
+  const pinnedEpWithoutTarget=pinnedEp.replace('d6','-');
   const cases=[
     ['ordinary position',engine.gameStatus(start).status==='ongoing'],
     ['threefold repetition is claimable, not automatic',engine.gameStatus(start,[start,start]).claimableDraws.includes('threefold-repetition')&&!engine.gameStatus(start,[start,start]).terminal],
@@ -122,6 +125,8 @@ export function runGameStatusTests(engine = WGE) {
     ['checkmate takes precedence over 75-move rule',engine.gameStatus(mate75).status==='checkmate'],
     ['stalemate takes precedence over 75-move rule',engine.gameStatus(stalemate).status==='stalemate'],
     ['bare kings are insufficient material',engine.gameStatus(bareKings).reason==='insufficient-material'],
+    ['two knights versus a bare king is a dead position',engine.gameStatus(twoKnights).reason==='insufficient-material'],
+    ['pinned en-passant pawn does not prevent threefold identity',engine.gameStatus(pinnedEp,[pinnedEpWithoutTarget,pinnedEpWithoutTarget]).claimableDraws.includes('threefold-repetition')],
     ['root search stops at automatic 75-move draw',engine.bestMove(half75,{depth:2,timeMs:1000,maxNodes:20000,useBook:false}).move===null],
     ['root search can still choose mate instead of claiming 50 moves',engine.bestMove('7k/5Q2/6K1/8/8/8/8/8 w - - 100 1',{depth:2,timeMs:1500,maxNodes:30000,useBook:false}).score>29000]
   ];
