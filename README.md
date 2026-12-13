@@ -1,5 +1,11 @@
 # WannaChess
 
+## WGE 0.78.0 · Damiano Defense tactical recognition
+
+- Added a position-specific tactical audit for the Damiano Defense. As Black, `...f6` is penalized when the verified `Nxe5`, `...fxe5`, `Qh5+`, `...g6`, `Qxe5+`, `...Qe7`, `Qxh8` refutation is legal.
+- Added the matching White-side recognition so WGE actively prioritizes `Nxe5` after `1.e4 e5 2.Nf3 f6`, rather than merely knowing that Black's `...f6` is bad.
+- Added regression coverage for the unrestricted White search selecting `Nxe5` and for the integrated tactical bonus. The line is validated with legal moves before the bonus is applied.
+
 ## WGE 0.70.0 · Clone-free legal move filtering
 
 - Replaced per-candidate full-position cloning in legal move generation with reversible in-place board updates and exact restoration. The legality test now handles ordinary moves, captures, promotions, en-passant and castling without allocating a new position for each candidate.
