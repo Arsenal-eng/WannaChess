@@ -259,7 +259,7 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 
 
 ### WGE Stockfish Match Benchmark
-- Every scheduled autonomous training run plays four games against the official Stockfish 19 binary.
+- Every scheduled autonomous training run (every two hours) plays four games against the official Stockfish 19 binary. Push-triggered training runs skip these extra matches.
 - The four-game block uses two fixed openings and swaps WGE's color within each opening, giving WGE two games as White and two as Black.
 - Stockfish searches at fixed depth 10 with one thread and 128 MB hash; WGE uses the same fixed depth-3 / 350 ms training search each run.
 - Reports include wins/draws/losses, score percentage, mean plies across completed games, mean plies in WGE losses, color splits, and a rolling-20 / cumulative comparison scoped to the same candidate ID and engine fingerprint.
