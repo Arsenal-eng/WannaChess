@@ -6,8 +6,10 @@ export const LEARNING_MEMORY_LIMIT = 500;
 export const LEARNING_REVIEW_LIMIT = 1000;
 
 function normalizeEntries(items, bucket, limit) {
-  return (Array.isArray(items) ? items.slice(-limit) : []).map((item, index) => {
-    if (!item || typeof item !== 'object') return item;
+  const valid = Array.isArray(items)
+    ? items.filter(item => item && typeof item === 'object' && !Array.isArray(item))
+    : [];
+  return valid.slice(-limit).map((item, index) => {
     const id = typeof item.id === 'string' ? item.id : '';
     if (!id || id.startsWith('undefined-')) {
       return {
