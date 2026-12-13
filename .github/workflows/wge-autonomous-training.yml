@@ -63,7 +63,7 @@ jobs:
         run: node engine/stockfish-teacher.js --smoke-test
       - name: Run one autonomous training batch
         run: |
-          echo "Stockfish 19 reviews up to 32 positions per run; WGE self-review processes up to 24."
+          echo "Stockfish 19 reviews up to 32 positions and plays four paired evaluation games per scheduled run; WGE self-review processes up to 24."
           node engine/autonomous-trainer.js
       - name: Save Champion, candidate checkpoint and report
         run: |
@@ -71,14 +71,16 @@ jobs:
           cp engine/wge-trained-params.js /tmp/wge-training-output/
           cp engine/training/autonomous-state.json /tmp/wge-training-output/
           cp engine/training/latest-report.json /tmp/wge-training-output/
+          cp engine/training/stockfish-match-history.json /tmp/wge-training-output/
           git fetch origin main
           git reset --hard origin/main
           cp /tmp/wge-training-output/wge-trained-params.js engine/
           cp /tmp/wge-training-output/autonomous-state.json engine/training/
           cp /tmp/wge-training-output/latest-report.json engine/training/
+          cp /tmp/wge-training-output/stockfish-match-history.json engine/training/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add engine/wge-trained-params.js engine/training/autonomous-state.json engine/training/latest-report.json
+          git add engine/wge-trained-params.js engine/training/autonomous-state.json engine/training/latest-report.json engine/training/stockfish-match-history.json
           if git diff --cached --quiet; then
             echo "No training state changes."
           else
