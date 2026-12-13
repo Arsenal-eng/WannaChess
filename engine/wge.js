@@ -2965,16 +2965,16 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
         !inCheck(child) && !m.flags.startsWith('castle');
       if(reducible) {
         const reduction=depth>=6 && moveIndex>=8 ? 2 : 1;
-        score=-search(child,candidateDepth-reduction,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget);
+        score=-search(child,candidateDepth-reduction,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget,nextCheckExtensionBudget);
         if(score>alpha) {
-          score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget);
+          score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget,nextCheckExtensionBudget);
           if(score>alpha && score<beta)
-            score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget);
+            score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget,nextCheckExtensionBudget);
         }
       } else {
-        score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget);
+        score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget,nextCheckExtensionBudget);
         if(score>alpha && score<beta)
-          score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget);
+          score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget,nextCheckExtensionBudget);
       }
     }
     moveIndex++;
