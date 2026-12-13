@@ -282,7 +282,7 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Added a forced-root regression where a pawn move opens a rook line and creates a queen-defender overload; the search must flag and extend that candidate.
 
 
-### WGE 0.75.0: bounded tactical-chain verification
+### WGE 0.76.0: bounded tactical-chain verification
 
 - Adds a bounded minimax audit after risky root candidates. It follows forcing captures, checks, newly created threats and quiet escapes of attacked valuable pieces for up to four additional half-moves with a three-branch beam.
 - The leaf score compares net material loss against the position immediately after the candidate move and includes a capped residual own-piece safety risk. A sacrifice that wins material back is therefore not automatically labelled a blunder.
