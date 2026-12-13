@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - "engine/**"
+      - "index.html"
+      - "wge.html"
+      - "sw.js"
       - ".github/workflows/wge-tests.yml"
   pull_request:
     paths:
@@ -23,21 +26,9 @@ jobs:
           node-version: 22
       - name: Check autonomous trainer and Stockfish teacher syntax
         run: |
-          node --check engine/wge.js
-          node --check engine/wge-worker.js
-          node --check engine/wge-training-worker.js
-          node --check engine/autonomous-trainer.js
-          node --check engine/learning-core.js
-          node --check engine/training-candidate.js
-          node --check engine/training-game-setup.js
-          node --check engine/training-curriculum.js
-          node --check engine/tactical-training.js
-          node --check engine/stockfish-match.js
-          node --check engine/stockfish-teacher.js
-          node --check engine/teacher-library.js
-          node --check engine/import-teacher-pgn.js
-          node --check engine/benchmark.js
-          node --check engine/sprt.js
+          find . -type f \\( -name '*.js' -o -name '*.mjs' \\) -print0 | xargs -0 -n1 node --check
+          node --check sw.js
+          node engine/check-inline-scripts.mjs
       - name: Test Stockfish worker bridge fallback and readiness
         run: node engine/stockfish-bridge-tests.js
       - name: Run WGE regression suite
