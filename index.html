@@ -283,7 +283,7 @@ async function playWGE(){
   }
 }
 
-let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaSfWorker=null,arenaSfReady=false,arenaSfReadyPromise=null,arenaSfWaiters=[],arenaSfLastNodes=0,arenaSfLastLine='',arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0,arenaMode='wge';
+let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaSfWorker=null,arenaSfReady=false,arenaSfReadyPromise=null,arenaSfWaiters=[],arenaSfLastNodes=0,arenaSfLastLine='',arenaSfLastScoreCp=null,arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0,arenaMode='wge';
 const arenaStatsEl=document.getElementById('arenaStats'),arenaLogEl=document.getElementById('arenaLog');
 function arenaResult(){
  const ms=legal(game);
@@ -415,7 +415,7 @@ async function arenaRequest(){
      if(d.type==='done'){clearTimeout(timeout);if(d.error)reject(new Error(d.error));else resolve(d.result);}
     };
     worker.onerror=e=>{clearTimeout(timeout);reject(new Error(e.message||'Ошибка Worker'));};
-    worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500,history:arenaMoves.map(item=>item.fen)}});
+    worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500,allowClaimDraw:true,history:arenaMoves.map(item=>item.fen)}});
    });
    worker.terminate();if(arenaWorker===worker)arenaWorker=null;
   }catch(error){
@@ -426,7 +426,7 @@ async function arenaRequest(){
     arenaStatsEl.textContent='Worker WGE недоступен, запускаю резервный расчёт…';
     const module=await import('./engine/wge.js');
     if(token!==arenaToken||!arenaActive||game!==position)return;
-    result=module.WGE.bestMove(gameToFEN(position),{depth:Math.min(3,Number(document.getElementById('arenaDepth').value)),maxNodes:60000,timeMs:1400,history:arenaMoves.map(item=>item.fen)});
+    result=module.WGE.bestMove(gameToFEN(position),{depth:Math.min(3,Number(document.getElementById('arenaDepth').value)),maxNodes:60000,timeMs:1400,allowClaimDraw:true,history:arenaMoves.map(item=>item.fen)});
    }catch(fallbackError){
     if(token===arenaToken)arenaFinish('Ошибка WGE: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError))+' (Worker: '+workerError+')');
     return;
@@ -434,6 +434,8 @@ async function arenaRequest(){
   }
  }
  if(token!==arenaToken||!arenaActive||game!==position)return;
+ if(useStockfish&&claimable&&Number.isFinite(result?.scoreCp)&&result.scoreCp<=0){arenaFinish('Stockfish заявила ничью по доступному правилу.');return;}
+ if(!useStockfish&&result?.claimDraw?.length){arenaFinish('WGE заявила ничью: '+result.claimDraw.join(', ')+'.');return;}
  if(!result||!result.move){arenaFinish((useStockfish?'Stockfish':'WGE')+' не вернул ход.');return;}
  arenaNodes+=result.nodes||0;
  const u=result.move,from=idx(u.slice(0,2)),to=idx(u.slice(2,4)),promo=u[4]||'';
