@@ -20,9 +20,10 @@ const STOCKFISH_MATCH_HISTORY_PATH = new URL('./training/stockfish-match-history
 const GAMES_PER_RUN = 10;
 const MAX_PLIES = TRAINING_MAX_PLIES;
 const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true, allowClaimDraw: true };
-// Tactical exams need a real completed depth, not a 180 ms budget that
-// turns every position into "inconclusive" before the candidate is compared.
-const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 65000, timeMs: 1200, useBook: false, fastMode: true };
+// Give tactical exams enough wall-clock time to complete at least a two-ply
+// comparison. The exam records the actual completed depth when depth three
+// cannot be reached, rather than pretending a one-ply result is conclusive.
+const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 100000, timeMs: 5000, useBook: false, fastMode: true };
 const LEARNING_REVIEWS_PER_RUN = 24;
 const STOCKFISH_REVIEWS_PER_RUN = 32;
 const STOCKFISH_DEPTH = 13;
