@@ -38,17 +38,39 @@ const sqName = s => FILES[s & 7] + (8 - (s >> 4));
 const parseSq = s => (8 - Number(s[1])) * 16 + FILES.indexOf(s[0]);
 
 function position(fen = START_FEN) {
-  const [placement, turn, castle, ep, half, full] = fen.split(' ');
+  if (typeof fen !== 'string') throw new TypeError('FEN must be a string');
+  const fields = fen.trim().split(/\\s+/);
+  if (fields.length !== 6) throw new Error('Invalid FEN: expected six fields');
+  const [placement, turn, castle, ep, half, full] = fields;
+  if (turn !== 'w' && turn !== 'b') throw new Error('Invalid FEN: side to move must be w or b');
+  if (castle !== '-' && (!/^(?!.*(.).*\\1)[KQkq]+$/.test(castle))) {
+    throw new Error('Invalid FEN: malformed castling rights');
+  }
+  if (ep !== '-' && (!/^[a-h][36]$/.test(ep) ||
+      (turn === 'w' && ep[1] !== '6') || (turn === 'b' && ep[1] !== '3'))) {
+    throw new Error('Invalid FEN: malformed en-passant target');
+  }
+  if (!/^\\d+$/.test(half) || !/^\\d+$/.test(full) || Number(full) < 1) {
+    throw new Error('Invalid FEN: move counters must be non-negative integers and fullmove must be positive');
+  }
+  const ranks = placement.split('/');
+  if (ranks.length !== 8) throw new Error('Invalid FEN: piece placement must contain eight ranks');
   const board = Array(128).fill('.');
-  placement.split('/').forEach((rank, r) => {
+  const validPieces = /^[pnbrqkPNBRQK]$/;
+  ranks.forEach((rank, r) => {
     let f = 0;
     for (const ch of rank) {
-      if (/\d/.test(ch)) f += Number(ch);
-      else board[r * 16 + f++] = ch;
+      if (/^[1-8]$/.test(ch)) f += Number(ch);
+      else if (validPieces.test(ch)) {
+        if (f >= 8) throw new Error('Invalid FEN: rank contains more than eight squares');
+        board[r * 16 + f++] = ch;
+      } else throw new Error('Invalid FEN: invalid piece-placement character');
+      if (f > 8) throw new Error('Invalid FEN: rank contains more than eight squares');
     }
+    if (f !== 8) throw new Error('Invalid FEN: each rank must describe exactly eight squares');
   });
   return { board, turn, castle: castle === '-' ? '' : castle,
-    ep: ep === '-' ? -1 : parseSq(ep), half: +half || 0, full: +full || 1 };
+    ep: ep === '-' ? -1 : parseSq(ep), half: Number(half), full: Number(full) };
 }
 function clone(p) { return { board:p.board.slice(), turn:p.turn, castle:p.castle, ep:p.ep, half:p.half, full:p.full }; }
 function attacked(p, sq, by) {
