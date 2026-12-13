@@ -3047,11 +3047,12 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
         chain=tacticalChainAudit(child,p.turn,{depth:4,branchLimit:3,maxNodes:140});
         const confidenceScale=chain.truncated?0.45:0.65;
         const rawSafetyPenalty=quickSafetyAudit.penaltyCp||0;
-        const chainPenaltyCp=Math.max(0,Math.min(1100,Math.round(chain.netLossCp*confidenceScale))-rawSafetyPenalty);
-        chain={...chain,move:uci(m),chainPenaltyCp};
+        const chainPenaltyCp=Math.max(0,Math.min(1100,Math.round(chain.netLossCp*confidenceScale)));
+        const additionalChainPenaltyCp=Math.max(0,chainPenaltyCp-rawSafetyPenalty);
+        chain={...chain,move:uci(m),chainPenaltyCp,additionalChainPenaltyCp};
         ctx.rootTacticalChainDiagnostics.set(uci(m),chain);
       }
-      if(chain.chainPenaltyCp&&Math.abs(score)<MATE-100)score-=chain.chainPenaltyCp;
+      if(chain.additionalChainPenaltyCp&&Math.abs(score)<MATE-100)score-=chain.additionalChainPenaltyCp;
     }
 
     const chainAudit=ctx.rootTacticalChainDiagnostics.get(uci(m));
