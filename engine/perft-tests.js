@@ -871,9 +871,10 @@ export function runTrainingMemoryTests() {
     id:'stockfish-teacher-drill',category:'sound',lossCp:0,bestMove:'f5g3',
     teacher:{source:'Stockfish 19',bestMove:'f5d6',bestScoreCp:220,playedScoreCp:0,
       lossCp:220,depth:13,bestPv:['f5d6','e8d7'],playedPv:['f5g3'],
-      category:'mistake',bestLineMotifs:[]}
+      category:'mistake',bestLineMotifs:['quiet-development'],playedLineMotifs:['fork','king-safety']}
   }]);
   const teacherSummary=summarizeLearningMemory(teacherApplied.memory);
+  const persistedTeacherFocus=buildLearningFocus(teacherApplied.memory.reviewed,1);
   const legacy=createLearningMemory({
     pending:[{id:'undefined-g3-p91',fen:WGE.startFEN,move:'e2e4',side:'w',gameNo:3,ply:91,candidateId:null}],
     reviewed:[]
@@ -891,7 +892,10 @@ export function runTrainingMemoryTests() {
       teacherSummary.teacherAverageLossCp===220&&teacherSummary.teacherByActor.candidate.averageLossCp===220&&
       teacherSummary.tacticalDrills.some(x=>x.id==='stockfish-teacher-drill'&&
         x.solution==='f5d6'&&x.sourceEngine==='Stockfish 19'&&x.motifs.includes('positional-refutation'))&&
-      teacherSummary.teacherErrorPatterns.some(x=>x.motif==='positional-refutation'&&x.count===1)&&teacherSummary.teacherDrillCount===1]
+      teacherSummary.teacherErrorPatterns.some(x=>x.motif==='fork'&&x.count===1)&&
+       teacherSummary.teacherErrorPatterns.some(x=>x.motif==='king-safety'&&x.count===1)&&
+       !teacherSummary.teacherErrorPatterns.some(x=>x.motif==='quiet-development')&&
+       persistedTeacherFocus.some(x=>x.motif==='fork')&&teacherSummary.teacherDrillCount===1]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),summary,legacyId:legacy.pending[0].id};
@@ -1117,6 +1121,16 @@ export function runRootScoreIsolationTests(engine=WGE) {
     searchMoves:['f3e5']
   });
   const diag=result.rootSearchDiagnostics;
+  const mateWinStored=engine.normalizeMateScoreForTT(29993,4);
+  const mateWinRestored=engine.restoreMateScoreFromTT(mateWinStored,7);
+  const mateLossStored=engine.normalizeMateScoreForTT(-29993,4);
+  const mateLossRestored=engine.restoreMateScoreFromTT(mateLossStored,7);
+  requireTest(mateWinStored===29997&&mateWinRestored===29990&&
+    mateLossStored===-29997&&mateLossRestored===-29990&&
+    engine.normalizeMateScoreForTT(1200,4)===1200,
+    'TT mate scores are normalized on store and restored for the current ply');
+  requireTest(result.pv?.[0]===result.move,
+    'principal variation begins with the move actually selected by root search');
   requireTest(result.move==='f3e5',
     'restricted root search preserves the selected Damiano refutation');
   requireTest(!!diag&&diag.selectedMove==='f3e5'&&
@@ -1125,7 +1139,8 @@ export function runRootScoreIsolationTests(engine=WGE) {
   requireTest(!!diag&&Number.isFinite(diag.rawBestScore),
     'root TT source score remains an unadjusted minimax result');
   return {passed:true,fallback:{move:fallback.move,score:fallback.score,expected:expected.move},
-    damiano:{move:result.move,depth:result.depth,diagnostics:diag}};
+    mateScores:{mateWinStored,mateWinRestored,mateLossStored,mateLossRestored},
+    damiano:{move:result.move,pv:result.pv,depth:result.depth,diagnostics:diag}};
 }
 
 export function runInterruptedSearchFallbackTests(engine = WGE) {
@@ -1519,6 +1534,7 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
     ['chooses normal knight development over ...f6 when both are available',choice.move==='g8f6'],
     ['plays Nxe5 against ...f6 in an unrestricted White search; result='+JSON.stringify({move:whiteRefutation?.move,score:whiteRefutation?.score,depth:whiteRefutation?.depth,audit:whiteResponseAudit,diagnostics:whiteRefutation?.rootDamianoResponseDiagnostics}),whiteRefutation?.move==='f3e5'],
     ['integrates the verified Damiano refutation bonus into White root search',!!whiteResponseAudit&&whiteResponseAudit.bonusCp>=650],
+    ['PV starts with the actual Damiano refutation selected by WGE',!!whiteRefutation?.move&&whiteRefutation.pv?.[0]===whiteRefutation.move],
     ['does not mislabel unrelated moves as the Damiano trap',engine.analyzeOpeningTrap(fen,'g8f6')===null]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
