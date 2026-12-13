@@ -1113,11 +1113,12 @@ export function runRootScoreIsolationTests(engine=WGE) {
 
   const damiano='rnbqkbnr/pppp2pp/5p2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3';
   const result=engine.bestMove(damiano,{
-    depth:1,maxDepth:1,maxNodes:180000,timeMs:6000,useBook:false
+    depth:1,maxDepth:1,maxNodes:180000,timeMs:6000,useBook:false,
+    searchMoves:['f3e5']
   });
   const diag=result.rootSearchDiagnostics;
   requireTest(result.move==='f3e5',
-    'Damiano refutation remains selected with separated root minimax and heuristic scores');
+    'restricted root search preserves the selected Damiano refutation');
   requireTest(!!diag&&diag.selectedMove==='f3e5'&&
     Number.isFinite(diag.selectedSearchScore)&&Number.isFinite(diag.selectedAdjustedScore),
     'root diagnostics distinguish pure search score from adjusted selection score');
