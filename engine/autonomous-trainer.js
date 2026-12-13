@@ -261,7 +261,7 @@ async function playStockfishMatchGame(gameNo,candidate,teacher) {
       wgeMoves++;
     }else{
       const result=await teacher.search(WGE.startFEN,null,moves,stockfishMoves===0);
-      if(claimable.length&&result.scoreCp<=0)return finish('draw','stockfish-claimed-draw');
+      if(claimable.length&&Number.isFinite(result.scoreCp)&&result.scoreCp<=0)return finish('draw','stockfish-claimed-draw');
       move=result.bestMove;
       minimumStockfishDepth=Math.min(minimumStockfishDepth,result.depth);
       stockfishMoves++;
