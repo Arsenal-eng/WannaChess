@@ -108,6 +108,9 @@ export function runSpecialMoveTests(engine = WGE) {
 
 export function runGameStatusTests(engine = WGE) {
   const start='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const illegalKingCapture='4k3/8/8/8/8/8/8/K3R3 w - - 0 1';
+  requireTest(!engine.legalMoves(illegalKingCapture).some(move=>move.uci==='e1e8'),
+    'pseudo-legal generation never emits a move that captures the enemy king');
   const half50='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 100 51';
   const half75='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 150 76';
   const mate75='7k/6Q1/6K1/8/8/8/8/8 b - - 150 1';
