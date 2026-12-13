@@ -68,7 +68,7 @@ const config = {
   maxNodes: 65000,
   timeMs: 2200,
   useBook: false,
-  fastMode: false
+  fastMode: true
 };
 const results = [];
 let failures = 0;
