@@ -378,10 +378,13 @@ async function main(){
     {...REVIEW_SEARCH,maxPositions:12}
   );
   let stockfishMatch=null;
+  const priorStockfishMatchHistory=await readJson(STOCKFISH_MATCH_HISTORY_PATH,{schemaVersion:1,batches:[]});
   if(process.env.GITHUB_EVENT_NAME!=='push'){
-    const priorStockfishMatchHistory=await readJson(STOCKFISH_MATCH_HISTORY_PATH,{schemaVersion:1,batches:[]});
     stockfishMatch=await runStockfishMatchBatch(candidate,identity,priorStockfishMatchHistory);
     await writeJson(STOCKFISH_MATCH_HISTORY_PATH,stockfishMatch.history);
+  }else{
+    // Ensure the checkpoint file exists even before the first scheduled match batch.
+    await writeJson(STOCKFISH_MATCH_HISTORY_PATH,priorStockfishMatchHistory);
   }
   const sprt=decision(candidate.result);
   const verdict=sprt.verdict;
