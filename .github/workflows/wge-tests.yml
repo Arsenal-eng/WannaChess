@@ -44,6 +44,14 @@ jobs:
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
       - name: Run bounded search benchmark (8 positions, depth 4 / 2.5 s each)
         run: node engine/benchmark.js --depth 4 --time-ms 2500 --nodes 400000
+      - name: Compare Null Move Pruning and LMR variants
+        run: node engine/pruning-ab.js --depth 5 --nodes 75000 --time-ms 10000
+      - name: Upload pruning A/B report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-pruning-ab-${{ github.run_number }}
+          path: engine/training/latest-pruning-ab.json
+          retention-days: 30
       - name: Upload benchmark smoke report
         uses: actions/upload-artifact@v4
         with:
