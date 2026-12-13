@@ -3398,7 +3398,7 @@ function bestMove(fen=START_FEN, options={}) {
   ctx.openingMoveHistory=inferMoveSequence(options.history,p);
   const rootKey=repetitionKey(p);
   ctx.pathCounts.set(rootKey,(ctx.pathCounts.get(rootKey)||0)+1);
-  let best=null, score=0, completedDepth=0, previousScore=0;
+  let best=null, score=0, completedDepth=0, previousScore=0,lastRootSearchResult=null;
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
   if(!legalRoot.length) return {move:null,score:inCheck(p)?-MATE:0,depth:0,nodes:0,fen:toFEN(p)};
   if(insufficientMaterial(p)||p.half>=150)
@@ -3444,6 +3444,7 @@ function bestMove(fen=START_FEN, options={}) {
           result=rootSearch(p,d,-Infinity,Infinity,tt,ctx,allowedMoves);
         }
       }
+      lastRootSearchResult=result;
       if(!result.move) break;
       best=result.move; score=result.score; previousScore=score; completedDepth=d;
       // Stop early only for a forced win by the side to move. A forced loss
@@ -3570,7 +3571,15 @@ function bestMove(fen=START_FEN, options={}) {
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
-  return {move:best?uci(best):null,score,depth:completedDepth,emergencyFallback:completedDepth===0,
+  return {move:best?uci(best):null,score,depth:completedDepth,
+    rootSearchDiagnostics:lastRootSearchResult?{
+      selectedMove:lastRootSearchResult.move?uci(lastRootSearchResult.move):null,
+      selectedSearchScore:lastRootSearchResult.score,
+      selectedAdjustedScore:lastRootSearchResult.adjustedScore,
+      rawBestMove:lastRootSearchResult.rawBestMove,
+      rawBestScore:lastRootSearchResult.rawBestScore
+    }:null,
+    emergencyFallback:completedDepth===0,
     fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
