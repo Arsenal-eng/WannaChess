@@ -1161,7 +1161,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   if(insufficientMaterial(p)||p.half>=150)return 0;
   const canClaimFifty=p.half>=100;
   const stand=evaluate(p);
-  if(canClaimFifty)alpha=Math.max(alpha,0);
+  if(canClaimDraw)alpha=Math.max(alpha,0);
   if(!checked){
     const baseline=canClaimFifty?Math.max(0,stand):stand;
     if(baseline>=beta) {
@@ -3068,8 +3068,9 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   const canClaimFifty=p.half>=100;
   // Keep the clean minimax score separate from root-only tactical adjustments.
   // Alpha/beta and TT must never consume heuristic-adjusted root scores.
-  let best=canClaimFifty?0:-Infinity,bestMove=null,selectedSearchScore=best;
-  let rawBest=canClaimFifty?0:-Infinity,rawBestMove=null,index=0;
+  const canClaimDraw=(ctx.rootClaimableDraws||[]).length>0;
+  let best=canClaimDraw?0:-Infinity,bestMove=null,selectedSearchScore=best;
+  let rawBest=canClaimDraw?0:-Infinity,rawBestMove=null,index=0;
   if(depth===1)ctx.partialRootBest=null;
   if(canClaimFifty)alpha=Math.max(alpha,0);
   if(alpha>=beta)return {move:null,score:alpha};
@@ -3408,7 +3409,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -3422,8 +3423,11 @@ function bestMove(fen=START_FEN, options={}) {
   }
   ctx.openingMoveHistory=inferMoveSequence(options.history,p);
   const rootKey=repetitionKey(p);
-  ctx.pathCounts.set(rootKey,(ctx.pathCounts.get(rootKey)||0)+1);
-  let best=null, score=0, completedDepth=0, previousScore=0,lastRootSearchResult=null;
+  const priorRootOccurrences=ctx.pathCounts.get(rootKey)||0;
+  if(p.half>=100)ctx.rootClaimableDraws.push('fifty-move-rule');
+  if(priorRootOccurrences>=2)ctx.rootClaimableDraws.push('threefold-repetition');
+  ctx.pathCounts.set(rootKey,priorRootOccurrences+1);
+  let best=null, score=0, completedDepth=0, previousScore=0,lastRootSearchResult=null,claimDraw=null;
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
   if(!legalRoot.length) return {move:null,score:inCheck(p)?-MATE:0,depth:0,nodes:0,fen:toFEN(p)};
   if(insufficientMaterial(p)||p.half>=150)
@@ -3469,8 +3473,19 @@ function bestMove(fen=START_FEN, options={}) {
           result=rootSearch(p,d,-Infinity,Infinity,tt,ctx,allowedMoves);
         }
       }
+      if(!result.move&&d>1) {
+        // A narrow aspiration window can fail high on the available draw
+        // option before assigning a root move. Re-search before deciding.
+        result=rootSearch(p,d,-Infinity,Infinity,tt,ctx,allowedMoves);
+      }
       lastRootSearchResult=result;
-      if(!result.move) break;
+      if(!result.move) {
+        if(options.allowClaimDraw===true&&ctx.rootClaimableDraws.length&&d>=1) {
+          claimDraw=ctx.rootClaimableDraws.slice();
+          score=0;completedDepth=d;
+        }
+        break;
+      }
       best=result.move; score=result.score; previousScore=score; completedDepth=d;
       // Stop early only for a forced win by the side to move. A forced loss
       // at shallow depth is a reason to search deeper for a defensive resource,
@@ -3482,7 +3497,7 @@ function bestMove(fen=START_FEN, options={}) {
     }
   }
   let fallbackSource=null;
-  if(!best) {
+  if(!best&&!claimDraw) {
     if(ctx.partialRootBest) {
       best=ctx.partialRootBest.move;score=ctx.partialRootBest.score;
       fallbackSource='partial-root-search';
