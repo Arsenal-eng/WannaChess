@@ -75,7 +75,7 @@ const report={
   config:{depth,maxNodes,timeMs,positions:POSITIONS.length,variants:variants.map(v=>v.id),book:false,fastMode:true},
   summary:{
     searches:rows.length,
-    completedDepth:rows.filter(r=>r.completed).length,
+    completedSearchesAtRequestedDepth:rows.filter(r=>r.completed).length,
     totalNodes:rows.reduce((n,r)=>n+r.nodes,0),
     moveAgreements:Object.values(byPosition).filter(x=>x.moveAgreement).length,
     positions:POSITIONS.length
