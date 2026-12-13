@@ -322,6 +322,12 @@ export function runDynamicPieceSafetyTests(engine = WGE) {
   const dependency=engine.analyzeOwnPieceSafety(overloadedFen,'w').w;
   const queenDependency=dependency.defensiveStructure.overloadedDefenders.find(x=>x.square==='d4');
   const dependencyTargets=queenDependency?.criticalTargets.map(x=>x.square)||[];
+  const overloadCreatedFen='r3k3/8/1p6/P6b/N2Q4/8/8/3R3K w - - 0 1';
+  const overloadSearch=engine.bestMove(overloadCreatedFen,{
+    depth:1,maxDepth:1,maxNodes:120000,timeMs:3500,useBook:false,
+    searchMoves:['a5b6']
+  });
+  const overloadExtension=overloadSearch.rootSafetyExtensions.find(x=>x.move==='a5b6');
   const cases=[
     ['recognizes an undefended queen under knight attack',!!queen&&queen.status==='undefended'],
     ['supported queen is evaluated better than hanging queen',after>before],
@@ -330,10 +336,13 @@ export function runDynamicPieceSafetyTests(engine = WGE) {
       !!queenDependency&&dependencyTargets.includes('d1')&&dependencyTargets.includes('a4')],
     ['exchange-aware audit identifies the rook capture as materially profitable',
       dependency.profile.items.some(x=>x.square==='d1'&&x.captureGain>0)],
+    ['search extends a move that creates a newly overloaded queen defender',
+      overloadSearch.depth>=1&&!!overloadExtension&&
+      overloadExtension.newlyOverloadedDefenders.some(x=>x.square==='d4')],
     ['evaluation does not mutate position',engine.toFEN(engine.position(hanging))===hanging]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging:before,supported:after,queen,dependency:queenDependency}};
+  return {passed:true,checks:cases.map(([name])=>name),samples:{hanging:before,supported:after,queen,dependency:queenDependency,overloadExtension}};
 }
 
 export function runQueenExposureExtensionTests(engine = WGE) {
