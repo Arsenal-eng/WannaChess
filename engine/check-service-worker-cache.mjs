@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const root = new URL('../', import.meta.url);
 const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
 const cacheMatch = sw.match(/const APP_FILES = (\[[\s\S]*?\]);/);
 if (!cacheMatch) throw new Error('Service worker APP_FILES list is missing.');
