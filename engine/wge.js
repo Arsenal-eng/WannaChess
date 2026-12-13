@@ -2821,11 +2821,11 @@ function attackDestinationSafetyPenalty(child,move,side) {
   // A raw attacker/defender count is insufficient, but it is a useful cheap
   // warning when a cheaper enemy piece can take our attacker and recaptures
   // do not outnumber the legal captures.
-  const captureGain=legalCaptureGainOnSquare(child,move.to,foe);
-  if(captureGain<=0)return 0;
+  if(defenders.length>attackers.length)return 0;
   const imbalance=Math.max(0,attackers.length-defenders.length);
-  const base=Math.min(900,Math.round(captureGain*0.55));
-  return Math.min(1400,base+imbalance*120);
+  const attackerAdvantage=Math.max(0,value-leastAttacker);
+  const base=Math.round(Math.min(value*0.34,attackerAdvantage*0.28));
+  return Math.min(900,base+imbalance*120);
 }
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
