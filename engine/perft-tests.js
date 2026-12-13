@@ -1475,7 +1475,7 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
   const cases=[
     ['recognizes the Damiano Defense refutation after ...f6',!!audit&&audit.name==='Damiano Defense tactical refutation'],
     ['verifies the complete legal Nxe5-fxe5-Qh5+ line',lineLegal&&audit?.line?.length===7],
-    ['confirms the final queen captures the h8 rook',lineLegal&&current.includes('Q')&&!current.includes('r')&&audit.line.at(-1)==='e5h8'],
+    ['confirms the final queen captures the h8 rook',lineLegal&&current.split(' ')[0].split('/')[0].endsWith('Q')&&audit.line.at(-1)==='e5h8'],
     ['assigns a serious tactical penalty to ...f6',!!audit&&audit.penaltyCp>=600&&audit.verdict==='major-tactical-refutation'],
     ['integrates the opening-trap penalty into root search',!!integrated&&integrated.penaltyCp>=600],
     ['does not mislabel unrelated moves as the Damiano trap',engine.analyzeOpeningTrap(fen,'g8f6')===null]
