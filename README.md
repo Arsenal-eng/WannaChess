@@ -15,6 +15,8 @@
 - Stockfish teacher reviews now preserve played-line motifs in persistent learning memory; adaptive focus and teacher error summaries use motifs from the refutation of the played move rather than motifs from the best line.
 - Stockfish teacher loss now preserves mate-distance changes instead of treating all forced wins as equal or turning a faster forced loss into an arbitrary 30,000 cp loss.
 - Regression tests cover PV alignment, TT mate normalization, persisted Stockfish motifs and mate-distance loss.
+- Claimable threefold and 50-move draws are now optional search choices: WGE claims when the searched continuation is not better, but continues when it has a winning move. The autonomous trainer and Stockfish matches no longer turn every claimable position into an automatic draw.
+- SPRT now estimates its draw probability from the observed W/D/L sample unless an explicit draw-rate assumption is supplied.
 
 ## WGE 0.79.0 · Root search correctness
 
