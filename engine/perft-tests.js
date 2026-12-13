@@ -1101,6 +1101,32 @@ export function runStockfishTeacherTests() {
 }
 
 export function runSprtTests(){const neutral=calculateSprt({wins:10,draws:80,losses:10}),good=calculateSprt({wins:100,draws:0,losses:0}),bad=calculateSprt({wins:0,draws:0,losses:100}),cases=[['balanced WDL stays inside bounds',neutral.decision==='continue'],['strong evidence increases LLR',good.llr>neutral.llr],['weak evidence decreases LLR',bad.llr<neutral.llr],['uses observed draw rate',neutral.games===100&&neutral.drawRate===.8],['does not decide before minimum games',sprtCandidateDecision({wins:2,draws:18,losses:0}).verdict==='continue'],['promotes only after upper bound',sprtCandidateDecision({wins:100,draws:0,losses:0}).verdict==='promote'],['rejects after lower bound',sprtCandidateDecision({wins:0,draws:0,losses:100}).verdict==='reject'],['stops an inconclusive candidate at the maximum sample',(()=>{const x=sprtCandidateDecision({wins:70,draws:60,losses:70},{minimumGames:20,maximumGames:200});return x.verdict==='reject'&&x.stoppedInconclusive;})()]];for(const[n,p]of cases)requireTest(p,n);return{passed:true,checks:cases.map(x=>x[0]),samples:{neutral,good,bad}};}
+export function runRootScoreIsolationTests(engine=WGE) {
+  const opening='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const fallback=engine.analyzeEmergencyChoice(opening);
+  const expected=fallback.candidates.reduce((best,item)=>
+    !best||item.score>best.score?item:best,null);
+  requireTest(!!fallback.move&&fallback.move===expected.move,
+    'emergency root choice maximizes the parent-side score, not the opponent-side score');
+  requireTest(Math.abs(fallback.score-expected.score)<0.001,
+    'emergency fallback score is reported from the root side perspective');
+
+  const damiano='rnbqkbnr/pppp2pp/5p2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3';
+  const result=engine.bestMove(damiano,{
+    depth:1,maxDepth:1,maxNodes:180000,timeMs:6000,useBook:false
+  });
+  const diag=result.rootSearchDiagnostics;
+  requireTest(result.move==='f3e5',
+    'Damiano refutation remains selected with separated root minimax and heuristic scores');
+  requireTest(!!diag&&diag.selectedMove==='f3e5'&&
+    Number.isFinite(diag.selectedSearchScore)&&Number.isFinite(diag.selectedAdjustedScore),
+    'root diagnostics distinguish pure search score from adjusted selection score');
+  requireTest(!!diag&&Number.isFinite(diag.rawBestScore),
+    'root TT source score remains an unadjusted minimax result');
+  return {passed:true,fallback:{move:fallback.move,score:fallback.score,expected:expected.move},
+    damiano:{move:result.move,depth:result.depth,diagnostics:diag}};
+}
+
 export function runInterruptedSearchFallbackTests(engine = WGE) {
   const fen='r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
   const legal=new Set(engine.legalMoves(fen).map(move=>move.uci));
@@ -1559,6 +1585,7 @@ export function runAllWGETests(engine = WGE) {
     openingDiversity: runOpeningDiversityTests(engine),
     strategicPlanDiversity: runStrategicPlanDiversityTests(engine),
     repetitionAwareSearch: runRepetitionAwareSearchTests(engine),
+    rootScoreIsolation: runRootScoreIsolationTests(engine),
     interruptedSearchFallback: runInterruptedSearchFallbackTests(engine)
   };
 }
