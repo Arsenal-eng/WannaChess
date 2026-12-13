@@ -52,6 +52,14 @@ jobs:
           name: wge-pruning-ab-${{ github.run_number }}
           path: engine/training/latest-pruning-ab.json
           retention-days: 30
+      - name: Test recorded-game tactical safety across pruning modes
+        run: node engine/pruning-tactical-regression.js
+      - name: Upload pruning tactical regression report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-pruning-tactical-${{ github.run_number }}
+          path: engine/training/latest-pruning-tactical.json
+          retention-days: 30
       - name: Upload benchmark smoke report
         uses: actions/upload-artifact@v4
         with:
