@@ -52,6 +52,11 @@ const POSITIONS = [
       'f1e2','a7a6'
     ],
     forbiddenMove: 'a3d6'
+  },
+  {
+    name: 'Queen moves onto a hanging square',
+    fen: 'r1b1kbnr/pp3ppp/3p4/q7/3QPp2/2NP4/PPP2PPP/R3KB1R w KQkq - 3 9',
+    forbiddenMove: 'd4f6'
   }
 ];
 
@@ -74,7 +79,7 @@ const results = [];
 let failures = 0;
 
 for (const position of POSITIONS) {
-  const fen = replay(position.sequence);
+  const fen = position.fen || replay(position.sequence);
   for (const variant of VARIANTS) {
     const started = performance.now();
     const result = WGE.bestMove(fen, {
