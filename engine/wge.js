@@ -1053,6 +1053,16 @@ function evaluate(p) {
   return p.turn==='w'?score:-score;
 }
 const MATE=30000;
+function scoreToTT(score,ply=0) {
+  if(score>MATE-1000)return score+ply;
+  if(score<-MATE+1000)return score-ply;
+  return score;
+}
+function scoreFromTT(score,ply=0) {
+  if(score>MATE-1000)return score-ply;
+  if(score<-MATE+1000)return score+ply;
+  return score;
+}
 function hash(p) {
   // Halfmove clock affects the 50-move draw rule, so it belongs in the TT key.
   return p.board.join('')+' '+p.turn+' '+p.castle+' '+p.ep+' '+p.half;
@@ -2874,9 +2884,10 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
   const key=hash(p), cached=tt.get(key), alphaOriginal=alpha, betaOriginal=beta;
   if(cached && cached.depth>=depth && ply>0) {
     ctx.ttHits++;
-    if(cached.flag==='exact')return cached.score;
-    if(cached.flag==='lower'&&cached.score>=beta)return cached.score;
-    if(cached.flag==='upper'&&cached.score<=alpha)return cached.score;
+    const cachedScore=scoreFromTT(cached.score,ply);
+    if(cached.flag==='exact')return cachedScore;
+    if(cached.flag==='lower'&&cachedScore>=beta)return cachedScore;
+    if(cached.flag==='upper'&&cachedScore<=alpha)return cachedScore;
   }
 
   const checked=inCheck(p);
@@ -2900,7 +2911,7 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
     try { nullScore=-search(nullPosition,depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false,0); }
     finally { ctx.pathCounts=savedPath; }
     if(nullScore>=beta) {
-      storeTT(tt,key,{depth,score:nullScore,flag:'lower',move:cached&&cached.move});
+      storeTT(tt,key,{depth,score:scoreToTT(nullScore,ply),flag:'lower',move:cached&&cached.move});
       ctx.nullCutoffs++;
       return nullScore;
     }
@@ -2967,7 +2978,7 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
   // Repetition scores depend on the current path, so never cache a node
   // whose subtree encountered a path repetition.
   if(ctx.repetitionHits===repetitionSnapshot)
-    storeTT(tt,key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
+    storeTT(tt,key,{depth,score:scoreToTT(best,ply),flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
   return best;
 }
 function immediateMateReplyAfterMove(positionAfterMove,ctx) {
@@ -3368,7 +3379,7 @@ function emergencyRootChoice(p,moves) {
   // A bounded fallback guarantees a legal response if search is interrupted
   // before completing depth one. Keep its score in the root-side perspective
   // and apply only cheap, fully verified tactical motifs.
-  const candidates=moves.slice(0,64);
+  const candidates=moves.slice();
   let bestMove=candidates[0]||null,bestScore=-Infinity;
   const diagnostics=[];
   for(const move of candidates) {
@@ -3575,8 +3586,12 @@ function bestMove(fen=START_FEN, options={}) {
   }:null;
   const exposure=best?sacrificeExposure(p,best):null;
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
-  if(best&&(openingVariety?.accepted||strategicVariety?.accepted))
-    storeTT(tt,hash(p),{depth:completedDepth,score,flag:'exact',move:best});
+  // The root PV must begin with the move actually selected after all
+  // root-only heuristics and accepted variety decisions. rootSearch's TT entry
+  // intentionally stores the raw minimax best move for ordering, which may
+  // differ from the adjusted move returned to the caller.
+  if(best&&completedDepth>0)
+    storeTT(tt,hash(p),{depth:completedDepth,score:scoreToTT(score,0),flag:'exact',move:best});
   const pv=best?(completedDepth>0?principalVariation(p,tt):{line:[uci(best)],checkmate:false}):{line:[],checkmate:false};
   const mateDistancePlies=Math.abs(score)>MATE-100?MATE-Math.abs(score):null;
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
@@ -3665,6 +3680,8 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.79.0', startFEN
     const positional=positionalExchangeIntel(pos,candidate,mas.see);
     return {move,...mas,...positional};
   },
+  normalizeMateScoreForTT:(score,ply)=>scoreToTT(score,ply),
+  restoreMateScoreFromTT:(score,ply)=>scoreFromTT(score,ply),
   analyzeEmergencyChoice:(fen)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const moves=legal(pos);
