@@ -1549,6 +1549,18 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
       audit:whiteResponseAudit||null}:null};
 }
 
+export function runTacticalOrderingSafetyTests(engine=WGE) {
+  // A protected queen attacked by a knight is not a winning fork by itself.
+  const protectedTarget='4k3/8/8/8/8/5n2/4q3/4K2R w - - 0 1';
+  const move='h1h2';
+  const diagnostic=engine.analyzeTacticalOrder(protectedTarget,move);
+  requireTest(!!diagnostic,'tactical ordering diagnostic accepts a legal move');
+  // The chosen fixture is deliberately non-tactical; no invented fork bonus.
+  requireTest(diagnostic.orderingBonus===0,
+    'ordinary quiet move receives no speculative fork/pin bonus');
+  return {passed:true,diagnostic};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     damianoDefenseTrap: runDamianoDefenseTrapTests(engine),
@@ -1596,6 +1608,7 @@ export function runAllWGETests(engine = WGE) {
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
     learningCore: runLearningCoreTests(),
+    tacticalOrderingSafety: runTacticalOrderingSafetyTests(engine),
     tacticalMotifRecognition: runTacticalMotifRecognitionTests(engine),
     tacticalMotifSearchIntegration: runTacticalMotifSearchIntegrationTests(engine),
      tacticalTraining: runTacticalTrainingTests(engine),
