@@ -2769,16 +2769,6 @@ function quickRootSafetyAudit(p,child,side,ctx) {
       }))};
     });
   const addedRisk=newlyExposedAfterMove.reduce((sum,item)=>sum+item.risk,0);
-  // A move must also answer threats that were already present before our turn.
-  // Comparing only newly exposed pieces misses the classic "ignore the queen
-  // in attack and grab a pawn" failure: the threatened queen was in the
-  // baseline, so its unchanged risk used to disappear from the move penalty.
-  const unresolvedExistingExposure=afterMove.items.filter(item=>{
-    const old=beforeByKey.get(item.square+':'+item.piece);
-    return !!old && item.value>=300;
-  });
-  const unresolvedExistingRisk=unresolvedExistingExposure.reduce(
-    (sum,item)=>sum+item.risk,0);
   const overloadLoad=newlyOverloadedDefenders.reduce((sum,item)=>
     sum+item.criticalTargets.reduce((total,target)=>total+target.value,0),0);
   const attackedOverloadDefenders=newlyOverloadedDefenders.filter(item=>item.underAttack.length);
@@ -2787,13 +2777,11 @@ function quickRootSafetyAudit(p,child,side,ctx) {
   // These are search-score penalties, not move bans. The main search still
   // decides whether a sacrifice or overloaded defence has concrete compensation.
   const exposurePenaltyCp=Math.min(1200,Math.round(addedRisk*0.9));
-  const unresolvedExposurePenaltyCp=Math.min(1800,Math.round(unresolvedExistingRisk*1.35));
-  const penaltyCp=Math.min(2400,exposurePenaltyCp+unresolvedExposurePenaltyCp+dependencyPenaltyCp);
+  const penaltyCp=Math.min(1500,exposurePenaltyCp+dependencyPenaltyCp);
   return {beforeRisk:before.risk,afterRisk:afterMove.risk,
-    newlyExposedAfterMove,addedRisk,unresolvedExistingExposure,unresolvedExistingRisk,
-    unresolvedExposurePenaltyCp,newlyOverloadedDefenders,
+    newlyExposedAfterMove,addedRisk,newlyOverloadedDefenders,
     dependencyPenaltyCp,exposurePenaltyCp,penaltyCp,
-    penalty:Math.min(90000,addedRisk*32+unresolvedExistingRisk*48+dependencyPenaltyCp*24)};
+    penalty:Math.min(60000,addedRisk*32+dependencyPenaltyCp*24)};
 }
 function rootQuickSafetyExtension(audit,depth) {
   if(!audit||depth<1||depth>4)return 0;
@@ -3218,10 +3206,8 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     // Verify serious own-piece exposure with a bounded minimax tactical chain.
     // The resulting net-loss penalty is applied to the root score, while
     // material compensation found in the same line protects sound sacrifices.
-    const newlyExposedMajorRisk=(quickSafetyAudit?.newlyExposedAfterMove||[])
-      .some(item=>item.value>=300&&item.risk>=180);
     if(!ctx.fastMode&&quickSafetyAudit&&
-       (newlyExposedMajorRisk||
+       ((quickSafetyAudit.penaltyCp||0)>=180||
         (quickSafetyAudit.newlyOverloadedDefenders||[]).length>0)&&
        (ctx.rootTacticalChainDiagnostics.has(uci(m))||ctx.rootTacticalChainDiagnostics.size<8)) {
       let chain=ctx.rootTacticalChainDiagnostics.get(uci(m));
