@@ -15,3 +15,12 @@ export function trainingGameSetup(gameNo, openingCount) {
     candidateColor: gameNo % 2 === 1 ? 'w' : 'b'
   };
 }
+
+// Training self-play may auto-claim an available draw to avoid generating
+// positions beyond a rule-defined draw. This mirrors the engine's FIDE status API.
+export function trainingGameTerminalStatus(engine, fen, history = []) {
+  const status = engine.gameStatus(fen, history);
+  if (status.terminal) return status.reason || status.status;
+  if (status.claimableDraws?.length) return 'claimed-' + status.claimableDraws[0];
+  return null;
+}
