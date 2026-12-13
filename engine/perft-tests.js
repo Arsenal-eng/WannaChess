@@ -1458,8 +1458,35 @@ export function runTacticalChainAuditTests(engine=WGE) {
   return {passed:true,checks:cases.map(([name])=>name),audit,search:chainSearch};
 }
 
+export function runDamianoDefenseTrapTests(engine=WGE) {
+  const fen='rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
+  const audit=engine.analyzeOpeningTrap(fen,'f7f6');
+  let current=fen,lineLegal=!!audit;
+  for(const move of (audit?.line||[])) {
+    const next=engine.play(current,move);
+    if(!next){lineLegal=false;break;}
+    current=engine.toFEN(next);
+  }
+  const searched=engine.bestMove(fen,{
+    depth:1,maxDepth:1,timeMs:2200,maxNodes:60000,
+    useBook:false,searchMoves:['f7f6']
+  });
+  const integrated=searched.rootOpeningTrapDiagnostics?.find(item=>item.move==='f7f6');
+  const cases=[
+    ['recognizes the Damiano Defense refutation after ...f6',!!audit&&audit.name==='Damiano Defense tactical refutation'],
+    ['verifies the complete legal Nxe5-fxe5-Qh5+ line',lineLegal&&audit?.line?.length===7],
+    ['confirms the final queen captures the h8 rook',lineLegal&&current.includes('Q')&&!current.includes('r')&&audit.line.at(-1)==='e5h8'],
+    ['assigns a serious tactical penalty to ...f6',!!audit&&audit.penaltyCp>=600&&audit.verdict==='major-tactical-refutation'],
+    ['integrates the opening-trap penalty into root search',!!integrated&&integrated.penaltyCp>=600],
+    ['does not mislabel unrelated moves as the Damiano trap',engine.analyzeOpeningTrap(fen,'g8f6')===null]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),audit,search:integrated};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
+    damianoDefenseTrap: runDamianoDefenseTrapTests(engine),
     tacticalChainAudit: runTacticalChainAuditTests(engine),
     mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
     perft: runPerftSuite(engine),
