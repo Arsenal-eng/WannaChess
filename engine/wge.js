@@ -2982,7 +2982,14 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
   return best;
 }
 function immediateMateReplyAfterMove(positionAfterMove,ctx) {
-  const key=toFEN(positionAfterMove);
+  // A player may claim the 50-move or threefold draw before making a mating
+  // reply. Do not label a position as a forced mate threat when the claim
+  // already ends the game; automatic 75-move draws take precedence as well.
+  const repetitionCount=ctx.pathCounts.get(repetitionKey(positionAfterMove))||0;
+  if(positionAfterMove.half>=100||repetitionCount>=2)return null;
+  // Repetition claims depend on the path, so include the prior occurrence
+  // count in this cache key rather than caching only by board/FEN.
+  const key=toFEN(positionAfterMove)+'|rep:'+repetitionCount;
   if(ctx.rootImmediateMateCache.has(key))return ctx.rootImmediateMateCache.get(key);
   let mateReply=null;
   for(const reply of legal(positionAfterMove)) {
@@ -3682,6 +3689,17 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.80.0', startFEN
   },
   normalizeMateScoreForTT:(score,ply)=>scoreToTT(score,ply),
   restoreMateScoreFromTT:(score,ply)=>scoreFromTT(score,ply),
+  analyzeImmediateMateReply:(fen,history=[])=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const pathCounts=new Map();
+    for(const previousFen of (Array.isArray(history)?history:[])) {
+      const previous=typeof previousFen==='string'?position(previousFen):clone(previousFen);
+      const key=repetitionKey(previous);
+      pathCounts.set(key,(pathCounts.get(key)||0)+1);
+    }
+    const ctx={rootImmediateMateCache:new Map(),pathCounts};
+    return immediateMateReplyAfterMove(pos,ctx);
+  },
   analyzeEmergencyChoice:(fen)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const moves=legal(pos);
