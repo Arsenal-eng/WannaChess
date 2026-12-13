@@ -1420,8 +1420,45 @@ export function runStockfishMatchMetricTests() {
   return {passed:true,checks:cases.map(([name])=>name),summary};
 }
 
+
+export function runTacticalChainAuditTests(engine=WGE) {
+  const queenTrap='4k3/8/5n2/8/6Q1/8/8/4K3 w - - 0 1';
+  const before=engine.toFEN(engine.position(queenTrap));
+  const audit=engine.analyzeTacticalChain(queenTrap,'g4h5',{
+    depth:4,branchLimit:4,maxNodes:180
+  });
+  const searched=engine.bestMove(queenTrap,{
+    depth:1,maxDepth:1,timeMs:2200,maxNodes:60000,
+    useBook:false,searchMoves:['g4h5']
+  });
+  const chainSearch=searched.rootTacticalChainAudits?.find(item=>item.move==='g4h5');
+  const lineIsLegal=!!audit&&audit.line.every((move,index)=>{
+    let fen=engine.toFEN(engine.play(queenTrap,'g4h5'));
+    for(let i=0;i<=index;i++) {
+      const next=engine.play(fen,audit.line[i]);
+      if(!next)return false;
+      fen=engine.toFEN(next);
+    }
+    return true;
+  });
+  const cases=[
+    ['rejects illegal tactical-chain candidate moves',engine.analyzeTacticalChain(queenTrap,'g4h9')===null],
+    ['finds the immediate legal knight capture in a queen-trap line',
+      !!audit&&audit.line[0]==='f6h5'],
+    ['quantifies the forced material loss instead of relying on attack counts',
+      !!audit&&audit.netLossCp>=500&&audit.forcedMaterialLoss],
+    ['returns a bounded legal continuation',!!audit&&audit.nodes<=180&&lineIsLegal],
+    ['integrates the tactical-chain penalty into risky root candidates',
+      !!chainSearch&&chainSearch.chainPenaltyCp>0],
+    ['does not mutate the source position',engine.toFEN(engine.position(queenTrap))===before]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),audit,search:chainSearch};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
+    tacticalChainAudit: runTacticalChainAuditTests(engine),
     mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
     perft: runPerftSuite(engine),
     specialMoves: runSpecialMoveTests(engine),
