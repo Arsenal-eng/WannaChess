@@ -42,8 +42,22 @@ jobs:
         run: node engine/training-curriculum-tests.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
-      - name: Run bounded search benchmark (8 positions, depth 4 / 2.5 s each)
+      - name: Run bounded search benchmark (normal mode, 8 positions)
         run: node engine/benchmark.js --depth 4 --time-ms 2500 --nodes 400000
+      - name: Upload normal-mode benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-benchmark-normal-${{ github.run_number }}
+          path: engine/training/latest-benchmark.json
+          retention-days: 30
+      - name: Run bounded search benchmark (fast mode, 8 positions)
+        run: node engine/benchmark.js --depth 4 --time-ms 2500 --nodes 400000 --fast true
+      - name: Upload fast-mode benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-benchmark-fast-${{ github.run_number }}
+          path: engine/training/latest-benchmark.json
+          retention-days: 30
       - name: Compare Null Move Pruning and LMR variants
         run: node engine/pruning-ab.js --depth 5 --nodes 75000 --time-ms 10000
       - name: Upload pruning A/B report
@@ -75,10 +89,4 @@ jobs:
         with:
           name: wge-historical-search-ab-${{ github.run_number }}
           path: engine/training/latest-historical-search-ab.json
-          retention-days: 30
-      - name: Upload benchmark smoke report
-        uses: actions/upload-artifact@v4
-        with:
-          name: wge-benchmark-smoke-${{ github.run_number }}
-          path: engine/training/latest-benchmark.json
           retention-days: 30
