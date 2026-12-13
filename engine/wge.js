@@ -2909,8 +2909,9 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
   const nextCheckExtensionBudget=checkExtensionBudget-checkExtension;
   // Null-move pruning: only at non-PV nodes, outside check, with real
   // non-pawn material. Never allow consecutive null moves.
-  if(allowNull && !pvNode && !checked && !zugzwangSensitive(p) && depth>=3 &&
+  if(!ctx.disableNullMove && allowNull && !pvNode && !checked && !zugzwangSensitive(p) && depth>=3 &&
      beta<MATE-100 && beta>-MATE+100 && p.half<90 && hasNullMoveMaterial(p)) {
+    ctx.nullMoveAttempts=(ctx.nullMoveAttempts||0)+1;
     const reduction=2+Math.floor(depth/5);
     const nullPosition=makeNull(p);
     // A null move is a pruning experiment, not a real game move. Keep its
@@ -2961,12 +2962,14 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
     if(moveIndex===0) {
       score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget,nextCheckExtensionBudget);
     } else {
-      const reducible=!extension && depth>=3 && moveIndex>=3 && quiet && !checked &&
+      const reducible=!ctx.disableLMR && !extension && depth>=3 && moveIndex>=3 && quiet && !checked &&
         !inCheck(child) && !m.flags.startsWith('castle');
       if(reducible) {
+        ctx.lmrReductions=(ctx.lmrReductions||0)+1;
         const reduction=depth>=6 && moveIndex>=8 ? 2 : 1;
         score=-search(child,candidateDepth-reduction,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget,nextCheckExtensionBudget);
         if(score>alpha) {
+          ctx.lmrResearches=(ctx.lmrResearches||0)+1;
           score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,ply+1,false,true,childExtensionBudget,nextCheckExtensionBudget);
           if(score>alpha && score<beta)
             score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget,nextCheckExtensionBudget);
@@ -3418,7 +3421,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -3639,7 +3642,7 @@ function bestMove(fen=START_FEN, options={}) {
     }:null,
     emergencyFallback:completedDepth===0,
     fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,checkExtensions:ctx.checkExtensions,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
-    ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
+    ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,nullMoveAttempts:ctx.nullMoveAttempts,lmrReductions:ctx.lmrReductions,lmrResearches:ctx.lmrResearches,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
 }
