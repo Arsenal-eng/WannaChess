@@ -2249,6 +2249,9 @@ function tacticalMoveOrderBonus(p,m,child) {
     if(!attackers.length)continue;
     const wasAttacked=legalAttackersTo(p,sq,side).length>0;
     if(wasAttacked)continue;
+    // Do not reward a flashy attack on a target that is safely defended.
+    // Overloaded-defender tactics are handled by the dedicated safety audit.
+    if(legalDefendersOf(child,sq,foe).length>0)continue;
     if(attackers.some(a=>a.square===m.to))direct++;
     else discovered++;
   }
