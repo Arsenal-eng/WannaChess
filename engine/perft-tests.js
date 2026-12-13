@@ -6,7 +6,7 @@ import { createLearningMemory, addLearningPositions, getLearningBatch, applyLear
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
 import { scoreToCentipawns, parseStockfishInfo, classifyTeacherLoss, calculateTeacherLoss } from './stockfish-teacher.js';
-import { parseTeacherPgn, addTeacherGames, summarizeTeacherLibrary } from './teacher-library.js';
+import { parseTeacherPgn, createTeacherLibrary, addTeacherGames, summarizeTeacherLibrary } from './teacher-library.js';
 import { calculateSprt, sprtCandidateDecision } from './sprt.js';
 import { LEARNING_CORE_VERSION, selectDiverseReviewBatch, buildLearningFocus, reconcileTrainingCandidate, summarizeLearningCoverage } from './learning-core.js';
 import { stockfishMatchSetup, summarizeStockfishMatches, STOCKFISH_MATCH_GAMES, STOCKFISH_MATCH_DEPTH, STOCKFISH_MATCH_MAX_PLIES } from './stockfish-match.js';
