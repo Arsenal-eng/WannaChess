@@ -284,8 +284,8 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 
 ### WGE 0.75.0: bounded tactical-chain verification
 
-- Adds a bounded minimax audit after risky root candidates. It follows forcing captures, checks, newly created threats and quiet escapes of attacked valuable pieces for up to four additional half-moves.
+- Adds a bounded minimax audit after risky root candidates. It follows forcing captures, checks, newly created threats and quiet escapes of attacked valuable pieces for up to four additional half-moves with a three-branch beam.
 - The leaf score compares net material loss against the position immediately after the candidate move and includes a capped residual own-piece safety risk. A sacrifice that wins material back is therefore not automatically labelled a blunder.
 - When the audit confirms a meaningful net loss, a bounded penalty is applied to that root candidate's search score. The audit never bans a legal move.
 - Search reports expose `rootTacticalChainAudits`; the public `analyzeTacticalChain(fen, move, options)` API supports direct review.
-- The audit is selective and branch-limited. It is not a proof of tactical safety or a replacement for deeper full-width search; truncated lines are explicitly marked.
+- The audit is selective and branch-limited. It is not a proof of tactical safety or a replacement for deeper full-width search; truncated lines are explicitly marked and treated as probable rather than proven forced losses. When a line finds material compensation, the generic exposure penalty is reduced so sound sacrifices are not punished twice.
