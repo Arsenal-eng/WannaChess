@@ -102,10 +102,15 @@ for (const position of POSITIONS) {
       nullMoveAttempts: result.nullMoveAttempts || 0,
       nullCutoffs: result.nullCutoffs || 0,
       lmrReductions: result.lmrReductions || 0,
-      lmrResearches: result.lmrResearches || 0
+      lmrResearches: result.lmrResearches || 0,
+      forbiddenMoveSafety: (result.rootQuickSafetyDiagnostics || [])
+        .find(item => item.move === position.forbiddenMove) || null
     };
     results.push(row);
     if (!row.rejectedKnownBlunder || !row.bestMove || !row.legalMove) failures++;
+    if (position.name === 'Rook takes h2 while queen is en prise' &&
+        (!row.forbiddenMoveSafety || row.forbiddenMoveSafety.unresolvedExposurePenaltyCp <= 0))
+      failures++;
     process.stdout.write(JSON.stringify(row) + '\n');
   }
 }
