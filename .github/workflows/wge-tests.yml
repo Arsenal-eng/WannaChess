@@ -32,6 +32,7 @@ jobs:
           find . -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
           node --check sw.js
           node engine/check-inline-scripts.mjs
+          node engine/check-service-worker-cache.mjs
       - name: Test Stockfish worker bridge fallback and readiness
         run: node engine/stockfish-bridge-tests.js
       - name: Run WGE regression suite
