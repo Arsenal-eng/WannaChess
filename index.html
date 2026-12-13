@@ -186,7 +186,7 @@ function poskey(s){
 }
 function repetitionCount(s=game){const key=poskey(s);return history.reduce((n,p)=>n+(poskey(p)===key?1:0),0);}
 function repetitionDraw(s=game){return repetitionCount(s)>=3;}
-function insufficient(s){let a=[];for(let i=0;i<128;i++)if(on(i)&&s.b[i]!=='.'&&!['k'].includes(s.b[i].toLowerCase()))a.push([s.b[i].toLowerCase(),((i>>4)+(i&7))%2]);return !a.length||(a.length===1&&['b','n'].includes(a[0][0]))||(a.every(x=>x[0]==='b')&&new Set(a.map(x=>x[1])).size===1);}
+function insufficient(s){let a=[];for(let i=0;i<128;i++)if(on(i)&&s.b[i]!=='.'&&s.b[i].toLowerCase()!=='k')a.push({type:s.b[i].toLowerCase(),color:side(s.b[i]),squareColor:((i>>4)+(i&7))%2});if(!a.length)return true;if(a.length===1&&['b','n'].includes(a[0].type))return true;const knights=a.filter(x=>x.type==='n');if(a.length===2&&knights.length===2&&knights[0].color===knights[1].color)return true;return a.every(x=>x.type==='b')&&new Set(a.map(x=>x.squareColor)).size===1;}
 const boardEl=document.getElementById('board'),statusEl=document.getElementById('status'),movesEl=document.getElementById('moves');
 let game,history,selected=null,selectedPocket=null,targets=[],flipped=false,pending=null;
 const autoFlipEl=document.getElementById('invertbymove');
