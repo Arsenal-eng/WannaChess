@@ -3,6 +3,8 @@ name: WGE Autonomous Training
 
 on:
   push:
+    branches:
+      - main
     paths:
       - ".github/workflows/wge-autonomous-training.yml"
       - "engine/wge.js"
@@ -30,6 +32,7 @@ concurrency:
 
 jobs:
   train:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
