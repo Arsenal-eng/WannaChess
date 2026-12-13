@@ -1,6 +1,6 @@
 # WannaChess
 
-## WGE 0.82.0 · Chess-rule and analysis correctness
+## WGE 0.82.1 · Chess-rule and analysis correctness
 
 - Search can explicitly claim threefold and 50-move draws, while preferring a searched win; the trainer no longer auto-draws every claimable position.
 - Repetition identity checks whether en-passant is actually legal, including pinned-pawn cases. K+NN versus a bare king is recognized as dead material.
