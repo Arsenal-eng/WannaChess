@@ -904,6 +904,7 @@ export function runTrainingMemoryTests() {
     ['Stockfish teacher findings override self-review when building drills',
       teacherSummary.teacherReviewed===1&&teacherSummary.teacherCategories.mistake===1&&
       teacherSummary.teacherAverageLossCp===220&&teacherSummary.teacherByActor.candidate.averageLossCp===220&&
+      teacherSummary.teacherByActor.candidate.mistakes===1&&
       teacherSummary.tacticalDrills.some(x=>x.id==='stockfish-teacher-drill'&&
         x.solution==='f5d6'&&x.sourceEngine==='Stockfish 19'&&x.motifs.includes('quiet-development'))&&
       teacherSummary.teacherErrorPatterns.some(x=>x.motif==='fork'&&x.count===1)&&
