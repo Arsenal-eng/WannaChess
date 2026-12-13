@@ -19,7 +19,7 @@ const TEACHER_LIBRARY_PATH = new URL('./training/teacher-library.json', import.m
 const STOCKFISH_MATCH_HISTORY_PATH = new URL('./training/stockfish-match-history.json', import.meta.url);
 const GAMES_PER_RUN = 10;
 const MAX_PLIES = TRAINING_MAX_PLIES;
-const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true };
+const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true, allowClaimDraw: true };
 const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 18000, timeMs: 180, useBook: false, fastMode: true };
 const LEARNING_REVIEWS_PER_RUN = 24;
 const STOCKFISH_REVIEWS_PER_RUN = 32;
@@ -64,13 +64,12 @@ function playGame(gameNo,candidate,champion,candidateId){
   while(plies<MAX_PLIES){
     const status=WGE.gameStatus(fen,history);
     if(status.terminal)return finish(resultFor(status.winner,candidateColor),status.reason||status.status);
-    if(status.claimableDraws.includes('threefold-repetition')||status.claimableDraws.includes('fifty-move-rule'))
-      return finish('draw','claimable-draw');
     const side=fen.split(' ')[1];
     const actor=side===candidateColor?'candidate':'champion';
     WGE.setEvaluationParameters(actor==='candidate'?candidate:champion);
     let move=WGE.bestMove(fen,{...SEARCH,history});
     repetitionHits+=move.repetitionHits||0;
+    if(move.claimDraw)return finish('draw','claimed-'+move.claimDraw.join('+'));
     if(!move.move) {
       const legalMoves=WGE.legalMoves(fen);
       if(!legalMoves.length) {
@@ -80,7 +79,8 @@ function playGame(gameNo,candidate,champion,candidateId){
       }
       // A search that times out before completing depth 1 is not a draw.
       // Retry a bounded one-ply search; if that also fails, abort the batch.
-      move=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true,history});
+      move=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true,allowClaimDraw:true,history});
+      if(move.claimDraw)return finish('draw','claimed-'+move.claimDraw.join('+'));
       if(!move.move)throw new Error('WGE search failed to produce a legal move after retry: '+fen);
       fallbackMoves++;
       repetitionHits+=move.repetitionHits||0;
@@ -249,9 +249,11 @@ async function playStockfishMatchGame(gameNo,candidate,teacher) {
     if(side===setup.wgeColor){
       WGE.setEvaluationParameters(candidate.parameters);
       let result=WGE.bestMove(fen,{...SEARCH,history});
+      if(result.claimDraw)return finish('draw','wge-claimed-'+result.claimDraw.join('+'));
       move=result.move;
       if(!move){
-        result=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true,history});
+        result=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true,allowClaimDraw:true,history});
+        if(result.claimDraw)return finish('draw','wge-claimed-'+result.claimDraw.join('+'));
         move=result.move;
         if(!move)throw new Error('WGE failed to move in Stockfish match at '+fen);
         fallbackMoves++;
@@ -259,6 +261,7 @@ async function playStockfishMatchGame(gameNo,candidate,teacher) {
       wgeMoves++;
     }else{
       const result=await teacher.search(WGE.startFEN,null,moves,stockfishMoves===0);
+      if(claimable.length&&result.scoreCp<=0)return finish('draw','stockfish-claimed-draw');
       move=result.bestMove;
       minimumStockfishDepth=Math.min(minimumStockfishDepth,result.depth);
       stockfishMoves++;
