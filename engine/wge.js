@@ -2705,15 +2705,23 @@ function quickPositionSafetyProfile(p,side) {
   }
   return {risk,items};
 }
-function fastRootExistingThreatAudit(before,after,side) {
+function fastRootExistingThreatAudit(before,after,side,ctx) {
   const foe=enemy(side), unresolvedExistingExposure=[];
   let unresolvedExistingRisk=0;
-  for(let sq=0;sq<128;sq++) {
-    if(!inside(sq)){sq+=7;continue;}
-    const pc=before.board[sq];
-    if(pc==='.'||colorOf(pc)!==side||!['n','b','r','q'].includes(pc.toLowerCase()))continue;
-    const value=VALUES[pc.toLowerCase()]||0;
-    if(!legalAttackersTo(before,sq,foe).length)continue;
+  // Compute the small set of already-pressured major pieces once per root,
+  // not once for every legal candidate and every iterative-deepening pass.
+  if(!ctx.rootFastExistingThreats) {
+    ctx.rootFastExistingThreats=[];
+    for(let sq=0;sq<128;sq++) {
+      if(!inside(sq)){sq+=7;continue;}
+      const pc=before.board[sq];
+      if(pc==='.'||colorOf(pc)!==side||!['n','b','r','q'].includes(pc.toLowerCase()))continue;
+      const attackers=legalAttackersTo(before,sq,foe);
+      if(attackers.length)ctx.rootFastExistingThreats.push({square:sq,piece:pc,value:VALUES[pc.toLowerCase()]||0});
+    }
+  }
+  for(const threatened of ctx.rootFastExistingThreats) {
+    const {square:sq,piece:pc,value}=threatened;
     // Moving the threatened piece, taking its attacker, or adding enough
     // defenders resolves the immediate danger. Otherwise keep a root penalty.
     if(after.board[sq]!==pc)continue;
@@ -2828,7 +2836,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     if(!ctx.rootQuickSafetyCache)ctx.rootQuickSafetyCache=new Map();
     if(!ctx.rootQuickSafetyCache.has(uci(m))) {
       const audit=ctx.fastMode?
-        fastRootExistingThreatAudit(p,child,p.turn):
+        fastRootExistingThreatAudit(p,child,p.turn,ctx):
         quickRootSafetyAudit(p,child,p.turn,ctx);
       ctx.rootQuickSafetyCache.set(uci(m),audit);
       if(ctx.rootQuickSafetyDiagnostics&&audit.penalty)
@@ -3210,8 +3218,10 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     // Verify serious own-piece exposure with a bounded minimax tactical chain.
     // The resulting net-loss penalty is applied to the root score, while
     // material compensation found in the same line protects sound sacrifices.
+    const newlyExposedMajorRisk=(quickSafetyAudit?.newlyExposedAfterMove||[])
+      .some(item=>item.value>=300&&item.risk>=180);
     if(!ctx.fastMode&&quickSafetyAudit&&
-       ((quickSafetyAudit.penaltyCp||0)>=180||
+       (newlyExposedMajorRisk||
         (quickSafetyAudit.newlyOverloadedDefenders||[]).length>0)&&
        (ctx.rootTacticalChainDiagnostics.has(uci(m))||ctx.rootTacticalChainDiagnostics.size<8)) {
       let chain=ctx.rootTacticalChainDiagnostics.get(uci(m));
