@@ -126,7 +126,7 @@ function pseudo(p, capturesOnly=false) {
         let to=s+d;
         while(inside(to)) {
           if (b[to]==='.') { if(!capturesOnly) add(s,to); }
-          else { if(colorOf(b[to])!==c) add(s,to); break; }
+          else { if(colorOf(b[to])!==c&&b[to].toLowerCase()!=='k') add(s,to); break; }
           if(t==='n'||t==='k') break;
           to+=d;
         }
