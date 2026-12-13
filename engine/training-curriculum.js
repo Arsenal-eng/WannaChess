@@ -51,9 +51,9 @@ export function runTacticalCurriculumExam(engine, championParams, candidateParam
       // iteration. Compare all variants at that same depth instead of throwing
       // away every position that misses the requested maximum depth.
       const comparisonDepth=championBest.depth||0;
-      if(!championBest.move || comparisonDepth<1) {
-        results.push({id:drill.id,category:'inconclusive',reason:'champion-search-no-completed-iteration',
-          championDepth:comparisonDepth});
+      if(!championBest.move || comparisonDepth<2) {
+        results.push({id:drill.id,category:'inconclusive',reason:'champion-search-below-minimum-depth',
+          requestedDepth:limits.depth,championDepth:comparisonDepth,nodes:championBest.nodes});
         continue;
       }
       engine.setEvaluationParameters(candidateParams);
@@ -62,8 +62,8 @@ export function runTacticalCurriculumExam(engine, championParams, candidateParam
       });
       if(!candidateBest.move || candidateBest.depth!==comparisonDepth) {
         results.push({id:drill.id,category:'inconclusive',candidateMove:candidateBest.move||null,
-          championDepth:comparisonDepth,candidateDepth:candidateBest.depth||0,
-          reason:'candidate-search-incomplete'});
+          requestedDepth:limits.depth,championDepth:comparisonDepth,candidateDepth:candidateBest.depth||0,
+          nodes:candidateBest.nodes,reason:'candidate-search-incomplete'});
         continue;
       }
       // Judge the candidate's chosen move using Champion weights at the same
@@ -75,12 +75,14 @@ export function runTacticalCurriculumExam(engine, championParams, candidateParam
       });
       if(!candidateUnderChampion.move || candidateUnderChampion.depth!==championBest.depth) {
         results.push({id:drill.id,category:'inconclusive',candidateMove:candidateBest.move,
+          requestedDepth:limits.depth,depth:comparisonDepth,nodes:candidateUnderChampion.nodes,
           reason:'restricted-search-incomplete'});
         continue;
       }
       const lossCp=Math.max(0,Math.min(30000,championBest.score-candidateUnderChampion.score));
       results.push({id:drill.id,candidateMove:candidateBest.move,referenceMove:drill.solution,
-        referenceMatch:candidateBest.move===drill.solution,lossCp,depth:championBest.depth,
+        referenceMatch:candidateBest.move===drill.solution,lossCp,depth:comparisonDepth,
+        requestedDepth:limits.depth,nodes:{champion:championBest.nodes,candidate:candidateBest.nodes,reference:candidateUnderChampion.nodes},
         category:lossCp<=50?'solved':lossCp<=100?'partial':'miss',
         motifs:Array.isArray(drill.motifs)?drill.motifs.slice(0,8):[],
         phase:drill.phase||'unknown'});
