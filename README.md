@@ -1,5 +1,13 @@
 # WannaChess
 
+## WGE 0.79.0 · Root search correctness
+
+- Root-only safety, tactical-chain and opening-response adjustments are now isolated from the minimax alpha/beta window. Root alpha updates use only unadjusted search scores.
+- Root transposition-table entries now store the clean minimax score and its corresponding move, never a score modified by root-only heuristics.
+- If a root-only adjustment could change the selected move after a PVS fail-low, that candidate is re-searched with a full window before comparison.
+- Fixed emergency fallback perspective: child evaluation is negated to return the score for the side that made the move. The fallback also applies verified Damiano Defense recognition so a depth-zero interruption does not discard the known `Nxe5` refutation.
+- Added regression coverage for emergency scoring perspective and root score isolation.
+
 ## WGE 0.78.0 · Damiano Defense tactical recognition
 
 - Added a position-specific tactical audit for the Damiano Defense. As Black, `...f6` is penalized when the verified `Nxe5`, `...fxe5`, `Qh5+`, `...g6`, `Qxe5+`, `...Qe7`, `Qxh8` refutation is legal.
