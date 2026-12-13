@@ -9,6 +9,7 @@ import { scoreToCentipawns, parseStockfishInfo, classifyTeacherLoss, calculateTe
 import { parseTeacherPgn, addTeacherGames, summarizeTeacherLibrary } from './teacher-library.js';
 import { calculateSprt, sprtCandidateDecision } from './sprt.js';
 import { LEARNING_CORE_VERSION, selectDiverseReviewBatch, buildLearningFocus, reconcileTrainingCandidate, summarizeLearningCoverage } from './learning-core.js';
+import { stockfishMatchSetup, summarizeStockfishMatches, STOCKFISH_MATCH_GAMES, STOCKFISH_MATCH_DEPTH, STOCKFISH_MATCH_MAX_PLIES } from './stockfish-match.js';
 
 // Canonical Chess Programming Wiki perft positions.
 // Counts are leaf nodes at each depth, not cumulative totals.
@@ -1369,6 +1370,33 @@ export function runRecordedGameTacticalSafetyTests(engine=WGE) {
       emergencyFallback:mateThreat.emergencyFallback,fallbackSource:mateThreat.fallbackSource}};
 }
 
+export function runStockfishMatchMetricTests() {
+  const a=stockfishMatchSetup(1,2),b=stockfishMatchSetup(2,2);
+  const c=stockfishMatchSetup(3,2),d=stockfishMatchSetup(4,2);
+  const summary=summarizeStockfishMatches([
+    {completed:true,outcome:'win',plies:100,wgeColor:'w'},
+    {completed:true,outcome:'loss',plies:80,wgeColor:'b'},
+    {completed:true,outcome:'draw',plies:120,wgeColor:'w'},
+    {completed:true,outcome:'loss',plies:40,wgeColor:'b'},
+    {completed:false,outcome:'loss',plies:10,wgeColor:'w'}
+  ]);
+  const cases=[
+    ['four matches are scheduled per training batch',STOCKFISH_MATCH_GAMES===4],
+    ['Stockfish match depth is fixed at 10',STOCKFISH_MATCH_DEPTH===10],
+    ['each game is capped at 200 plies',STOCKFISH_MATCH_MAX_PLIES===200],
+    ['paired matches use the same opening with opposite WGE colors',
+      a.openingIndex===b.openingIndex&&a.wgeColor==='w'&&b.wgeColor==='b'&&
+      c.openingIndex===d.openingIndex&&c.openingIndex!==a.openingIndex&&c.wgeColor==='w'&&d.wgeColor==='b'],
+    ['match score includes wins and half points for draws',summary.scorePercent===37.5],
+    ['mean plies is calculated over completed games only',summary.games===4&&summary.meanPlies===85],
+    ['mean loss plies isolates games lost by WGE',summary.meanLossPlies===60],
+    ['results are split by WGE color',summary.white.games===2&&summary.black.losses===2],
+    ['empty match history has no invented average',summarizeStockfishMatches([]).meanPlies===null]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),summary};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     mandatoryMoveSafety: runMandatoryMoveSafetyTests(engine),
@@ -1419,6 +1447,7 @@ export function runAllWGETests(engine = WGE) {
      tacticalTraining: runTacticalTrainingTests(engine),
     adaptiveCurriculum: runAdaptiveCurriculumTests(engine),
     stockfishTeacher: runStockfishTeacherTests(),
+    stockfishMatchMetrics: runStockfishMatchMetricTests(),
     teacherLibrary: runTeacherLibraryTests(engine),
     sprt: runSprtTests(),
     openingDiversity: runOpeningDiversityTests(engine),
