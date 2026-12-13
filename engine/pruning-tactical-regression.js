@@ -100,7 +100,7 @@ for (const position of POSITIONS) {
     };
     results.push(row);
     if (!row.rejectedKnownBlunder || !row.bestMove || row.depth < 2) failures++;
-    process.stdout.write(JSON.stringify(row) + '\\n');
+    process.stdout.write(JSON.stringify(row) + '\n');
   }
 }
 
@@ -141,7 +141,7 @@ const report = {
 await fs.mkdir(new URL('./training/', import.meta.url), { recursive: true });
 await fs.writeFile(
   new URL('./training/latest-pruning-tactical.json', import.meta.url),
-  JSON.stringify(report, null, 2) + '\\n'
+  JSON.stringify(report, null, 2) + '\n'
 );
 console.log('WGE_PRUNING_TACTICAL_JSON=' + JSON.stringify(report));
 if (failures) process.exitCode = 1;
