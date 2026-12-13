@@ -2546,6 +2546,13 @@ function openingDiagnostics(p,historyMoves) {
       recentMoves.slice(0,index).some(previous=>previous.move===item.move))};
 }
 
+function legalCaptureGainOnSquareDeep(p,target) {
+  if(!inside(target)||p.board[target]==='.')return 0;
+  const captures=legal(p).filter(move=>move.to===target).slice(0,4);
+  let best=0;
+  for(const move of captures)best=Math.max(best,legalStaticExchange(p,move,16));
+  return best;
+}
 function quickPositionSafetyProfile(p,side) {
   const foe=enemy(side),items=[];
   let risk=0;
@@ -2558,16 +2565,17 @@ function quickPositionSafetyProfile(p,side) {
     if(!attackers.length)continue;
     const defenders=legalDefendersOf(p,sq,side);
     const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
+    const captureGain=legalCaptureGainOnSquareDeep(p,sq);
     let pieceRisk=0;
     if(defenders.length===0)
-      pieceRisk=leastAttacker<=value?Math.round(value*0.62):Math.round(value*0.22);
+      pieceRisk=captureGain>0?Math.round(value*0.62):Math.round(value*0.08);
     else if(attackers.length>=defenders.length)
-      pieceRisk=leastAttacker<value?Math.round(value*0.34):Math.round(value*0.12);
-    else if(leastAttacker<value)pieceRisk=Math.round(value*0.10);
+      pieceRisk=captureGain>0?Math.round(value*0.34):Math.round(value*0.06);
+    else if(captureGain>0)pieceRisk=Math.round(value*0.10);
     if(pieceRisk) {
       risk+=pieceRisk;
       items.push({square:sqName(sq),piece:pc.toLowerCase(),value,risk:pieceRisk,
-        attackers,defenders,leastAttacker,captureGain:legalCaptureGainOnSquare(p,sq)});
+        attackers,defenders,leastAttacker,captureGain});
     }
   }
   return {risk,items};
@@ -2584,13 +2592,33 @@ function quickRootSafetyAudit(p,child,side,ctx) {
     const old=beforeByKey.get(item.square+':'+item.piece);
     return {...item,risk:old?Math.max(0,item.risk-old.risk):item.risk};
   }).filter(item=>item.risk>0);
+  const beforeStructure=ctx.rootQuickStructureBaseline||
+    (ctx.rootQuickStructureBaseline=defensiveStructureProfile(p,side));
+  const afterStructure=defensiveStructureProfile(child,side);
+  const priorOverloads=new Set(beforeStructure.overloadedDefenders.map(item=>item.square+':'+item.piece));
+  const newlyOverloadedDefenders=afterStructure.overloadedDefenders
+    .filter(item=>!priorOverloads.has(item.square+':'+item.piece))
+    .map(item=>{
+      const square=parseSq(item.square);
+      const underAttack=legalAttackersTo(child,square,enemy(side));
+      return {...item,underAttack,criticalTargets:item.criticalTargets.map(target=>({
+        ...target,captureGain:legalCaptureGainOnSquareDeep(child,parseSq(target.square))
+      }))};
+    });
   const addedRisk=newlyExposedAfterMove.reduce((sum,item)=>sum+item.risk,0);
-  // A bounded search-score penalty makes own-piece safety affect the decision,
-  // not merely move ordering. Sound sacrifices can still win on searched compensation.
-  const penaltyCp=Math.min(1200,Math.round(addedRisk*0.9));
+  const overloadLoad=newlyOverloadedDefenders.reduce((sum,item)=>
+    sum+item.criticalTargets.reduce((total,target)=>total+target.value,0),0);
+  const attackedOverloadDefenders=newlyOverloadedDefenders.filter(item=>item.underAttack.length);
+  const dependencyPenaltyCp=Math.min(420,
+    Math.round(overloadLoad*0.10)+attackedOverloadDefenders.length*100);
+  // These are search-score penalties, not move bans. The main search still
+  // decides whether a sacrifice or overloaded defence has concrete compensation.
+  const exposurePenaltyCp=Math.min(1200,Math.round(addedRisk*0.9));
+  const penaltyCp=Math.min(1500,exposurePenaltyCp+dependencyPenaltyCp);
   return {beforeRisk:before.risk,afterRisk:afterMove.risk,
-    newlyExposedAfterMove,addedRisk,penaltyCp,
-    penalty:Math.min(60000,addedRisk*32)};
+    newlyExposedAfterMove,addedRisk,newlyOverloadedDefenders,
+    dependencyPenaltyCp,exposurePenaltyCp,penaltyCp,
+    penalty:Math.min(60000,addedRisk*32+dependencyPenaltyCp*24)};
 }
 function rootQuickSafetyExtension(audit,depth) {
   if(!audit||depth<1||depth>4)return 0;
@@ -3140,7 +3168,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -3341,13 +3369,13 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.73.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.74.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
   analyzeAttackersTo:(fen,square,color)=>{const p=typeof fen==='string'?position(fen):clone(fen);if(!/^[a-h][1-8]$/.test(square)||!['w','b'].includes(color))return [];const sq=(8-Number(square[1]))*16+(square.charCodeAt(0)-97);return attackersTo(p,sq,color).map(item=>({...item,square:sqName(item.square)}));},
   getEvaluationParameters, setEvaluationParameters,
-   analyzeStaticExchange:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const m=legal(p).find(item=>uci(item)===move);return m?{move,score:legalStaticExchange(p,m),fen:toFEN(p)}:null;}, analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeTacticalSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,legalTacticalSafetyProfile(pos,side)]));}, analyzeDefensiveIntegrity, analyzeEndgamePlan,
+   analyzeStaticExchange:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const m=legal(p).find(item=>uci(item)===move);return m?{move,score:legalStaticExchange(p,m),fen:toFEN(p)}:null;}, analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeOwnPieceSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,{profile:quickPositionSafetyProfile(pos,side),defensiveStructure:defensiveStructureProfile(pos,side)}]));}, analyzeTacticalSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,legalTacticalSafetyProfile(pos,side)]));}, analyzeDefensiveIntegrity, analyzeEndgamePlan,
   analyzeMiddlegamePlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {white:middlegamePlanProfile(p,'w'),black:middlegamePlanProfile(p,'b')};},
   analyzeStrategicPlanMove:(fen,move,history=[])=>{
     const p=typeof fen==='string'?position(fen):clone(fen);
