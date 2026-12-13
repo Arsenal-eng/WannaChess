@@ -81,6 +81,6 @@ const report = {
 await fs.mkdir(new URL('./training/', import.meta.url), { recursive: true });
 await fs.writeFile(
   new URL('./training/latest-lmr-rook-endgame-deep.json', import.meta.url),
-  JSON.stringify(report, null, 2) + '\\n'
+  JSON.stringify(report, null, 2) + '\n'
 );
 console.log('WGE_LMR_ROOK_ENDGAME_DEEP_JSON=' + JSON.stringify(report));
