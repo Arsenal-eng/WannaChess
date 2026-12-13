@@ -1071,6 +1071,8 @@ export function runTeacherLibraryTests(engine = WGE) {
   const mittens=parseTeacherPgn(engine,mittensPgn);
   const torch=parseTeacherPgn(engine,torchPgn);
   const singleLine=parseTeacherPgn(engine,'[Event "Mittens one-line"] [White "Mittens"] [Black "Human"] [Result "*"] 1. e4 e5 2. Nf3 Nc6 *');
+  const customStart='rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2';
+  const customFen=parseTeacherPgn(engine,'[Event "Mittens FEN"]\\n[White "Mittens"]\\n[Black "Human"]\\n[SetUp "1"]\\n[FEN "'+customStart+'"]\\n[Result "*"]\\n\\n2. Nf3 Nc6 3. Bb5 *');
   const invalid=parseTeacherPgn(engine,'[Event "Unknown"]\n[White "Human"]\n[Black "Opponent"]\n\n1. e4 e5 *');
   const library=addTeacherGames(addTeacherGames(null,mittens.games),torch.games);
   const duplicate=addTeacherGames(library,mittens.games);
@@ -1079,6 +1081,7 @@ export function runTeacherLibraryTests(engine = WGE) {
     ['imports Mittens PGN and resolves SAN to legal UCI moves',mittens.games.length===1&&mittens.games[0].source==='Mittens'&&mittens.positions.length===5&&mittens.positions[0].move==='e2e4'],
     ['imports Torch as Black without confusing the opponent side',torch.games.length===1&&torch.games[0].source==='Torch'&&torch.positions.length===3&&torch.positions[0].move==='g8f6'],
     ['imports a single-line PGN paste and retains pre-move history',singleLine.games.length===1&&singleLine.positions.length===2&&singleLine.positions[1].history[0]===engine.startFEN],
+    ['honors PGN SetUp/FEN headers for non-standard starting positions',customFen.games.length===1&&customFen.positions.length===2&&customFen.positions[0].fen===customStart&&customFen.positions[0].move==='g1f3'],
     ['rejects games with no identifiable teacher rather than guessing',invalid.games.length===0&&invalid.errors.length===1],
     ['deduplicates teacher games and keeps source-separated style summaries',duplicate.games.length===2&&summary.sources.Mittens.games===1&&summary.sources.Torch.games===1&&summary.positions===8],
     ['records phase metadata for every imported teacher move',mittens.positions.every(item=>['opening','middlegame','endgame'].includes(item.phase))&&summary.sources.Mittens.phases.opening===5]
