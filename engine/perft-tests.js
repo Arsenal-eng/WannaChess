@@ -1516,7 +1516,7 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
     ['assigns a serious tactical penalty to ...f6',!!audit&&audit.penaltyCp>=600&&audit.verdict==='major-tactical-refutation'],
     ['integrates the opening-trap penalty into root search',!!integrated&&integrated.penaltyCp>=600],
     ['chooses normal knight development over ...f6 when both are available',choice.move==='g8f6'],
-    ['plays Nxe5 against ...f6 in an unrestricted White search',whiteRefutation?.move==='f3e5'],
+    ['plays Nxe5 against ...f6 in an unrestricted White search; result='+JSON.stringify({move:whiteRefutation?.move,score:whiteRefutation?.score,depth:whiteRefutation?.depth,audit:whiteResponseAudit,diagnostics:whiteRefutation?.rootDamianoResponseDiagnostics}),whiteRefutation?.move==='f3e5'],
     ['integrates the verified Damiano refutation bonus into White root search',!!whiteResponseAudit&&whiteResponseAudit.bonusCp>=650],
     ['does not mislabel unrelated moves as the Damiano trap',engine.analyzeOpeningTrap(fen,'g8f6')===null]
   ];
