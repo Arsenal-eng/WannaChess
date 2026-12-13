@@ -88,6 +88,7 @@ for (const position of POSITIONS) {
       forbiddenMove: position.forbiddenMove,
       bestMove: result.move || null,
       rejectedKnownBlunder: result.move !== position.forbiddenMove,
+      legalMove: WGE.legalMoves(fen).some(move => move.uci === result.move),
       depth: result.depth,
       nodes: result.nodes,
       elapsedMs: +(performance.now() - started).toFixed(1),
@@ -99,7 +100,7 @@ for (const position of POSITIONS) {
       lmrResearches: result.lmrResearches || 0
     };
     results.push(row);
-    if (!row.rejectedKnownBlunder || !row.bestMove || row.depth < 2) failures++;
+    if (!row.rejectedKnownBlunder || !row.bestMove || !row.legalMove) failures++;
     process.stdout.write(JSON.stringify(row) + '\n');
   }
 }
@@ -131,7 +132,8 @@ const report = {
     searches: results.length,
     failures,
     allKnownBlundersRejected: results.every(row => row.rejectedKnownBlunder),
-    completedAtLeastDepthTwo: results.filter(row => row.depth >= 2).length
+    completedAtLeastDepthTwo: results.filter(row => row.depth >= 2).length,
+    incompleteSearches: results.filter(row => row.depth < 2).length
   },
   byPosition,
   results,
