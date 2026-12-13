@@ -11,6 +11,9 @@ on:
   pull_request:
     paths:
       - "engine/**"
+      - "index.html"
+      - "wge.html"
+      - "sw.js"
       - ".github/workflows/wge-tests.yml"
   workflow_dispatch:
 
@@ -24,9 +27,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check autonomous trainer and Stockfish teacher syntax
+      - name: Check all JavaScript and inline app scripts
         run: |
-          find . -type f \\( -name '*.js' -o -name '*.mjs' \\) -print0 | xargs -0 -n1 node --check
+          find . -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
           node --check sw.js
           node engine/check-inline-scripts.mjs
       - name: Test Stockfish worker bridge fallback and readiness
