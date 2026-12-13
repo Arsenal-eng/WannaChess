@@ -265,3 +265,12 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Reports include wins/draws/losses, score percentage, mean plies across completed games, mean plies in WGE losses, color splits, and a rolling-20 / cumulative comparison scoped to the same candidate ID and engine fingerprint.
 - Full UCI move lists and final FENs are stored in `engine/training/stockfish-match-history.json` for later review. The match history is diagnostic and does not automatically promote a candidate.
 - Four games are a small sample. Use the rolling-20 and longer same-candidate history rather than treating a single batch's average plies as proof of strength.
+
+
+### WGE 0.74.0: exchange-aware overloaded-defender audit
+- Root safety profiling now evaluates captures with the bounded branching legal static-exchange evaluator rather than relying only on the cheapest greedy exchange estimate.
+- Detects newly overloaded defenders: one piece that is the sole legal defender of two or more attacked friendly pieces.
+- Audits whether the overloaded defender is itself attacked, and applies a bounded centipawn penalty to root candidates that create a new dependency. This affects the searched score, not only move ordering.
+- Adds `analyzeOwnPieceSafety(fen, color)` to inspect legal exchange exposure and shared-defender dependencies for either side.
+- Regression fixture models a queen as the sole defender of two separately attacked pieces, with an exchange sequence that can deflect the queen and expose the second target.
+- The exchange calculation remains local to the contested square; full search is still required to resolve intermezzos, tactical counterplay, and positional compensation.
