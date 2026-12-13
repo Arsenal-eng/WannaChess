@@ -2731,6 +2731,16 @@ function quickRootSafetyAudit(p,child,side,ctx) {
       }))};
     });
   const addedRisk=newlyExposedAfterMove.reduce((sum,item)=>sum+item.risk,0);
+  // A move must also answer threats that were already present before our turn.
+  // Comparing only newly exposed pieces misses the classic "ignore the queen
+  // in attack and grab a pawn" failure: the threatened queen was in the
+  // baseline, so its unchanged risk used to disappear from the move penalty.
+  const unresolvedExistingExposure=afterMove.items.filter(item=>{
+    const old=beforeByKey.get(item.square+':'+item.piece);
+    return !!old && item.value>=300;
+  });
+  const unresolvedExistingRisk=unresolvedExistingExposure.reduce(
+    (sum,item)=>sum+item.risk,0);
   const overloadLoad=newlyOverloadedDefenders.reduce((sum,item)=>
     sum+item.criticalTargets.reduce((total,target)=>total+target.value,0),0);
   const attackedOverloadDefenders=newlyOverloadedDefenders.filter(item=>item.underAttack.length);
@@ -2739,11 +2749,13 @@ function quickRootSafetyAudit(p,child,side,ctx) {
   // These are search-score penalties, not move bans. The main search still
   // decides whether a sacrifice or overloaded defence has concrete compensation.
   const exposurePenaltyCp=Math.min(1200,Math.round(addedRisk*0.9));
-  const penaltyCp=Math.min(1500,exposurePenaltyCp+dependencyPenaltyCp);
+  const unresolvedExposurePenaltyCp=Math.min(1800,Math.round(unresolvedExistingRisk*1.35));
+  const penaltyCp=Math.min(2400,exposurePenaltyCp+unresolvedExposurePenaltyCp+dependencyPenaltyCp);
   return {beforeRisk:before.risk,afterRisk:afterMove.risk,
-    newlyExposedAfterMove,addedRisk,newlyOverloadedDefenders,
+    newlyExposedAfterMove,addedRisk,unresolvedExistingExposure,unresolvedExistingRisk,
+    unresolvedExposurePenaltyCp,newlyOverloadedDefenders,
     dependencyPenaltyCp,exposurePenaltyCp,penaltyCp,
-    penalty:Math.min(60000,addedRisk*32+dependencyPenaltyCp*24)};
+    penalty:Math.min(90000,addedRisk*32+unresolvedExistingRisk*48+dependencyPenaltyCp*24)};
 }
 function rootQuickSafetyExtension(audit,depth) {
   if(!audit||depth<1||depth>4)return 0;
@@ -2780,7 +2792,9 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // newly hanging pieces without running a multi-branch four-ply audit for
   // every root move. The full audit is retained for the selected move report.
   let safety=0,motifBonus=0;
-  if(ctx&&!ctx.fastMode&&ply===0) {
+  if(ctx&&ply===0) {
+    // Root safety is mandatory in both normal and fast search modes. Fast mode
+    // may simplify deeper ordering, but it must not ignore a queen already en prise.
     if(!ctx.rootQuickSafetyCache)ctx.rootQuickSafetyCache=new Map();
     if(!ctx.rootQuickSafetyCache.has(uci(m))) {
       const audit=quickRootSafetyAudit(p,child,p.turn,ctx);
