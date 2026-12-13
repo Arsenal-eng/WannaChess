@@ -1866,8 +1866,8 @@ function fourPlySafetyAudit(p,m,child,side) {
 function tacticalChainAudit(rootAfterMove,side,options={}) {
   const root=clone(rootAfterMove),foe=enemy(side);
   const maxDepth=Math.max(2,Math.min(6,Number(options.depth)||4));
-  const branchLimit=Math.max(2,Math.min(4,Number(options.branchLimit)||4));
-  const maxNodes=Math.max(24,Math.min(220,Number(options.maxNodes)||180));
+  const branchLimit=Math.max(2,Math.min(4,Number(options.branchLimit)||3));
+  const maxNodes=Math.max(24,Math.min(220,Number(options.maxNodes)||140));
   const baselineOwnMaterial=materialFor(root,side);
   const baselineEnemyMaterial=materialFor(root,foe);
   const baselineRisk=positionSafetyProfile(root,side).risk;
@@ -1927,9 +1927,10 @@ function tacticalChainAudit(rootAfterMove,side,options={}) {
   const netLossCp=Math.round(result.lossCp);
   return {side,depth:maxDepth,branchLimit,maxNodes,nodes,truncated,
     netLossCp,line:result.line,motifs:result.motifs,
-    forcedMaterialLoss:netLossCp>=180,
-    verdict:netLossCp>=500?'forced-major-material-loss':
-      netLossCp>=180?'material-risk':
+    forcedMaterialLoss:!truncated&&netLossCp>=180,
+    probableMaterialLoss:truncated&&netLossCp>=180,
+    verdict:netLossCp>=500?(truncated?'probable-major-material-loss':'forced-major-material-loss'):
+      netLossCp>=180?(truncated?'probable-material-risk':'material-risk'):
       netLossCp<=-180?'tactical-compensation-found':'no-forced-material-loss',
     baseline:{ownMaterial:baselineOwnMaterial,enemyMaterial:baselineEnemyMaterial,
       ownSafetyRisk:baselineRisk}};
@@ -3043,15 +3044,20 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
        (ctx.rootTacticalChainDiagnostics.has(uci(m))||ctx.rootTacticalChainDiagnostics.size<8)) {
       let chain=ctx.rootTacticalChainDiagnostics.get(uci(m));
       if(!chain) {
-        chain=tacticalChainAudit(child,p.turn,{depth:4,branchLimit:4,maxNodes:180});
-        const chainPenaltyCp=Math.min(1100,Math.max(0,chain.netLossCp-120)*0.72);
+        chain=tacticalChainAudit(child,p.turn,{depth:4,branchLimit:3,maxNodes:140});
+        const confidenceScale=chain.truncated?0.45:0.65;
+        const rawSafetyPenalty=quickSafetyAudit.penaltyCp||0;
+        const chainPenaltyCp=Math.max(0,Math.min(1100,Math.round(chain.netLossCp*confidenceScale))-rawSafetyPenalty);
         chain={...chain,move:uci(m),chainPenaltyCp};
         ctx.rootTacticalChainDiagnostics.set(uci(m),chain);
       }
       if(chain.chainPenaltyCp&&Math.abs(score)<MATE-100)score-=chain.chainPenaltyCp;
     }
 
-    const safetyPenaltyCp=quickSafetyAudit?.penaltyCp||0;
+    const chainAudit=ctx.rootTacticalChainDiagnostics.get(uci(m));
+    const rawSafetyPenaltyCp=quickSafetyAudit?.penaltyCp||0;
+    const safetyPenaltyCp=chainAudit&&chainAudit.netLossCp<=-180?
+      Math.round(rawSafetyPenaltyCp*0.2):rawSafetyPenaltyCp;
     if(safetyPenaltyCp&&Math.abs(score)<MATE-100)score-=safetyPenaltyCp;
     if(safetyPenaltyCp) {
       const prior=ctx.rootQuickSafetyDiagnostics.get(uci(m))||{
