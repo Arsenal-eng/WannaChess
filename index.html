@@ -378,7 +378,7 @@ async function arenaStockfishMove(position,token){
  await arenaSfEnsure();
  if(token!==arenaToken||!arenaActive)throw new Error('Партия остановлена');
  const depth=Number(document.getElementById('arenaDepth').value);
- arenaSfLastNodes=0;
+ arenaSfLastNodes=0;arenaSfLastScoreCp=null;
  const bestMovePromise=arenaSfWaitFor(line=>line.startsWith('bestmove '),90000,'bestmove');
  const playedMoves=arenaMoves.map(item=>item.uci).join(' ');
   arenaSfWorker.postMessage('position startpos'+(playedMoves?' moves '+playedMoves:''));
