@@ -3769,6 +3769,13 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.80.0', startFEN
     }
     return {side,checks,captures,threats,counterattacks,safeReplies};
   },
+  analyzeTacticalOrder:(fen,move)=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const candidate=legal(pos).find(item=>uci(item)===move);
+    if(!candidate)return null;
+    const child=make(pos,candidate);
+    return {move,orderingBonus:tacticalMoveOrderBonus(pos,candidate,child)};
+  },
   analyzeTactics:(fen,move)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
     const candidate=legal(pos).find(item=>uci(item)===move);
