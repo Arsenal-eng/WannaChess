@@ -2627,7 +2627,7 @@ function rootQuickSafetyExtension(audit,depth) {
   const valuableExposure=(audit.newlyExposedAfterMove||[])
     .some(item=>item.value>=300&&item.risk>=150);
   const overloadedDependency=(audit.newlyOverloadedDefenders||[]).length>0&&
-    (audit.dependencyPenaltyCp||0)>=100;
+    (audit.dependencyPenaltyCp||0)>=70;
   return valuableExposure||overloadedDependency?1:0;
 }
 function openingMinorDevelopmentBonus(before,after,move) {
