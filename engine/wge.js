@@ -3048,7 +3048,10 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   const alphaOriginal=alpha, betaOriginal=beta;
   // The root may claim the 50-move draw, but a searched win is preferable.
   const canClaimFifty=p.half>=100;
-  let best=canClaimFifty?0:-Infinity,bestMove=null,index=0;
+  // Keep the clean minimax score separate from root-only tactical adjustments.
+  // Alpha/beta and TT must never consume heuristic-adjusted root scores.
+  let best=canClaimFifty?0:-Infinity,bestMove=null,selectedSearchScore=best;
+  let rawBest=canClaimFifty?0:-Infinity,rawBestMove=null,index=0;
   if(depth===1)ctx.partialRootBest=null;
   if(canClaimFifty)alpha=Math.max(alpha,0);
   if(alpha>=beta)return {move:null,score:alpha};
@@ -3113,6 +3116,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
       if(score>alpha && score<beta) score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,1,true);
     }
 
+    const searchScore=score;
     // Verify serious own-piece exposure with a bounded minimax tactical chain.
     // The resulting net-loss penalty is applied to the root score, while
     // material compensation found in the same line protects sound sacrifices.
@@ -3158,16 +3162,31 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
       ctx.rootQuickSafetyDiagnostics.set(uci(m),{...prior,
         safetyPenaltyCp,addedRisk:quickSafetyAudit.addedRisk});
     }
+    // If a root-only adjustment could change the winner, obtain an exact
+    // full-window minimax score for this candidate before comparing it.
+    // PVS fail-low bounds are not exact enough to be combined with bonuses.
+    let verifiedSearchScore=searchScore;
+    if(index>0&&score>best) {
+      verifiedSearchScore=-search(child,candidateDepth,-Infinity,Infinity,tt,ctx,1,true);
+      score=verifiedSearchScore+(score-searchScore);
+    }
+    if(verifiedSearchScore>rawBest) {
+      rawBest=verifiedSearchScore;
+      rawBestMove=m;
+    }
     index++;
     if(score>best){
-      best=score;bestMove=m;
-      ctx.partialRootBest={move:m,score,depth};
+      best=score;bestMove=m;selectedSearchScore=verifiedSearchScore;
+      ctx.partialRootBest={move:m,score:verifiedSearchScore,adjustedScore:score,depth};
     }
-    if(score>alpha)alpha=score;
+    // Root alpha/beta uses only the unadjusted minimax score.
+    if(verifiedSearchScore>alpha)alpha=verifiedSearchScore;
     if(alpha>=beta)break;
   }
-  storeTT(tt,key,{depth,score:best,flag:best<=alphaOriginal?'upper':best>=betaOriginal?'lower':'exact',move:bestMove});
-  return {move:bestMove,score:best};
+  // The transposition table stores a pure search result, never root heuristics.
+  storeTT(tt,key,{depth,score:rawBest,flag:rawBest<=alphaOriginal?'upper':rawBest>=betaOriginal?'lower':'exact',move:rawBestMove});
+  return {move:bestMove,score:selectedSearchScore,adjustedScore:best,
+    rawBestScore:rawBest,rawBestMove:rawBestMove?uci(rawBestMove):null};
 }
 // WGE's prioritized repertoire. Priority 1 is the Queen's Gambit family,
 // priority 2 the King's Gambit, and priority 3 the Italian Game.
@@ -3352,8 +3371,9 @@ function emergencyRootChoice(p,moves) {
   let bestMove=candidates[0]||null,bestScore=-Infinity;
   for(const move of candidates) {
     const child=make(p,move);
-    const whiteScore=evaluate(child);
-    const score=p.turn==='w'?whiteScore:-whiteScore;
+    // evaluate(child) is from the child side-to-move perspective, i.e.
+    // the opponent's perspective after this move. Negate for the root side.
+    const score=-evaluate(child);
     if(score>bestScore) { bestScore=score;bestMove=move; }
   }
   return {move:bestMove,score:Number.isFinite(bestScore)?bestScore:0};
@@ -3624,6 +3644,16 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.78.0', startFEN
     const mas=exchangeStrategy(pos,candidate);
     const positional=positionalExchangeIntel(pos,candidate,mas.see);
     return {move,...mas,...positional};
+  },
+  analyzeEmergencyChoice:(fen)=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const moves=legal(pos);
+    const result=emergencyRootChoice(pos,moves);
+    return {move:result.move?uci(result.move):null,score:result.score,
+      candidates:moves.slice(0,64).map(move=>{
+        const child=make(pos,move);
+        return {move:uci(move),score:-evaluate(child)};
+      })};
   },
   analyzeOpeningTrap:(fen,move)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
