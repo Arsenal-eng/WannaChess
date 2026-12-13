@@ -6,6 +6,11 @@
 - The first review tier matches the live game search budget (depth 4, 300k nodes, 8.5s); the deeper retry uses a larger budget.
 - Tactical move ordering now counts newly created legal attacks rather than geometric attacks, ignores safely defended targets, and caps motif bonuses. Pins remain modest ordering hints, not proof of a winning tactic.
 - Added regression coverage for conservative tactical ordering.
+- Root search now handles optional threefold and 50-move claims without auto-drawing winning positions; training and Stockfish matches claim only when the searched continuation does not beat the draw.
+- Repetition identity now ignores en-passant targets when every en-passant capture is illegal due to a pin; K+NN versus a bare king is recognized as dead material, and pseudo-legal generation cannot capture the enemy king.
+- Move review and sacrifice analysis now receive the actual prior game history, so repetition-aware scores and PVs are used when judging played moves.
+- Adaptive learning retains Stockfish's played-line motifs; SPRT uses the observed draw rate, and the engine fingerprint includes tournament pairings, opening repertoire, base parameters and SPRT logic.
+- PGN teacher import now honors SetUp/FEN headers. Supabase foreign-key indexes and tracked migration files were added for the cloud-learning schema.
 
 ## WGE 0.80.0 · PV, mate-distance and learning-memory correctness
 
