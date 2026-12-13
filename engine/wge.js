@@ -3599,6 +3599,7 @@ function bestMove(fen=START_FEN, options={}) {
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
   return {move:best?uci(best):null,score,depth:completedDepth,
+    claimDraw,claimableDraws:ctx.rootClaimableDraws.slice(),
     rootSearchDiagnostics:lastRootSearchResult?{
       selectedMove:lastRootSearchResult.move?uci(lastRootSearchResult.move):null,
       selectedSearchScore:lastRootSearchResult.score,
