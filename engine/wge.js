@@ -39,18 +39,18 @@ const parseSq = s => (8 - Number(s[1])) * 16 + FILES.indexOf(s[0]);
 
 function position(fen = START_FEN) {
   if (typeof fen !== 'string') throw new TypeError('FEN must be a string');
-  const fields = fen.trim().split(/\\s+/);
+  const fields = fen.trim().split(/\s+/);
   if (fields.length !== 6) throw new Error('Invalid FEN: expected six fields');
   const [placement, turn, castle, ep, half, full] = fields;
   if (turn !== 'w' && turn !== 'b') throw new Error('Invalid FEN: side to move must be w or b');
-  if (castle !== '-' && (!/^(?!.*(.).*\\1)[KQkq]+$/.test(castle))) {
+  if (castle !== '-' && (!/^(?!.*(.).*\1)[KQkq]+$/.test(castle))) {
     throw new Error('Invalid FEN: malformed castling rights');
   }
   if (ep !== '-' && (!/^[a-h][36]$/.test(ep) ||
       (turn === 'w' && ep[1] !== '6') || (turn === 'b' && ep[1] !== '3'))) {
     throw new Error('Invalid FEN: malformed en-passant target');
   }
-  if (!/^\\d+$/.test(half) || !/^\\d+$/.test(full) || Number(full) < 1) {
+  if (!/^\d+$/.test(half) || !/^\d+$/.test(full) || Number(full) < 1) {
     throw new Error('Invalid FEN: move counters must be non-negative integers and fullmove must be positive');
   }
   const ranks = placement.split('/');
