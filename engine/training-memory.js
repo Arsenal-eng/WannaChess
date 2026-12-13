@@ -165,7 +165,11 @@ export function summarizeLearningMemory(memoryInput) {
       stats.scored++;
       stats.lossTotal += item.teacher.lossCp;
     }
-    if (Object.hasOwn(stats,item.teacher.category)) stats[item.teacher.category]++;
+    const categoryKey = {
+      blunder:'blunders', mistake:'mistakes',
+      inaccuracy:'inaccuracies', sound:'sound'
+    }[item.teacher.category];
+    if (categoryKey) stats[categoryKey]++;
   }
   for (const stats of Object.values(teacherByActor)) {
     stats.averageLossCp = stats.scored ? Math.round(stats.lossTotal/stats.scored) : null;
