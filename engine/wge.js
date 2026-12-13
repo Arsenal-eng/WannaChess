@@ -1862,6 +1862,79 @@ function fourPlySafetyAudit(p,m,child,side) {
       responseBranches.some(x=>x.responsesTruncated||x.followupsTruncated),
     penalty,newlyExposed};
 }
+
+function tacticalChainAudit(rootAfterMove,side,options={}) {
+  const root=clone(rootAfterMove),foe=enemy(side);
+  const maxDepth=Math.max(2,Math.min(6,Number(options.depth)||4));
+  const branchLimit=Math.max(2,Math.min(4,Number(options.branchLimit)||4));
+  const maxNodes=Math.max(24,Math.min(220,Number(options.maxNodes)||180));
+  const baselineOwnMaterial=materialFor(root,side);
+  const baselineEnemyMaterial=materialFor(root,foe);
+  const baselineRisk=positionSafetyProfile(root,side).risk;
+  let nodes=0,truncated=false;
+  const terminalLoss=p=>{
+    const moves=legal(p);
+    if(!moves.length&&inCheck(p))return p.turn===side?50000:-50000;
+    return null;
+  };
+  const leafLoss=p=>{
+    const ownLost=baselineOwnMaterial-materialFor(p,side);
+    const enemyLost=baselineEnemyMaterial-materialFor(p,foe);
+    const currentRisk=positionSafetyProfile(p,side).risk;
+    const riskDelta=Math.max(-500,Math.min(1400,currentRisk-baselineRisk));
+    return ownLost-enemyLost+Math.round(riskDelta*0.55);
+  };
+  const visit=(p,remaining,line,motifs)=>{
+    nodes++;
+    const terminal=terminalLoss(p);
+    if(terminal!==null)return {lossCp:terminal,line,motifs};
+    if(remaining<=0||nodes>=maxNodes) {
+      if(nodes>=maxNodes)truncated=true;
+      return {lossCp:leafLoss(p),line,motifs};
+    }
+    const moves=legal(p);
+    if(!moves.length)return {lossCp:leafLoss(p),line,motifs};
+    const ranked=moves.map(move=>{
+      const next=make(p,move),defender=p.turn===side?foe:side;
+      const priority=safetyReplyPriority(p,next,move,defender);
+      const victim=move.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[move.to];
+      const captureValue=victim==='.'?0:(VALUES[victim.toLowerCase()]||0);
+      const givesCheck=inCheck(next,next.turn);
+      let escapeBonus=0;
+      const moving=p.board[move.from];
+      if(p.turn===side&&moving!=='.'&&moving.toLowerCase()!=='k') {
+        const wasAttacked=legalAttackersTo(p,move.from,foe).length>0;
+        const remainsAttacked=legalAttackersTo(next,move.to,foe).length>0;
+        if(wasAttacked&&!remainsAttacked)escapeBonus=2400;
+      }
+      return {move,next,tacticalRank:priority+captureValue*2+
+        (givesCheck?900:0)+escapeBonus,captureValue,givesCheck};
+    }).sort((a,b)=>b.tacticalRank-a.tacticalRank);
+    if(ranked.length>branchLimit)truncated=true;
+    const selected=ranked.slice(0,branchLimit),maximizing=p.turn!==side;
+    let best=null;
+    for(const item of selected) {
+      const quiet=item.captureValue===0&&!item.givesCheck;
+      const branchMotifs=quiet&&item.tacticalRank>=900?
+        [...motifs,{type:'quiet-forcing-threat',move:uci(item.move)}]:motifs;
+      const result=visit(item.next,remaining-1,[...line,uci(item.move)],branchMotifs);
+      if(!best||(maximizing?result.lossCp>best.lossCp:result.lossCp<best.lossCp))best=result;
+      if(nodes>=maxNodes){truncated=true;break;}
+    }
+    return best||{lossCp:leafLoss(p),line,motifs};
+  };
+  const result=visit(root,maxDepth,[],[]);
+  const netLossCp=Math.round(result.lossCp);
+  return {side,depth:maxDepth,branchLimit,maxNodes,nodes,truncated,
+    netLossCp,line:result.line,motifs:result.motifs,
+    forcedMaterialLoss:netLossCp>=180,
+    verdict:netLossCp>=500?'forced-major-material-loss':
+      netLossCp>=180?'material-risk':
+      netLossCp<=-180?'tactical-compensation-found':'no-forced-material-loss',
+    baseline:{ownMaterial:baselineOwnMaterial,enemyMaterial:baselineEnemyMaterial,
+      ownSafetyRisk:baselineRisk}};
+}
+
 function getFourPlySafetyAudit(p,m,child,side,ctx=null) {
   if(!ctx)return fourPlySafetyAudit(p,m,child,side);
   if(!ctx.rootSafetyAuditCache)ctx.rootSafetyAuditCache=new Map();
@@ -2960,6 +3033,24 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
       score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,1,false);
       if(score>alpha && score<beta) score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,1,true);
     }
+
+    // Verify serious own-piece exposure with a bounded minimax tactical chain.
+    // The resulting net-loss penalty is applied to the root score, while
+    // material compensation found in the same line protects sound sacrifices.
+    if(!ctx.fastMode&&quickSafetyAudit&&
+       ((quickSafetyAudit.penaltyCp||0)>=180||
+        (quickSafetyAudit.newlyOverloadedDefenders||[]).length>0)&&
+       ctx.rootTacticalChainDiagnostics.size<8) {
+      let chain=ctx.rootTacticalChainDiagnostics.get(uci(m));
+      if(!chain) {
+        chain=tacticalChainAudit(child,p.turn,{depth:4,branchLimit:4,maxNodes:180});
+        const chainPenaltyCp=Math.min(1100,Math.max(0,chain.netLossCp-120)*0.72);
+        chain={...chain,move:uci(m),chainPenaltyCp};
+        ctx.rootTacticalChainDiagnostics.set(uci(m),chain);
+      }
+      if(chain.chainPenaltyCp&&Math.abs(score)<MATE-100)score-=chain.chainPenaltyCp;
+    }
+
     const safetyPenaltyCp=quickSafetyAudit?.penaltyCp||0;
     if(safetyPenaltyCp&&Math.abs(score)<MATE-100)score-=safetyPenaltyCp;
     if(safetyPenaltyCp) {
@@ -3176,7 +3267,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -3342,6 +3433,7 @@ function bestMove(fen=START_FEN, options={}) {
   }
   const selectedSafetyAudit=best?
     getFourPlySafetyAudit(p,best,make(p,best),p.turn,ctx):null;
+  const selectedTacticalChain=best?ctx.rootTacticalChainDiagnostics.get(uci(best))||null:null;
   const selectedMoveSafety=selectedSafetyAudit?{
     move:uci(best),penalty:selectedSafetyAudit.penalty,
     beforeRisk:selectedSafetyAudit.before.risk,
@@ -3363,7 +3455,7 @@ function bestMove(fen=START_FEN, options={}) {
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
   return {move:best?uci(best):null,score,depth:completedDepth,emergencyFallback:completedDepth===0,
-    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],
+    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -3377,7 +3469,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.74.1', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.75.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
@@ -3436,6 +3528,12 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.74.1', startFEN
     const mas=exchangeStrategy(pos,candidate);
     const positional=positionalExchangeIntel(pos,candidate,mas.see);
     return {move,...mas,...positional};
+  },
+  analyzeTacticalChain:(fen,move,options={})=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const candidate=legal(pos).find(item=>uci(item)===move);
+    if(!candidate)return null;
+    return {move,...tacticalChainAudit(make(pos,candidate),pos.turn,options)};
   },
   analyzeMoveSafety:(fen,move)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
