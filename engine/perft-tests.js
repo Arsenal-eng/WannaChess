@@ -1465,6 +1465,50 @@ export function runQueenSafetyRegressionTests(engine=WGE) {
     queenMoveSafety,queenHanging:report.white.vulnerable.find(piece=>piece.square==='f6')};
 }
 
+export function runWGEArenaBlunderRegressionTests(engine=WGE) {
+  const replay=sequence=>{
+    let fen=engine.startFEN;
+    for(const move of sequence) {
+      const next=engine.play(fen,move);
+      requireTest(!!next,'WGE Arena PGN replay move is legal: '+move);
+      fen=engine.toFEN(next);
+    }
+    return fen;
+  };
+  const arenaLimits={
+    depth:4,maxDepth:4,maxNodes:180000,timeMs:3500,
+    useBook:false,allowClaimDraw:true
+  };
+  const beforeRxh2=replay([
+    'd2d4','g8f6','c2c4','d7d6','g1f3','c8d7','b1c3','h7h6',
+    'e2e4','f6e4','c3e4','f7f5','e4d6','e7d6','c1g5','h6g5',
+    'f3g5','d8g5','d4d5','d7a4','d1a4','e8f7','f2f4','g5f4','g2g3'
+  ]);
+  const rookBlunder=engine.bestMove(beforeRxh2,arenaLimits);
+  requireTest(rookBlunder.depth>=1,
+    'recorded-game Rxh2 position completes a real search iteration');
+  requireTest(rookBlunder.move!=='h8h2',
+    'WGE Arena avoids Rxh2 while its queen on f4 is en prise to g3xf4');
+
+  const beforeQxd6=replay([
+    'd2d4','g8f6','c2c4','d7d6','g1f3','c8d7','b1c3','h7h6',
+    'e2e4','f6e4','c3e4','f7f5','e4d6','e7d6','c1g5','h6g5',
+    'f3g5','d8g5','d4d5','d7a4','d1a4','e8f7','f2f4','g5f4',
+    'g2g3','f4h2','g3f4','h2h1','e1d2','h1h2','d2e3','h2b2',
+    'a4a3','b2h2','a1e1','b8d7','e1e2','a8e8','e3d2','h2e2',
+    'f1e2','a7a6'
+  ]);
+  const queenBlunder=engine.bestMove(beforeQxd6,arenaLimits);
+  requireTest(queenBlunder.depth>=1,
+    'recorded-game Qxd6 position completes a real search iteration');
+  requireTest(queenBlunder.move!=='a3d6',
+    'WGE Arena avoids Qxd6 when Bxd6 wins the queen');
+  return {passed:true,rookBlunder:{move:rookBlunder.move,depth:rookBlunder.depth,
+    nodes:rookBlunder.nodes,score:rookBlunder.score},
+    queenBlunder:{move:queenBlunder.move,depth:queenBlunder.depth,
+    nodes:queenBlunder.nodes,score:queenBlunder.score}};
+}
+
 export function runRecordedGameTacticalSafetyTests(engine=WGE) {
   const replay=sequence=>{
     let fen=engine.startFEN;
@@ -1773,6 +1817,7 @@ export function runAllWGETests(engine = WGE) {
     preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
     queenSafetyRegression: runQueenSafetyRegressionTests(engine),
     recordedGameTacticalSafety: runRecordedGameTacticalSafetyTests(engine),
+    wgeArenaBlunderRegression: runWGEArenaBlunderRegressionTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
     branchingLegalExchange: runBranchingLegalExchangeTests(engine),
     legalTacticalSafety: runLegalTacticalSafetyTests(engine),
