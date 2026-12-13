@@ -3471,6 +3471,10 @@ function bestMove(fen=START_FEN, options={}) {
     } else {
       const emergencyChoice=emergencyRootChoice(p,allowedMoves);
       best=emergencyChoice.move;score=emergencyChoice.score;
+      for(const item of emergencyChoice.diagnostics||[]) {
+        if(item.openingTrap)ctx.rootOpeningTrapDiagnostics.set(item.move,item.openingTrap);
+        if(item.damianoResponse)ctx.rootDamianoResponseDiagnostics.set(item.move,item.damianoResponse);
+      }
       fallbackSource='static-evaluation';
     }
   }
