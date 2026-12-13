@@ -1133,7 +1133,7 @@ export function runRootScoreIsolationTests(engine=WGE) {
   requireTest(engine.analyzeImmediateMateReply(mateInOne)==='c4b3'&&
     engine.analyzeImmediateMateReply(mateInOne.replace('0 1','100 1'))===null&&
     engine.analyzeImmediateMateReply(mateInOne,[mateInOne,mateInOne])===null,
-    'immediate mate audit respects 50-move and threefold draw claims');
+    'immediate mate audit respects 50-move and threefold draw claims; results='+JSON.stringify({normal:engine.analyzeImmediateMateReply(mateInOne),fifty:engine.analyzeImmediateMateReply(mateInOne.replace('0 1','100 1')),repetition:engine.analyzeImmediateMateReply(mateInOne,[mateInOne,mateInOne])}));
   requireTest(result.pv?.[0]===result.move,
     'principal variation begins with the move actually selected by root search');
   requireTest(result.move==='f3e5',
