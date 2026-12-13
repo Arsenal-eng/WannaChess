@@ -293,7 +293,10 @@ async function runStockfishMatchBatch(candidate,identity,priorHistory){
       record.stockfish.engineName=started.engineName;
       for(let gameNo=1;gameNo<=STOCKFISH_MATCH_GAMES;gameNo++){
         try{
-          record.games.push(await playStockfishMatchGame(gameNo,candidate,teacher));
+          const game=await playStockfishMatchGame(gameNo,candidate,teacher);
+          record.games.push(game);
+          console.log('[Stockfish match] '+gameNo+'/'+STOCKFISH_MATCH_GAMES+
+            ' WGE '+game.outcome+' in '+game.plies+' plies ('+game.reason+'), WGE '+game.wgeColor);
         }catch(error){
           record.errors.push('Game '+gameNo+': '+String(error?.message||error));
           break;
@@ -379,12 +382,33 @@ async function main(){
   );
   let stockfishMatch=null;
   const priorStockfishMatchHistory=await readJson(STOCKFISH_MATCH_HISTORY_PATH,{schemaVersion:1,batches:[]});
+  const priorReport=await readJson(REPORT_PATH,{});
+  const historyBatches=[...(priorStockfishMatchHistory.batches||[])];
+  const previousMatch=priorReport.stockfishMatch;
+  if(previousMatch?.scheduled&&Array.isArray(previousMatch.games)&&previousMatch.games.length&&
+    priorReport.trainingIdentity?.engineFingerprint&&
+    !historyBatches.some(item=>item.createdAt===(previousMatch.createdAt||priorReport.createdAt))){
+    historyBatches.push({
+      createdAt:previousMatch.createdAt||priorReport.createdAt,
+      engineVersion:priorReport.engineVersion,
+      engineFingerprint:priorReport.trainingIdentity.engineFingerprint,
+      candidateId:priorReport.candidateId,
+      stockfish:previousMatch.stockfish||null,
+      wgeSearch:previousMatch.search||null,
+      games:previousMatch.games,
+      summary:previousMatch.batch||summarizeStockfishMatches(previousMatch.games),
+      complete:previousMatch.complete===true,
+      errors:previousMatch.errors||[],
+      recoveredFromReport:true
+    });
+  }
+  const normalizedMatchHistory={schemaVersion:1,batches:historyBatches.slice(-100)};
   if(process.env.GITHUB_EVENT_NAME!=='push'){
-    stockfishMatch=await runStockfishMatchBatch(candidate,identity,priorStockfishMatchHistory);
+    stockfishMatch=await runStockfishMatchBatch(candidate,identity,normalizedMatchHistory);
     await writeJson(STOCKFISH_MATCH_HISTORY_PATH,stockfishMatch.history);
   }else{
     // Ensure the checkpoint file exists even before the first scheduled match batch.
-    await writeJson(STOCKFISH_MATCH_HISTORY_PATH,priorStockfishMatchHistory);
+    await writeJson(STOCKFISH_MATCH_HISTORY_PATH,normalizedMatchHistory);
   }
   const sprt=decision(candidate.result);
   const verdict=sprt.verdict;
@@ -418,6 +442,7 @@ async function main(){
     cumulative:candidate.result,scorePercent:Number(scorePct(candidate.result).toFixed(2)),
     stockfishMatch:stockfishMatch?{
       scheduled:true,
+      createdAt:stockfishMatch.record.createdAt,
       batch:stockfishMatch.record.summary,
       complete:stockfishMatch.record.complete,
       games:stockfishMatch.record.games,
