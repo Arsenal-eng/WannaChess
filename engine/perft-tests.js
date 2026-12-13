@@ -1425,7 +1425,7 @@ export function runTacticalChainAuditTests(engine=WGE) {
   const queenTrap='4k3/8/5n2/8/6Q1/8/8/4K3 w - - 0 1';
   const before=engine.toFEN(engine.position(queenTrap));
   const audit=engine.analyzeTacticalChain(queenTrap,'g4h5',{
-    depth:4,branchLimit:4,maxNodes:180
+    depth:4,branchLimit:3,maxNodes:140
   });
   const searched=engine.bestMove(queenTrap,{
     depth:1,maxDepth:1,timeMs:2200,maxNodes:60000,
@@ -1446,7 +1446,7 @@ export function runTacticalChainAuditTests(engine=WGE) {
     ['finds the immediate legal knight capture in a queen-trap line',
       !!audit&&audit.line[0]==='f6h5'],
     ['quantifies the forced material loss instead of relying on attack counts',
-      !!audit&&audit.netLossCp>=500&&audit.forcedMaterialLoss],
+      !!audit&&audit.netLossCp>=500&&audit.forcedMaterialLoss&&!audit.truncated],
     ['returns a bounded legal continuation',!!audit&&audit.nodes<=180&&lineIsLegal],
     ['integrates the tactical-chain penalty into risky root candidates',
       !!chainSearch&&chainSearch.chainPenaltyCp>0],
