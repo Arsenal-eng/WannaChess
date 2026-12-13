@@ -1,5 +1,14 @@
 # WannaChess
 
+## WGE 0.80.0 · PV, mate-distance and learning-memory correctness
+
+- Root transposition entries are rewritten after final move selection so the returned principal variation begins with the actual move played, including root-only safety/tactical adjustments.
+- Mate scores are normalized when stored in the transposition table and restored for the current search ply, preserving mate distance across transpositions.
+- Emergency fallback evaluates every legal root move instead of silently ignoring moves after the first 64.
+- Stockfish teacher reviews now preserve played-line motifs in persistent learning memory; adaptive focus and teacher error summaries use motifs from the refutation of the played move rather than motifs from the best line.
+- Stockfish teacher loss now preserves mate-distance changes instead of treating all forced wins as equal or turning a faster forced loss into an arbitrary 30,000 cp loss.
+- Regression tests cover PV alignment, TT mate normalization, persisted Stockfish motifs and mate-distance loss.
+
 ## WGE 0.79.0 · Root search correctness
 
 - Root-only safety, tactical-chain and opening-response adjustments are now isolated from the minimax alpha/beta window. Root alpha updates use only unadjusted search scores.
