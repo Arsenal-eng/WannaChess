@@ -1446,8 +1446,10 @@ export function runTacticalChainAuditTests(engine=WGE) {
     ['finds the immediate legal knight capture in a queen-trap line',
       !!audit&&audit.line[0]==='f6h5'],
     ['quantifies the forced material loss instead of relying on attack counts',
-      !!audit&&audit.netLossCp>=500&&audit.probableMaterialLoss&&audit.truncated&&!audit.forcedMaterialLoss],
+      !!audit&&audit.netLossCp>=500&&audit.probableMaterialLoss&&audit.branchPruned&&!audit.truncated&&!audit.forcedMaterialLoss],
     ['returns a bounded legal continuation',!!audit&&audit.nodes<=180&&lineIsLegal],
+    ['distinguishes selective pruning from a genuinely exhausted node budget',!!audit&&audit.branchPruned&&!audit.truncated&&audit.verdict==='selective-major-material-loss'],
+    ['records concrete tactical features along the selected line',!!audit&&audit.lineDetails?.[0]?.features?.some(item=>item.type==='capture'&&item.value===900)],
     ['integrates the tactical-chain penalty into risky root candidates',
       !!chainSearch&&chainSearch.chainPenaltyCp>0],
     ['does not mutate the source position',engine.toFEN(engine.position(queenTrap))===before]
