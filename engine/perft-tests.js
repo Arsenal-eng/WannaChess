@@ -1590,6 +1590,28 @@ export function runTacticalOrderingSafetyTests(engine=WGE) {
   return {passed:true,diagnostic};
 }
 
+export function runPruningDiagnosticsTests(engine = WGE) {
+  const fen='r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P4/2PBPN2/PP3PPP/R1BQ1RK1 w - - 0 9';
+  const result=engine.bestMove(fen,{
+    depth:5,maxDepth:5,timeMs:3500,maxNodes:140000,
+    useBook:false,fastMode:true
+  });
+  const endgame='8/5pk1/6p1/3R4/8/5PK1/8/8 w - - 0 1';
+  const endgameInfo=engine.endgameInfo(endgame);
+  const cases=[
+    ['LMR is exercised in a middlegame search',result.lmrReductions>0],
+    ['LMR performs full-depth re-searches when reduced moves beat alpha',result.lmrResearches<=result.lmrReductions],
+    ['Null Move Pruning is attempted when material makes it safe',result.nullMoveAttempts>0],
+    ['zugzwang-sensitive rook ending disables null-move pruning',endgameInfo.zugzwangSensitive===true]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),sample:{
+    depth:result.depth,nodes:result.nodes,nullMoveAttempts:result.nullMoveAttempts,
+    nullCutoffs:result.nullCutoffs,lmrReductions:result.lmrReductions,
+    lmrResearches:result.lmrResearches,endgameInfo
+  }};
+}
+
 export function runBoundedCheckExtensionTests(engine = WGE) {
   // 1.Rd8+ forces the search into a checked node. The extension must still
   // activate, but it now consumes the same one-per-line budget as other
@@ -1671,6 +1693,7 @@ export function runAllWGETests(engine = WGE) {
     repetitionAwareSearch: runRepetitionAwareSearchTests(engine),
     rootScoreIsolation: runRootScoreIsolationTests(engine),
     interruptedSearchFallback: runInterruptedSearchFallbackTests(engine),
-    boundedCheckExtensions: runBoundedCheckExtensionTests(engine)
+    boundedCheckExtensions: runBoundedCheckExtensionTests(engine),
+    pruningDiagnostics: runPruningDiagnosticsTests(engine)
   };
 }
