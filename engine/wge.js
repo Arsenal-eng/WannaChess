@@ -3006,6 +3006,32 @@ function damianoTrapAudit(before,move,after) {
       '...Qe7 blocks the check but leaves h8 rook en prise'
     ],verdict:'major-tactical-refutation'};
 }
+function damianoWhiteRefutationAudit(before,move,after) {
+  // The characteristic position after 1.e4 e5 2.Nf3 f6.
+  // Nxe5 is a genuine tactical response: accepting the knight opens
+  // Qh5+ and Qxe5+, after which the queen reaches the h8 rook.
+  if(before.turn!=='w'||uci(move)!=='f3e5')return null;
+  const b=before.board;
+  if(b[85]!=='N'||b[52]!=='p'||b[37]!=='p'||b[4]!=='k'||
+     b[7]!=='r'||b[3]!=='q'||b[22]!=='p'||b[115]!=='Q')return null;
+  const play=(p,id)=>{const candidate=legal(p).find(item=>uci(item)===id);return candidate?make(p,candidate):null;};
+  const line=['f6e5','d1h5','g7g6','h5e5','d8e7','e5h8'];
+  let p=after;
+  const positions=[];
+  for(const id of line) {
+    p=play(p,id);
+    if(!p)return null;
+    positions.push(p);
+  }
+  if(!inCheck(positions[1])||!inCheck(positions[3])||
+     positions[5].board[7]!=='Q'||positions[5].board[119]!=='R')return null;
+  return {move:uci(move),name:'Damiano Defense refutation',
+    bonusCp:700,line:['f3e5',...line],
+    features:['Nxe5 exploits the weakened e5 pawn',
+      '...fxe5 allows Qh5+','...g6 permits Qxe5+',
+      '...Qe7 leaves the h8 rook en prise'],
+    verdict:'major-tactical-refutation'};
+}
 function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
   const legalRoot=legal(p);
   if(!legalRoot.length)return {move:null,score:inCheck(p)?-MATE:0};
@@ -3112,6 +3138,11 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
       score-=openingTrap.penaltyCp;
       if(!ctx.rootOpeningTrapDiagnostics)ctx.rootOpeningTrapDiagnostics=new Map();
       ctx.rootOpeningTrapDiagnostics.set(uci(m),openingTrap);
+    }
+    const damianoResponse=damianoWhiteRefutationAudit(p,m,child);
+    if(damianoResponse) {
+      score+=damianoResponse.bonusCp;
+      ctx.rootDamianoResponseDiagnostics.set(uci(m),damianoResponse);
     }
     const chainAudit=ctx.rootTacticalChainDiagnostics.get(uci(m));
     const rawSafetyPenaltyCp=quickSafetyAudit?.penaltyCp||0;
@@ -3332,7 +3363,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
+  const ctx={nodes:0,repetitionHits:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootMinorDeploymentDiagnostics:new Map(),openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,depth:0,ttHits:0,nullCutoffs:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -3520,7 +3551,7 @@ function bestMove(fen=START_FEN, options={}) {
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
   return {move:best?uci(best):null,score,depth:completedDepth,emergencyFallback:completedDepth===0,
-    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],
+    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
