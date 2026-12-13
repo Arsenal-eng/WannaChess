@@ -2867,10 +2867,10 @@ function captureRecaptureExtension(p,move,child,depth,budget) {
   }
   return null;
 }
-function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {
-  return withRepetitionGuard(p,ctx,()=>searchNode(p,depth,alpha,beta,tt,ctx,ply,pvNode,allowNull,extensionBudget));
+function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1,checkExtensionBudget=1) {
+  return withRepetitionGuard(p,ctx,()=>searchNode(p,depth,alpha,beta,tt,ctx,ply,pvNode,allowNull,extensionBudget,checkExtensionBudget));
 }
-function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1) {
+function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1,checkExtensionBudget=1) {
   const repetitionSnapshot=ctx.repetitionHits;
   searchTick(ctx);
   if(insufficientMaterial(p))return 0;
@@ -2898,14 +2898,15 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
   const checked=inCheck(p);
   // One bounded extra ply when a pressured friendly piece is itself creating
   // a concrete attack on an enemy queen/rook. Search tests the counter-threat.
-  // Check extensions and strategic extensions share one per-line budget.
-  // Without this cap, a sequence of checks can repeatedly increase depth and
-  // make the nominal search depth/time limit misleading.
-  const checkExtension=checked && depth<=6 && extensionBudget>0 ? 1 : 0;
+  // Check extensions have their own per-line budget. This prevents a long
+  // checking sequence from inflating depth while preserving the independent
+  // budget for tactical-exposure and defensive-counter-threat extensions.
+  const checkExtension=checked && depth<=6 && checkExtensionBudget>0 ? 1 : 0;
   const defenseExtension=!checked && depth<=3 && extensionBudget>0 && defensiveCounterThreats(p,p.turn).length>0 ? 1 : 0;
   if(checkExtension) { depth++; ctx.checkExtensions=(ctx.checkExtensions||0)+1; }
   else if(defenseExtension) { depth++; ctx.defenseExtensions=(ctx.defenseExtensions||0)+1; }
-  const nextExtensionBudget=extensionBudget-checkExtension-defenseExtension;
+  const nextExtensionBudget=extensionBudget-defenseExtension;
+  const nextCheckExtensionBudget=checkExtensionBudget-checkExtension;
   // Null-move pruning: only at non-PV nodes, outside check, with real
   // non-pawn material. Never allow consecutive null moves.
   if(allowNull && !pvNode && !checked && !zugzwangSensitive(p) && depth>=3 &&
@@ -2917,7 +2918,7 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
     const savedPath=ctx.pathCounts;
     ctx.pathCounts=new Map([[repetitionKey(nullPosition),1]]);
     let nullScore;
-    try { nullScore=-search(nullPosition,depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false,0); }
+    try { nullScore=-search(nullPosition,depth-1-reduction,-beta,-beta+1,tt,ctx,ply+1,false,false,0,0); }
     finally { ctx.pathCounts=savedPath; }
     if(nullScore>=beta) {
       storeTT(tt,key,{depth,score:scoreToTT(nullScore,ply),flag:'lower',move:cached&&cached.move});
@@ -2958,7 +2959,7 @@ function searchNode(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,e
     }
     let score;
     if(moveIndex===0) {
-      score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget);
+      score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,ply+1,true,true,childExtensionBudget,nextCheckExtensionBudget);
     } else {
       const reducible=!extension && depth>=3 && moveIndex>=3 && quiet && !checked &&
         !inCheck(child) && !m.flags.startsWith('castle');
