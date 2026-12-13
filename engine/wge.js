@@ -1871,7 +1871,7 @@ function tacticalChainAudit(rootAfterMove,side,options={}) {
   const baselineOwnMaterial=materialFor(root,side);
   const baselineEnemyMaterial=materialFor(root,foe);
   const baselineRisk=positionSafetyProfile(root,side).risk;
-  let nodes=0,truncated=false;
+  let nodes=0,truncated=false,branchPruned=false;
   const terminalLoss=p=>{
     const moves=legal(p);
     if(!moves.length&&inCheck(p))return p.turn===side?50000:-50000;
@@ -1884,54 +1884,85 @@ function tacticalChainAudit(rootAfterMove,side,options={}) {
     const riskDelta=Math.max(-500,Math.min(1400,currentRisk-baselineRisk));
     return ownLost-enemyLost+Math.round(riskDelta*0.55);
   };
-  const visit=(p,remaining,line,motifs)=>{
+  const visit=(p,remaining,line,motifs,lineDetails)=>{
     nodes++;
     const terminal=terminalLoss(p);
-    if(terminal!==null)return {lossCp:terminal,line,motifs};
+    if(terminal!==null)return {lossCp:terminal,line,motifs,lineDetails};
     if(remaining<=0||nodes>=maxNodes) {
       if(nodes>=maxNodes)truncated=true;
-      return {lossCp:leafLoss(p),line,motifs};
+      return {lossCp:leafLoss(p),line,motifs,lineDetails};
     }
     const moves=legal(p);
-    if(!moves.length)return {lossCp:leafLoss(p),line,motifs};
+    if(!moves.length)return {lossCp:leafLoss(p),line,motifs,lineDetails};
+    const mover=p.turn;
+    const ownRiskBefore=mover===side?positionSafetyProfile(p,side).risk:null;
+    const enemyRiskBefore=mover===side?positionSafetyProfile(p,foe).risk:null;
     const ranked=moves.map(move=>{
-      const next=make(p,move),defender=p.turn===side?foe:side;
+      const next=make(p,move),defender=mover===side?foe:side;
       const priority=safetyReplyPriority(p,next,move,defender);
-      const victim=move.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[move.to];
+      const victim=move.flags==='ep'?(mover==='w'?'p':'P'):p.board[move.to];
       const captureValue=victim==='.'?0:(VALUES[victim.toLowerCase()]||0);
       const givesCheck=inCheck(next,next.turn);
+      const see=captureValue||move.promo?legalStaticExchangeGreedy(p,move):0;
+      const deflections=deflectionTargets(p,next,mover);
+      const intermezzi=exchangeIntermezzoTargets(p,next,mover);
+      const pins=newlyCreatedPins(p,next,mover);
       let escapeBonus=0;
       const moving=p.board[move.from];
-      if(p.turn===side&&moving!=='.'&&moving.toLowerCase()!=='k') {
+      if(mover===side&&moving!=='.'&&moving.toLowerCase()!=='k') {
         const wasAttacked=legalAttackersTo(p,move.from,foe).length>0;
         const remainsAttacked=legalAttackersTo(next,move.to,foe).length>0;
         if(wasAttacked&&!remainsAttacked)escapeBonus=2400;
       }
-      return {move,next,tacticalRank:priority+captureValue*2+
-        (givesCheck?900:0)+escapeBonus,captureValue,givesCheck};
+      let safetyRelief=0,enemyPressure=0;
+      if(mover===side) {
+        safetyRelief=ownRiskBefore-positionSafetyProfile(next,side).risk;
+        enemyPressure=positionSafetyProfile(next,foe).risk-enemyRiskBefore;
+      }
+      const features=[];
+      if(captureValue)features.push({type:'capture',value:captureValue,see});
+      if(givesCheck)features.push({type:'check'});
+      if(move.promo)features.push({type:'promotion',piece:move.promo});
+      if(deflections.length)features.push({type:'deflection',targets:deflections.map(sqName)});
+      if(intermezzi.length)features.push({type:'zwischenzug',targets:intermezzi});
+      if(pins)features.push({type:'new-pin',count:pins});
+      if(escapeBonus)features.push({type:'escape-under-attack'});
+      if(safetyRelief>=80)features.push({type:'defensive-relief',riskReduced:safetyRelief});
+      if(enemyPressure>=80)features.push({type:'counter-threat',riskAdded:enemyPressure});
+      const tacticalRank=priority+Math.max(-500,see)*0.7+
+        deflections.length*1900+intermezzi.length*1500+pins*850+
+        (givesCheck?900:0)+escapeBonus+
+        Math.max(-900,Math.min(1800,safetyRelief*1.8))+
+        Math.max(-500,Math.min(900,enemyPressure*0.65));
+      return {move,next,tacticalRank,captureValue,givesCheck,features};
     }).sort((a,b)=>b.tacticalRank-a.tacticalRank);
-    if(ranked.length>branchLimit)truncated=true;
-    const selected=ranked.slice(0,branchLimit),maximizing=p.turn!==side;
+    if(ranked.length>branchLimit)branchPruned=true;
+    const selected=ranked.slice(0,branchLimit),maximizing=mover!==side;
     let best=null;
     for(const item of selected) {
-      const quiet=item.captureValue===0&&!item.givesCheck;
-      const branchMotifs=quiet&&item.tacticalRank>=900?
-        [...motifs,{type:'quiet-forcing-threat',move:uci(item.move)}]:motifs;
-      const result=visit(item.next,remaining-1,[...line,uci(item.move)],branchMotifs);
+      const branchMotifs=item.features.length?
+        [...motifs,...item.features.map(feature=>({...feature,move:uci(item.move)}))]:motifs;
+      const detail={move:uci(item.move),features:item.features};
+      const result=visit(item.next,remaining-1,[...line,uci(item.move)],
+        branchMotifs,[...lineDetails,detail]);
       if(!best||(maximizing?result.lossCp>best.lossCp:result.lossCp<best.lossCp))best=result;
       if(nodes>=maxNodes){truncated=true;break;}
     }
-    return best||{lossCp:leafLoss(p),line,motifs};
+    return best||{lossCp:leafLoss(p),line,motifs,lineDetails};
   };
-  const result=visit(root,maxDepth,[],[]);
+  const result=visit(root,maxDepth,[],[],[]);
   const netLossCp=Math.round(result.lossCp);
+  const selective=branchPruned;
+  const probableMaterialLoss=(truncated||selective)&&netLossCp>=180;
+  const forcedMaterialLoss=!truncated&&!selective&&netLossCp>=180;
+  const verdict=netLossCp>=500?
+    (truncated?'incomplete-major-material-loss':selective?'selective-major-material-loss':'forced-major-material-loss'):
+    netLossCp>=180?
+      (truncated?'incomplete-material-risk':selective?'selective-material-risk':'material-risk'):
+      netLossCp<=-180?'tactical-compensation-found':'no-forced-material-loss';
   return {side,depth:maxDepth,branchLimit,maxNodes,nodes,truncated,
-    netLossCp,line:result.line,motifs:result.motifs,
-    forcedMaterialLoss:!truncated&&netLossCp>=180,
-    probableMaterialLoss:truncated&&netLossCp>=180,
-    verdict:netLossCp>=500?(truncated?'probable-major-material-loss':'forced-major-material-loss'):
-      netLossCp>=180?(truncated?'probable-material-risk':'material-risk'):
-      netLossCp<=-180?'tactical-compensation-found':'no-forced-material-loss',
+    branchPruned,selective,netLossCp,line:result.line,motifs:result.motifs,
+    lineDetails:result.lineDetails,forcedMaterialLoss,probableMaterialLoss,verdict,
     baseline:{ownMaterial:baselineOwnMaterial,enemyMaterial:baselineEnemyMaterial,
       ownSafetyRisk:baselineRisk}};
 }
