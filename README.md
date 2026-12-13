@@ -1,5 +1,12 @@
 # WannaChess
 
+## WGE 0.81.0 · Tactical ordering and analysis parity
+
+- Move review now runs with `fastMode:false`, matching the live engine's tactical and root safety checks.
+- The first review tier matches the live game search budget (depth 4, 300k nodes, 8.5s); the deeper retry uses a larger budget.
+- Tactical move ordering now counts newly created legal attacks rather than geometric attacks, ignores safely defended targets, and caps motif bonuses. Pins remain modest ordering hints, not proof of a winning tactic.
+- Added regression coverage for conservative tactical ordering.
+
 ## WGE 0.80.0 · PV, mate-distance and learning-memory correctness
 
 - Root transposition entries are rewritten after final move selection so the returned principal variation begins with the actual move played, including root-only safety/tactical adjustments.
