@@ -28,10 +28,9 @@ export function parseStockfishInfo(line) {
 
 export function calculateTeacherLoss(best, played) {
   if (!best || !played || !Number.isFinite(best.scoreCp) || !Number.isFinite(played.scoreCp)) return null;
-  if (best.scoreType === 'mate' && best.scoreCp > 0 &&
-      played.scoreType === 'mate' && played.scoreCp > 0) return 0;
-  if (best.scoreType === 'mate' && best.scoreCp < 0 &&
-      played.scoreType === 'mate' && played.scoreCp < best.scoreCp) return 30000;
+  // Mate scores are already mapped monotonically into the decisive band.
+  // Preserve mate-distance changes: a move that still wins but delays mate,
+  // or accelerates an unavoidable loss, is not equivalent to the best move.
   return Math.max(0, best.scoreCp - played.scoreCp);
 }
 
