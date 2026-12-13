@@ -1161,7 +1161,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   if(insufficientMaterial(p)||p.half>=150)return 0;
   const canClaimFifty=p.half>=100;
   const stand=evaluate(p);
-  if(canClaimDraw)alpha=Math.max(alpha,0);
+  if(canClaimFifty)alpha=Math.max(alpha,0);
   if(!checked){
     const baseline=canClaimFifty?Math.max(0,stand):stand;
     if(baseline>=beta) {
@@ -3064,15 +3064,14 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     Number(ctx.rootImmediateMateThreats.has(uci(a)))-
     Number(ctx.rootImmediateMateThreats.has(uci(b))));
   const alphaOriginal=alpha, betaOriginal=beta;
-  // The root may claim the 50-move draw, but a searched win is preferable.
-  const canClaimFifty=p.half>=100;
+  // Claimable draws are an available zero-score option, not automatic results.
   // Keep the clean minimax score separate from root-only tactical adjustments.
   // Alpha/beta and TT must never consume heuristic-adjusted root scores.
   const canClaimDraw=(ctx.rootClaimableDraws||[]).length>0;
   let best=canClaimDraw?0:-Infinity,bestMove=null,selectedSearchScore=best;
   let rawBest=canClaimDraw?0:-Infinity,rawBestMove=null,index=0;
   if(depth===1)ctx.partialRootBest=null;
-  if(canClaimFifty)alpha=Math.max(alpha,0);
+  if(canClaimDraw)alpha=Math.max(alpha,0);
   if(alpha>=beta)return {move:null,score:alpha};
   for(const m of orderedMoves) {
     searchTick(ctx);
