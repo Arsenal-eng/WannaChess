@@ -47,15 +47,22 @@ export function runTacticalCurriculumExam(engine, championParams, candidateParam
       engine.setEvaluationParameters(championParams);
       const history=Array.isArray(drill.history)?drill.history:[];
       const championBest=engine.bestMove(drill.fen,{...limits,history});
-      if(!championBest.move || championBest.depth<limits.depth) {
-        results.push({id:drill.id,category:'inconclusive',reason:'champion-search-incomplete'});
+      // A time/node-limited search still has a useful last fully completed
+      // iteration. Compare all variants at that same depth instead of throwing
+      // away every position that misses the requested maximum depth.
+      const comparisonDepth=championBest.depth||0;
+      if(!championBest.move || comparisonDepth<1) {
+        results.push({id:drill.id,category:'inconclusive',reason:'champion-search-no-completed-iteration',
+          championDepth:comparisonDepth});
         continue;
       }
       engine.setEvaluationParameters(candidateParams);
-      const candidateBest=engine.bestMove(drill.fen,{...limits,history});
-      if(!candidateBest.move || candidateBest.depth!==championBest.depth) {
+      const candidateBest=engine.bestMove(drill.fen,{
+        ...limits,depth:comparisonDepth,maxDepth:comparisonDepth,history
+      });
+      if(!candidateBest.move || candidateBest.depth!==comparisonDepth) {
         results.push({id:drill.id,category:'inconclusive',candidateMove:candidateBest.move||null,
-          championDepth:championBest.depth,candidateDepth:candidateBest.depth||0,
+          championDepth:comparisonDepth,candidateDepth:candidateBest.depth||0,
           reason:'candidate-search-incomplete'});
         continue;
       }
@@ -63,7 +70,7 @@ export function runTacticalCurriculumExam(engine, championParams, candidateParam
       // root and completed depth. This avoids comparing incompatible eval scales.
       engine.setEvaluationParameters(championParams);
       const candidateUnderChampion=engine.bestMove(drill.fen,{
-        ...limits,depth:championBest.depth,maxDepth:championBest.depth,
+        ...limits,depth:comparisonDepth,maxDepth:comparisonDepth,
         history,searchMoves:[candidateBest.move]
       });
       if(!candidateUnderChampion.move || candidateUnderChampion.depth!==championBest.depth) {
