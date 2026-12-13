@@ -336,6 +336,11 @@ function arenaSfHandleMessage(event){
   const depth=Number((line.match(/\bdepth (\d+)/)||[])[1]||0);
   const nodes=Number((line.match(/\bnodes (\d+)/)||[])[1]||0);
   if(nodes)arenaSfLastNodes=nodes;
+   const score=line.match(/\bscore (cp|mate) (-?\d+)/);
+   if(score) {
+    const value=Number(score[2]);
+    arenaSfLastScoreCp=score[1]==='cp'?value:(value>0?30000-value:-30000-value);
+   }
   if(depth||nodes)arenaStatsEl.textContent='WGE vs Stockfish 19 Lite · чёрные думают · глубина '+depth+' · узлов '+nodes.toLocaleString('ru-RU')+' · ходов '+arenaPly;
  }
  for(let i=arenaSfWaiters.length-1;i>=0;i--){
@@ -375,12 +380,13 @@ async function arenaStockfishMove(position,token){
  const depth=Number(document.getElementById('arenaDepth').value);
  arenaSfLastNodes=0;
  const bestMovePromise=arenaSfWaitFor(line=>line.startsWith('bestmove '),90000,'bestmove');
- arenaSfWorker.postMessage('position fen '+gameToFEN(position));
+ const playedMoves=arenaMoves.map(item=>item.uci).join(' ');
+  arenaSfWorker.postMessage('position startpos'+(playedMoves?' moves '+playedMoves:''));
  arenaSfWorker.postMessage('go depth '+depth);
  const line=await bestMovePromise;
  const move=(line.split(/\s+/)[1]||'').trim();
  const nodes=arenaSfLastNodes||Number((line.match(/\bnodes (\d+)/)||[])[1]||0);
- return {move,nodes,depth};
+ return {move,nodes,depth,scoreCp:arenaSfLastScoreCp};
 }
 function arenaFinish(message){
  arenaActive=false;arenaPaused=false;arenaStopAllWorkers();arenaRender();
@@ -393,6 +399,7 @@ async function arenaRequest(){
  arenaStopWorker();
  let result=null;
  const useStockfish=arenaMode==='stockfish'&&position.t===-1;
+ const claimable=position.half>=100||repetitionCount(position)>=3;
  if(useStockfish){
   try{
    result=await arenaStockfishMove(position,token);
