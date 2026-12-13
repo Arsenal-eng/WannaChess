@@ -1105,10 +1105,10 @@ export function runRootScoreIsolationTests(engine=WGE) {
   const opening='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const fallback=engine.analyzeEmergencyChoice(opening);
   const expected=fallback.candidates.reduce((best,item)=>
-    !best||item.score>best.score?item:best,null);
+    !best||item.adjustedScore>best.adjustedScore?item:best,null);
   requireTest(!!fallback.move&&fallback.move===expected.move,
     'emergency root choice maximizes the parent-side score, not the opponent-side score');
-  requireTest(Math.abs(fallback.score-expected.score)<0.001,
+  requireTest(Math.abs(fallback.score-expected.adjustedScore)<0.001,
     'emergency fallback score is reported from the root side perspective');
 
   const damiano='rnbqkbnr/pppp2pp/5p2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3';
