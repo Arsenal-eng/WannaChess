@@ -47,33 +47,42 @@ export function runTacticalCurriculumExam(engine, championParams, candidateParam
       engine.setEvaluationParameters(championParams);
       const history=Array.isArray(drill.history)?drill.history:[];
       const championBest=engine.bestMove(drill.fen,{...limits,history});
-      if(!championBest.move || championBest.depth<limits.depth) {
-        results.push({id:drill.id,category:'inconclusive',reason:'champion-search-incomplete'});
+      // A time/node-limited search still has a useful last fully completed
+      // iteration. Compare all variants at that same depth instead of throwing
+      // away every position that misses the requested maximum depth.
+      const comparisonDepth=championBest.depth||0;
+      if(!championBest.move || comparisonDepth<2) {
+        results.push({id:drill.id,category:'inconclusive',reason:'champion-search-below-minimum-depth',
+          requestedDepth:limits.depth,championDepth:comparisonDepth,nodes:championBest.nodes});
         continue;
       }
       engine.setEvaluationParameters(candidateParams);
-      const candidateBest=engine.bestMove(drill.fen,{...limits,history});
-      if(!candidateBest.move || candidateBest.depth!==championBest.depth) {
+      const candidateBest=engine.bestMove(drill.fen,{
+        ...limits,depth:comparisonDepth,maxDepth:comparisonDepth,history
+      });
+      if(!candidateBest.move || candidateBest.depth!==comparisonDepth) {
         results.push({id:drill.id,category:'inconclusive',candidateMove:candidateBest.move||null,
-          championDepth:championBest.depth,candidateDepth:candidateBest.depth||0,
-          reason:'candidate-search-incomplete'});
+          requestedDepth:limits.depth,championDepth:comparisonDepth,candidateDepth:candidateBest.depth||0,
+          nodes:candidateBest.nodes,reason:'candidate-search-incomplete'});
         continue;
       }
       // Judge the candidate's chosen move using Champion weights at the same
       // root and completed depth. This avoids comparing incompatible eval scales.
       engine.setEvaluationParameters(championParams);
       const candidateUnderChampion=engine.bestMove(drill.fen,{
-        ...limits,depth:championBest.depth,maxDepth:championBest.depth,
+        ...limits,depth:comparisonDepth,maxDepth:comparisonDepth,
         history,searchMoves:[candidateBest.move]
       });
       if(!candidateUnderChampion.move || candidateUnderChampion.depth!==championBest.depth) {
         results.push({id:drill.id,category:'inconclusive',candidateMove:candidateBest.move,
+          requestedDepth:limits.depth,depth:comparisonDepth,nodes:candidateUnderChampion.nodes,
           reason:'restricted-search-incomplete'});
         continue;
       }
       const lossCp=Math.max(0,Math.min(30000,championBest.score-candidateUnderChampion.score));
       results.push({id:drill.id,candidateMove:candidateBest.move,referenceMove:drill.solution,
-        referenceMatch:candidateBest.move===drill.solution,lossCp,depth:championBest.depth,
+        referenceMatch:candidateBest.move===drill.solution,lossCp,depth:comparisonDepth,
+        requestedDepth:limits.depth,nodes:{champion:championBest.nodes,candidate:candidateBest.nodes,reference:candidateUnderChampion.nodes},
         category:lossCp<=50?'solved':lossCp<=100?'partial':'miss',
         motifs:Array.isArray(drill.motifs)?drill.motifs.slice(0,8):[],
         phase:drill.phase||'unknown'});

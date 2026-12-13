@@ -1,12 +1,12 @@
 import { WGE } from './wge.js';
 import { directlyPunishedHangingPiece } from './wge-worker.js';
-import { trainingGameSetup, TRAINING_MAX_PLIES } from './training-game-setup.js';
+import { trainingGameSetup, trainingGameTerminalStatus, TRAINING_MAX_PLIES } from './training-game-setup.js';
 import { createTrainingCandidate, focusParametersForPatterns, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
 import { scoreToCentipawns, parseStockfishInfo, classifyTeacherLoss, calculateTeacherLoss } from './stockfish-teacher.js';
-import { parseTeacherPgn, addTeacherGames, summarizeTeacherLibrary } from './teacher-library.js';
+import { parseTeacherPgn, createTeacherLibrary, addTeacherGames, summarizeTeacherLibrary } from './teacher-library.js';
 import { calculateSprt, sprtCandidateDecision } from './sprt.js';
 import { LEARNING_CORE_VERSION, selectDiverseReviewBatch, buildLearningFocus, reconcileTrainingCandidate, summarizeLearningCoverage } from './learning-core.js';
 import { stockfishMatchSetup, summarizeStockfishMatches, STOCKFISH_MATCH_GAMES, STOCKFISH_MATCH_DEPTH, STOCKFISH_MATCH_MAX_PLIES } from './stockfish-match.js';
@@ -887,6 +887,11 @@ export function runTrainingMemoryTests() {
     pending:[{id:'undefined-g3-p91',fen:WGE.startFEN,move:'e2e4',side:'w',gameNo:3,ply:91,candidateId:null}],
     reviewed:[]
   });
+  const corrupted=createLearningMemory({
+    pending:[null,'invalid',[],{id:'safe-entry',fen:WGE.startFEN,move:'e2e4',side:'w'}],
+    reviewed:[null,'invalid',[]]
+  });
+  const recovered=addLearningPositions(corrupted,[]);
   const cases=[
     ['records valid positions, repetition history and deduplicates stable IDs',memory.pending.length===2&&memory.totals.recorded===2&&memory.pending[0].history.length===1],
     ['returns a bounded FIFO review batch',batch.length===1&&batch[0].id==='g1-p0'],
@@ -895,9 +900,11 @@ export function runTrainingMemoryTests() {
     ['aggregates error patterns and successful tactical motifs separately',summary.topErrorPatterns.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topErrorPatterns.some(x=>x.motif==='pin'&&x.count===1)&&summary.topErrorPatternsByPhase.middlegame.some(x=>x.motif==='hanging-valuable-piece'&&x.count===1)&&summary.topSuccessfulPatterns.some(x=>x.motif==='fork'&&x.count===1)&&summary.successfulPositions===1&&summary.tacticalDrills.some(x=>x.id==='g1-p0'&&x.solution==='d2d4'&&x.motifs.includes('fork')&&x.history.length===1)],
     ['caps pending memory to prevent unbounded state growth',capped.pending.length===500],
     ['repairs legacy undefined IDs without losing positions',legacy.pending.length===1&&!legacy.pending[0].id.startsWith('undefined-')&&legacy.pending[0].candidateId==='legacy-unknown'],
+    ['ignores corrupt non-object entries when restoring training memory',recovered.pending.length===1&&recovered.pending[0].id==='safe-entry'&&recovered.reviewed.length===0],
     ['Stockfish teacher findings override self-review when building drills',
       teacherSummary.teacherReviewed===1&&teacherSummary.teacherCategories.mistake===1&&
       teacherSummary.teacherAverageLossCp===220&&teacherSummary.teacherByActor.candidate.averageLossCp===220&&
+      teacherSummary.teacherByActor.candidate.mistakes===1&&
       teacherSummary.tacticalDrills.some(x=>x.id==='stockfish-teacher-drill'&&
         x.solution==='f5d6'&&x.sourceEngine==='Stockfish 19'&&x.motifs.includes('quiet-development'))&&
       teacherSummary.teacherErrorPatterns.some(x=>x.motif==='fork'&&x.count===1)&&
@@ -972,6 +979,28 @@ export function runTacticalTrainingTests(engine = WGE) {
 }
 
 
+export function runTacticalCurriculumExamCompletionTests(engine = WGE) {
+  const params = engine.getEvaluationParameters();
+  const drill = {
+    id: 'exam-budget-regression',
+    fen: 'r3k3/pp3rpp/2p1bn2/2Ppp3/4P3/4K3/PPQ1B1PP/RN5R w q - 6 15',
+    solution: 'e3d2', solutionLine: ['e3d2'],
+    motifs: ['positional-refutation'], phase: 'middlegame', lossCp: 190
+  };
+  const result = runTacticalCurriculumExam(engine, params, params, [drill], {
+    depth: 3, maxDepth: 3, maxNodes: 100000, timeMs: 5000,
+    useBook: false, fastMode: true, maxPositions: 1
+  });
+  requireTest(result.completed === 1,
+    'tactical curriculum exam completes a same-parameter comparison at a fully searched depth; result=' + JSON.stringify(result.results[0]));
+  requireTest(result.results[0].depth >= 2,
+    'tactical curriculum exam rejects one-ply comparisons and uses at least two completed plies');
+  return { passed: true, checks: [
+    'tactical curriculum exam completes a same-parameter reference comparison',
+    'tactical curriculum exam rejects one-ply comparisons and uses at least two completed plies'
+  ], sample: result.results[0] };
+}
+
 export function runAdaptiveCurriculumTests(engine = WGE) {
   const drills=[
     {id:'fork-a',fen:'4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1',solution:'f5d6',motifs:['fork'],phase:'middlegame',lossCp:250},
@@ -984,7 +1013,7 @@ export function runAdaptiveCurriculumTests(engine = WGE) {
   const exam=runTacticalCurriculumExam(engine,params,params,[{
     id:'exam-fork',fen:'4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1',
     solution:'f5d6',motifs:['fork'],phase:'middlegame'
-  }],{depth:1,maxDepth:1,maxNodes:30000,timeMs:2500,useBook:false,fastMode:true});
+  }],{depth:2,maxDepth:2,maxNodes:30000,timeMs:2500,useBook:false,fastMode:true});
   const restored=JSON.stringify(engine.getEvaluationParameters())===JSON.stringify(params);
   const cases=[
     ['selects a bounded curriculum with unique drill IDs',curriculum.length===3&&new Set(curriculum.map(x=>x.id)).size===3],
@@ -1080,6 +1109,12 @@ export function runTeacherLibraryTests(engine = WGE) {
   const library=addTeacherGames(addTeacherGames(null,mittens.games),torch.games);
   const duplicate=addTeacherGames(library,mittens.games);
   const summary=summarizeTeacherLibrary(duplicate);
+  const corrupted=createTeacherLibrary({games:[
+    null,{id:'corrupt-game',source:'Mittens',positions:[null,'invalid',{}]}
+  ]});
+  const recovered=addTeacherGames(null,[
+    {id:'corrupt-add',source:'Torch',positions:[null,'invalid',{}]}
+  ]);
   const cases=[
     ['imports Mittens PGN and resolves SAN to legal UCI moves',mittens.games.length===1&&mittens.games[0].source==='Mittens'&&mittens.positions.length===5&&mittens.positions[0].move==='e2e4'],
     ['imports Torch as Black without confusing the opponent side',torch.games.length===1&&torch.games[0].source==='Torch'&&torch.positions.length===3&&torch.positions[0].move==='g8f6'],
@@ -1087,7 +1122,8 @@ export function runTeacherLibraryTests(engine = WGE) {
     ['honors PGN SetUp/FEN headers for non-standard starting positions',customFen.games.length===1&&customFen.positions.length===2&&customFen.positions[0].fen===customStart&&customFen.positions[0].move==='g1f3'],
     ['rejects games with no identifiable teacher rather than guessing',invalid.games.length===0&&invalid.errors.length===1],
     ['deduplicates teacher games and keeps source-separated style summaries',duplicate.games.length===2&&summary.sources.Mittens.games===1&&summary.sources.Torch.games===1&&summary.positions===8],
-    ['records phase metadata for every imported teacher move',mittens.positions.every(item=>['opening','middlegame','endgame'].includes(item.phase))&&summary.sources.Mittens.phases.opening===5]
+    ['records phase metadata for every imported teacher move',mittens.positions.every(item=>['opening','middlegame','endgame'].includes(item.phase))&&summary.sources.Mittens.phases.opening===5],
+    ['sanitizes corrupt teacher-library entries before aggregation',corrupted.games.length===1&&corrupted.games[0].positions.length===1&&summarizeTeacherLibrary(corrupted).positions===1&&recovered.games[0].positions.length===1]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),summary};
@@ -1274,6 +1310,39 @@ export function runMinorPieceComparisonTests(engine = WGE) {
     colors:{light:colors.lightSquareBishopScore,dark:colors.darkSquareBishopScore},deployment}};
 }
 
+export function runRandomizedPositionIntegrityTests(engine = WGE) {
+  let seed = 0x51f15e;
+  const nextRandom = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed;
+  };
+  let positions = 0, plies = 0;
+  for (let game = 0; game < 4; game++) {
+    let fen = engine.startFEN;
+    for (let ply = 0; ply < 100; ply++) {
+      const parsed = engine.position(fen);
+      requireTest(engine.toFEN(parsed) === fen,
+        'random walk FEN parse/serialize round-trips at game ' + game + ', ply ' + ply);
+      const legal = engine.legalMoves(parsed);
+      const unique = new Set(legal.map(move => move.uci));
+      requireTest(unique.size === legal.length,
+        'random walk legal move generator emits no duplicate UCI moves');
+      positions++;
+      if (!legal.length) break;
+      const selected = legal[nextRandom() % legal.length];
+      const next = engine.play(fen, selected.uci);
+      requireTest(!!next,
+        'random walk accepts generated legal move ' + selected.uci);
+      const nextFen = engine.toFEN(next);
+      requireTest(engine.toFEN(engine.position(nextFen)) === nextFen,
+        'random walk next position round-trips after ' + selected.uci);
+      fen = nextFen;
+      plies++;
+    }
+  }
+  return { passed: true, games: 4, positions, plies, seed };
+}
+
 export function runLegalMoveUndoTests(engine=WGE) {
   const fixtures=[
     ['start',engine.startFEN],
@@ -1394,6 +1463,50 @@ export function runQueenSafetyRegressionTests(engine=WGE) {
     'safety audit confirms the queen can be legally captured and records the exchange gain');
   return {passed:true,move:result.move,depth:result.depth,nodes:result.nodes,
     queenMoveSafety,queenHanging:report.white.vulnerable.find(piece=>piece.square==='f6')};
+}
+
+export function runWGEArenaBlunderRegressionTests(engine=WGE) {
+  const replay=sequence=>{
+    let fen=engine.startFEN;
+    for(const move of sequence) {
+      const next=engine.play(fen,move);
+      requireTest(!!next,'WGE Arena PGN replay move is legal: '+move);
+      fen=engine.toFEN(next);
+    }
+    return fen;
+  };
+  const arenaLimits={
+    depth:4,maxDepth:4,maxNodes:180000,timeMs:3500,
+    useBook:false,allowClaimDraw:true
+  };
+  const beforeRxh2=replay([
+    'd2d4','g8f6','c2c4','d7d6','g1f3','c8d7','b1c3','h7h6',
+    'e2e4','f6e4','c3e4','f7f5','e4d6','e7d6','c1g5','h6g5',
+    'f3g5','d8g5','d4d5','d7a4','d1a4','e8f7','f2f4','g5f4','g2g3'
+  ]);
+  const rookBlunder=engine.bestMove(beforeRxh2,arenaLimits);
+  requireTest(rookBlunder.depth>=1,
+    'recorded-game Rxh2 position completes a real search iteration');
+  requireTest(rookBlunder.move!=='h8h2',
+    'WGE Arena avoids Rxh2 while its queen on f4 is en prise to g3xf4');
+
+  const beforeQxd6=replay([
+    'd2d4','g8f6','c2c4','d7d6','g1f3','c8d7','b1c3','h7h6',
+    'e2e4','f6e4','c3e4','f7f5','e4d6','e7d6','c1g5','h6g5',
+    'f3g5','d8g5','d4d5','d7a4','d1a4','e8f7','f2f4','g5f4',
+    'g2g3','h8h2','g3f4','h2h1','e1d2','h1h2','d2e3','h2b2',
+    'a4a3','b2h2','a1e1','b8d7','e1e2','a8e8','e3d2','h2e2',
+    'f1e2','a7a6'
+  ]);
+  const queenBlunder=engine.bestMove(beforeQxd6,arenaLimits);
+  requireTest(queenBlunder.depth>=1,
+    'recorded-game Qxd6 position completes a real search iteration');
+  requireTest(queenBlunder.move!=='a3d6',
+    'WGE Arena avoids Qxd6 when Bxd6 wins the queen');
+  return {passed:true,rookBlunder:{move:rookBlunder.move,depth:rookBlunder.depth,
+    nodes:rookBlunder.nodes,score:rookBlunder.score},
+    queenBlunder:{move:queenBlunder.move,depth:queenBlunder.depth,
+    nodes:queenBlunder.nodes,score:queenBlunder.score}};
 }
 
 export function runRecordedGameTacticalSafetyTests(engine=WGE) {
@@ -1590,6 +1703,22 @@ export function runTacticalOrderingSafetyTests(engine=WGE) {
   return {passed:true,diagnostic};
 }
 
+export function runSearchNodeBudgetTests(engine = WGE) {
+  const result = engine.bestMove(engine.startFEN, {
+    depth: 10, maxDepth: 10, maxNodes: 10000, timeMs: 10000,
+    useBook: false, fastMode: true
+  });
+  const legal = engine.legalMoves(engine.startFEN).some(move => move.uci === result.move);
+  const cases = [
+    ['hard node budget is never exceeded, including the rejected tick', result.nodes <= 10000],
+    ['interrupted search still returns a legal fallback move', legal]
+  ];
+  for (const [name, passed] of cases) requireTest(passed, name);
+  return { passed: true, checks: cases.map(([name]) => name), sample: {
+    nodes: result.nodes, depth: result.depth, move: result.move
+  }};
+}
+
 export function runPruningDiagnosticsTests(engine = WGE) {
   const fen='r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P4/2PBPN2/PP3PPP/R1BQ1RK1 w - - 0 9';
   const result=engine.bestMove(fen,{
@@ -1632,6 +1761,25 @@ export function runBoundedCheckExtensionTests(engine = WGE) {
   }};
 }
 
+export function runTrainingTerminalStatusTests(engine = WGE) {
+  const start = engine.startFEN;
+  const half50 = start.replace(' 0 1', ' 100 51');
+  const half75 = start.replace(' 0 1', ' 150 76');
+  const bareKings = '7k/8/8/8/8/8/8/7K w - - 0 1';
+  const mate75 = '7k/6Q1/6K1/8/8/8/8/8 b - - 150 1';
+  const cases = [
+    ['ordinary training position continues', trainingGameTerminalStatus(engine, start, []) === null],
+    ['training auto-claims threefold repetition', trainingGameTerminalStatus(engine, start, [start, start]) === 'claimed-threefold-repetition'],
+    ['training auto-claims the fifty-move draw', trainingGameTerminalStatus(engine, half50, []) === 'claimed-fifty-move-rule'],
+    ['training stops on automatic fivefold repetition', trainingGameTerminalStatus(engine, start, [start, start, start, start]) === 'fivefold-repetition'],
+    ['training stops on the automatic seventy-five-move draw', trainingGameTerminalStatus(engine, half75, []) === 'seventy-five-move-rule'],
+    ['training recognizes dead positions', trainingGameTerminalStatus(engine, bareKings, []) === 'insufficient-material'],
+    ['checkmate takes precedence over the seventy-five-move rule', trainingGameTerminalStatus(engine, mate75, []) === 'checkmate']
+  ];
+  for (const [name, passed] of cases) requireTest(passed, name);
+  return { passed: true, checks: cases.map(([name]) => name) };
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     damianoDefenseTrap: runDamianoDefenseTrapTests(engine),
@@ -1663,11 +1811,13 @@ export function runAllWGETests(engine = WGE) {
     minorPieceComparison: runMinorPieceComparisonTests(engine),
     openingMinorPiecePlacement: runOpeningMinorPiecePlacementTests(engine),
     searchAttackMap: runSearchAttackMapTests(engine),
+    randomizedPositionIntegrity: runRandomizedPositionIntegrityTests(engine),
     legalMoveUndo: runLegalMoveUndoTests(engine),
     rootAuditBudget: runRootAuditBudgetTests(engine),
     preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
     queenSafetyRegression: runQueenSafetyRegressionTests(engine),
     recordedGameTacticalSafety: runRecordedGameTacticalSafetyTests(engine),
+    wgeArenaBlunderRegression: runWGEArenaBlunderRegressionTests(engine),
     defensiveStructureMoveAudit: runDefensiveStructureMoveAuditTests(engine),
     branchingLegalExchange: runBranchingLegalExchangeTests(engine),
     legalTacticalSafety: runLegalTacticalSafetyTests(engine),
@@ -1675,6 +1825,7 @@ export function runAllWGETests(engine = WGE) {
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
     prophylacticThreatForecast: runProphylacticThreatForecastTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
+    trainingTerminalStatus: runTrainingTerminalStatusTests(engine),
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
@@ -1683,6 +1834,7 @@ export function runAllWGETests(engine = WGE) {
     tacticalMotifRecognition: runTacticalMotifRecognitionTests(engine),
     tacticalMotifSearchIntegration: runTacticalMotifSearchIntegrationTests(engine),
      tacticalTraining: runTacticalTrainingTests(engine),
+    tacticalCurriculumExamCompletion: runTacticalCurriculumExamCompletionTests(engine),
     adaptiveCurriculum: runAdaptiveCurriculumTests(engine),
     stockfishTeacher: runStockfishTeacherTests(),
     stockfishMatchMetrics: runStockfishMatchMetricTests(),
@@ -1694,6 +1846,7 @@ export function runAllWGETests(engine = WGE) {
     rootScoreIsolation: runRootScoreIsolationTests(engine),
     interruptedSearchFallback: runInterruptedSearchFallbackTests(engine),
     boundedCheckExtensions: runBoundedCheckExtensionTests(engine),
+    searchNodeBudget: runSearchNodeBudgetTests(engine),
     pruningDiagnostics: runPruningDiagnosticsTests(engine)
   };
 }

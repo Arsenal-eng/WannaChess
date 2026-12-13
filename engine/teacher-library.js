@@ -200,7 +200,10 @@ export function createTeacherLibrary(input={}) {
     const id=String(game.id||'');
     if(!id||known.has(id))continue;
     known.add(id);
-    clean.push({...game,source,positions:game.positions.slice(0,250)});
+    const positions=game.positions
+      .filter(item=>item&&typeof item==='object'&&!Array.isArray(item))
+      .slice(0,250);
+    clean.push({...game,source,positions});
   }
   return {schemaVersion:1,updatedAt:input.updatedAt||null,games:clean};
 }
@@ -210,9 +213,11 @@ export function addTeacherGames(libraryInput,games) {
   const known=new Set(library.games.map(game=>game.id));
   for(const game of games||[]) {
     if(!game||!normalizeTeacherSource(game.source)||!Array.isArray(game.positions))continue;
-    if(!game.id||known.has(game.id))continue;
-    library.games.push(game);
-    known.add(game.id);
+    const normalized=createTeacherLibrary({games:[game]});
+    const clean=normalized.games[0];
+    if(!clean||!clean.id||known.has(clean.id))continue;
+    library.games.push(clean);
+    known.add(clean.id);
   }
   library.games=library.games.slice(-500);
   library.updatedAt=new Date().toISOString();

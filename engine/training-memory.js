@@ -6,8 +6,10 @@ export const LEARNING_MEMORY_LIMIT = 500;
 export const LEARNING_REVIEW_LIMIT = 1000;
 
 function normalizeEntries(items, bucket, limit) {
-  return (Array.isArray(items) ? items.slice(-limit) : []).map((item, index) => {
-    if (!item || typeof item !== 'object') return item;
+  const valid = Array.isArray(items)
+    ? items.filter(item => item && typeof item === 'object' && !Array.isArray(item))
+    : [];
+  return valid.slice(-limit).map((item, index) => {
     const id = typeof item.id === 'string' ? item.id : '';
     if (!id || id.startsWith('undefined-')) {
       return {
@@ -163,7 +165,11 @@ export function summarizeLearningMemory(memoryInput) {
       stats.scored++;
       stats.lossTotal += item.teacher.lossCp;
     }
-    if (Object.hasOwn(stats,item.teacher.category)) stats[item.teacher.category]++;
+    const categoryKey = {
+      blunder:'blunders', mistake:'mistakes',
+      inaccuracy:'inaccuracies', sound:'sound'
+    }[item.teacher.category];
+    if (categoryKey) stats[categoryKey]++;
   }
   for (const stats of Object.values(teacherByActor)) {
     stats.averageLossCp = stats.scored ? Math.round(stats.lossTotal/stats.scored) : null;

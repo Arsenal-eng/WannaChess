@@ -4,15 +4,24 @@ on:
   push:
     paths:
       - "engine/**"
+      - "index.html"
+      - "wge.html"
+      - "sw.js"
       - ".github/workflows/wge-tests.yml"
   pull_request:
     paths:
       - "engine/**"
+      - "index.html"
+      - "wge.html"
+      - "sw.js"
       - ".github/workflows/wge-tests.yml"
   workflow_dispatch:
 
 jobs:
   wge-tests:
+    # Same-repository PRs are already tested by the matching push event.
+    # Avoid running the expensive search matrix twice for one commit.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -21,25 +30,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check autonomous trainer and Stockfish teacher syntax
+      - name: Check all JavaScript and inline app scripts
         run: |
-          node --check engine/wge.js
-          node --check engine/wge-worker.js
-          node --check engine/wge-training-worker.js
-          node --check engine/autonomous-trainer.js
-          node --check engine/learning-core.js
-          node --check engine/training-candidate.js
-          node --check engine/training-game-setup.js
-          node --check engine/training-curriculum.js
-          node --check engine/tactical-training.js
-          node --check engine/stockfish-match.js
-          node --check engine/stockfish-teacher.js
-          node --check engine/teacher-library.js
-          node --check engine/import-teacher-pgn.js
-          node --check engine/benchmark.js
-          node --check engine/sprt.js
+          find . -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+          node --check sw.js
+          node engine/check-inline-scripts.mjs
+          node engine/check-service-worker-cache.mjs
       - name: Test Stockfish worker bridge fallback and readiness
         run: node engine/stockfish-bridge-tests.js
+      - name: Test tactical curriculum exam accounting
+        run: node engine/training-curriculum-tests.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
       - name: Run bounded search benchmark (8 positions, depth 4 / 2.5 s each)

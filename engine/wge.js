@@ -1109,6 +1109,9 @@ function makeNull(p) {
   return n;
 }
 function searchTick(ctx) {
+  // Enforce the node ceiling before incrementing. The old code counted the
+  // rejected tick and reported maxNodes + 1 even though that node was not searched.
+  if(ctx.nodes >= ctx.maxNodes) throw new Error('WGE_SEARCH_LIMIT');
   ctx.nodes++;
   if(ctx.onProgress && (ctx.nodes===1 || (ctx.nodes & 511)===0)) {
     ctx.onProgress({nodes:ctx.nodes,depth:ctx.depth||0});
@@ -1116,7 +1119,7 @@ function searchTick(ctx) {
   // Check the wall-clock budget every 128 nodes rather than every 1024.
   // Expensive move generation/evaluation can otherwise overshoot short limits
   // by a noticeable amount before the search notices its deadline.
-  if(ctx.nodes > ctx.maxNodes || ((ctx.nodes & 127) === 0 && Date.now() >= ctx.deadline)) {
+  if((ctx.nodes & 127) === 0 && Date.now() >= ctx.deadline) {
     throw new Error('WGE_SEARCH_LIMIT');
   }
 }
