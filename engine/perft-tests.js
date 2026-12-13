@@ -1461,10 +1461,10 @@ export function runTacticalChainAuditTests(engine=WGE) {
 export function runDamianoDefenseTrapTests(engine=WGE) {
   const fen='rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
   const audit=engine.analyzeOpeningTrap(fen,'f7f6');
-  let current=fen,lineLegal=!!audit;
+  let current=fen,lineLegal=!!audit,failedMove=null;
   for(const move of (audit?.line||[])) {
     const next=engine.play(current,move);
-    if(!next){lineLegal=false;break;}
+    if(!next){lineLegal=false;failedMove={move,fen:current};break;}
     current=engine.toFEN(next);
   }
   const searched=engine.bestMove(fen,{
@@ -1474,7 +1474,7 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
   const integrated=searched.rootOpeningTrapDiagnostics?.find(item=>item.move==='f7f6');
   const cases=[
     ['recognizes the Damiano Defense refutation after ...f6',!!audit&&audit.name==='Damiano Defense tactical refutation'],
-    ['verifies the complete legal Nxe5-fxe5-Qh5+ line',lineLegal&&audit?.line?.length===7],
+    ['verifies the complete legal Nxe5-fxe5-Qh5+ line '+JSON.stringify({failedMove,line:audit?.line}),lineLegal&&audit?.line?.length===7],
     ['confirms the final queen captures the h8 rook',lineLegal&&current.split(' ')[0].split('/')[0].endsWith('Q')&&audit.line.at(-1)==='e5h8'],
     ['assigns a serious tactical penalty to ...f6',!!audit&&audit.penaltyCp>=600&&audit.verdict==='major-tactical-refutation'],
     ['integrates the opening-trap penalty into root search',!!integrated&&integrated.penaltyCp>=600],
