@@ -988,16 +988,16 @@ export function runTacticalCurriculumExamCompletionTests(engine = WGE) {
     motifs: ['positional-refutation'], phase: 'middlegame', lossCp: 190
   };
   const result = runTacticalCurriculumExam(engine, params, params, [drill], {
-    depth: 3, maxDepth: 3, maxNodes: 65000, timeMs: 1200,
+    depth: 3, maxDepth: 3, maxNodes: 100000, timeMs: 5000,
     useBook: false, fastMode: true, maxPositions: 1
   });
   requireTest(result.completed === 1,
     'tactical curriculum exam completes a same-parameter comparison at a fully searched depth');
-  requireTest(result.results[0].depth >= 1,
-    'tactical curriculum exam compares positions at a completed equal depth');
+  requireTest(result.results[0].depth >= 2,
+    'tactical curriculum exam rejects one-ply comparisons and uses at least two completed plies');
   return { passed: true, checks: [
     'tactical curriculum exam completes a same-parameter reference comparison',
-    'tactical curriculum exam compares positions at a completed equal depth'
+    'tactical curriculum exam rejects one-ply comparisons and uses at least two completed plies'
   ], sample: result.results[0] };
 }
 
