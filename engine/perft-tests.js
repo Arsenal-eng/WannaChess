@@ -1133,7 +1133,7 @@ export function runRootScoreIsolationTests(engine=WGE) {
   requireTest(engine.analyzeImmediateMateReply(mateInOne)==='d8h4'&&
     engine.analyzeImmediateMateReply(mateInOne.replace('0 2','100 2'))===null&&
     engine.analyzeImmediateMateReply(mateInOne,[mateInOne,mateInOne])===null,
-    'immediate mate audit respects 50-move and threefold draw claims');
+    'immediate mate audit respects 50-move and threefold draw claims; diagnostics='+JSON.stringify({normal:engine.analyzeImmediateMateReply(mateInOne),fifty:engine.analyzeImmediateMateReply(mateInOne.replace('0 1','100 1')),repetition:engine.analyzeImmediateMateReply(mateInOne,[mateInOne,mateInOne]),blackMoves:engine.legalMoves(mateInOne).map(x=>x.uci),after:engine.play(mateInOne,'d8h4')&&engine.legalMoves(engine.toFEN(engine.play(mateInOne,'d8h4'))).map(x=>x.uci)}));
   const claimableLoss='3qk3/8/8/8/8/8/8/4K3 w - - 100 1';
   const claimed=engine.bestMove(claimableLoss,{
     depth:1,maxDepth:1,maxNodes:30000,timeMs:900,useBook:false,
