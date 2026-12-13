@@ -1,6 +1,6 @@
 import { WGE } from './wge.js';
 import { directlyPunishedHangingPiece } from './wge-worker.js';
-import { trainingGameSetup, TRAINING_MAX_PLIES } from './training-game-setup.js';
+import { trainingGameSetup, trainingGameTerminalStatus, TRAINING_MAX_PLIES } from './training-game-setup.js';
 import { createTrainingCandidate, focusParametersForPatterns, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
@@ -1632,6 +1632,25 @@ export function runBoundedCheckExtensionTests(engine = WGE) {
   }};
 }
 
+export function runTrainingTerminalStatusTests(engine = WGE) {
+  const start = engine.startFEN;
+  const half50 = start.replace(' 0 1', ' 100 51');
+  const half75 = start.replace(' 0 1', ' 150 76');
+  const bareKings = '7k/8/8/8/8/8/8/7K w - - 0 1';
+  const mate75 = '7k/6Q1/6K1/8/8/8/8/8 b - - 150 1';
+  const cases = [
+    ['ordinary training position continues', trainingGameTerminalStatus(engine, start, []) === null],
+    ['training auto-claims threefold repetition', trainingGameTerminalStatus(engine, start, [start, start]) === 'claimed-threefold-repetition'],
+    ['training auto-claims the fifty-move draw', trainingGameTerminalStatus(engine, half50, []) === 'claimed-fifty-move-rule'],
+    ['training stops on automatic fivefold repetition', trainingGameTerminalStatus(engine, start, [start, start, start, start]) === 'fivefold-repetition'],
+    ['training stops on the automatic seventy-five-move draw', trainingGameTerminalStatus(engine, half75, []) === 'seventy-five-move-rule'],
+    ['training recognizes dead positions', trainingGameTerminalStatus(engine, bareKings, []) === 'insufficient-material'],
+    ['checkmate takes precedence over the seventy-five-move rule', trainingGameTerminalStatus(engine, mate75, []) === 'checkmate']
+  ];
+  for (const [name, passed] of cases) requireTest(passed, name);
+  return { passed: true, checks: cases.map(([name]) => name) };
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     damianoDefenseTrap: runDamianoDefenseTrapTests(engine),
@@ -1675,6 +1694,7 @@ export function runAllWGETests(engine = WGE) {
     twoPlySafetyAudit: runTwoPlySafetyAuditTests(engine),
     prophylacticThreatForecast: runProphylacticThreatForecastTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
+    trainingTerminalStatus: runTrainingTerminalStatusTests(engine),
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
