@@ -2229,63 +2229,40 @@ function tacticalMotifAudit(before,after,move) {
 }
 function tacticalMoveOrderBonus(p,m,child) {
   const side=p.turn, foe=enemy(side);
-  const moved=m.promo?(side==='w'?m.promo.toUpperCase():m.promo):p.board[m.from];
-  let targets=0, discovered=0;
-  // Direct forks by the moved piece: count attacked high-value enemy units.
+  const moved=child.board[m.to];
+  if(moved==='.')return 0;
+  // Ordering only: count newly created LEGAL attacks, not geometric attacks.
+  // A protected target is not automatically a winning fork. Its exchange
+  // value and the opponent's replies are left to the search.
+  let direct=0,discovered=0,kingAttack=false;
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
-    const target=child.board[sq];
-    if(target==='.'||colorOf(target)!==foe)continue;
-    const type=target.toLowerCase();
-    if(type!=='k'&&VALUES[type]<300)continue;
-    if(pieceAttacksSquare(child.board,m.to,sq,moved))targets++;
-  }
-  // A move can uncover a rook/bishop/queen battery behind its origin square.
-  for(const d of [...BISHOP,...ROOK]) {
-    let sliderSq=m.from+d;
-    while(inside(sliderSq)&&child.board[sliderSq]==='.')sliderSq+=d;
-    if(!inside(sliderSq))continue;
-    const slider=child.board[sliderSq];
-    if(slider==='.'||colorOf(slider)!==side)continue;
-    const type=slider.toLowerCase();
-    const diagonal=BISHOP.includes(d);
-    if(!(type==='q'||(diagonal&&type==='b')||(!diagonal&&type==='r')))continue;
-    let targetSq=m.from-d;
-    while(inside(targetSq)&&child.board[targetSq]==='.')targetSq-=d;
-    if(!inside(targetSq))continue;
-    const target=child.board[targetSq];
-    if(target!=='.'&&colorOf(target)===foe&&
-       (target.toLowerCase()==='k'||VALUES[target.toLowerCase()]>=300)&&
-       pieceAttacksSquare(child.board,sliderSq,targetSq,slider))discovered++;
-  }
-  let highValueTargets=0,attacksKing=false;
-  for(let sq=0;sq<128;sq++) {
-    if(!inside(sq)){sq+=7;continue;}
-    const target=child.board[sq];
-    if(target==='.'||colorOf(target)!==foe)continue;
-    if(target.toLowerCase()==='k') {
-      if(pieceAttacksSquare(child.board,m.to,sq,moved))attacksKing=true;
-    } else if(VALUES[target.toLowerCase()]>=300&&pieceAttacksSquare(child.board,m.to,sq,moved)) {
-      highValueTargets++;
+    const victim=child.board[sq];
+    if(victim==='.'||colorOf(victim)!==foe)continue;
+    const type=victim.toLowerCase(),value=VALUES[type]||0;
+    if(type==='k') {
+      if(legalAttackersTo(child,sq,side).some(a=>a.square===m.to))kingAttack=true;
+      continue;
     }
+    if(value<300)continue;
+    const attackers=legalAttackersTo(child,sq,side);
+    if(!attackers.length)continue;
+    const wasAttacked=legalAttackersTo(p,sq,side).length>0;
+    if(wasAttacked)continue;
+    if(attackers.some(a=>a.square===m.to))direct++;
+    else discovered++;
   }
-  // Fork bonuses require a genuine multi-target motif, not merely one attack.
-  let bonus=attacksKing&&highValueTargets?30000:highValueTargets>=2?26000:targets>=3?9000:0;
-  if(discovered)bonus+=Math.min(2,discovered)*18000;
-  // Reward a newly-created absolute/relative pin, but leave its value to search.
+  // Small ordering nudges only. No tactical motif can outweigh a sound
+  // capture, TT/PV move, or ordinary search evidence merely by looking flashy.
+  let bonus=0;
+  if(kingAttack&&direct)bonus+=900;
+  if(direct>=2)bonus+=Math.min(1200,(direct-1)*600);
+  if(discovered)bonus+=Math.min(700,discovered*350);
+  // A pin is a candidate until search proves it restricts a valuable target.
+  // Keep it deliberately modest because pin detection includes relative pins.
   const pins=newlyCreatedPins(p,child,side);
-  if(pins)bonus+=Math.min(2,pins)*12000;
-  // Quiet Zwischenzug-style counter-threats against a queen or rook.
-  if(p.board[m.to]==='.'&&!m.promo&&createsForcingThreat(p,child,side))bonus+=16000;
-  // Deflection/overload candidates: the move attacks a sole defender of an
-  // already-attacked high-value enemy piece. Search verifies the reply. 
-  bonus+=deflectionThreatBonus(p,child,side);
-  // Reward a valuable piece escaping an actual attack, but never override
-  // captures or a principal-variation move merely for moving away.
-  const movingType=p.board[m.from].toLowerCase();
-  if(VALUES[movingType]>=300&&attacked(p,m.from,foe)&&
-     !attacked(child,m.to,foe))bonus+=9000;
-  return bonus;
+  if(pins)bonus+=Math.min(250,pins*125);
+  return Math.min(2200,bonus);
 }
 function checkingPieces(p, color=p.turn) {
   const king=kingSquare(p,color), by=enemy(color), found=[];
