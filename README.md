@@ -1,5 +1,14 @@
 # WannaChess
 
+## WGE 0.82.0 · Chess-rule and analysis correctness
+
+- Search can explicitly claim threefold and 50-move draws, while preferring a searched win; the trainer no longer auto-draws every claimable position.
+- Repetition identity checks whether en-passant is actually legal, including pinned-pawn cases. K+NN versus a bare king is recognized as dead material.
+- Move generation never emits a capture of the opposing king.
+- Move review and sacrifice analysis retain prior game history for repetition-aware scoring and continuations.
+- Local self-play stops on terminal positions and uses the same optional draw-claim logic.
+- Regression tests cover draw claims, dead material, en-passant repetition and king-capture exclusion.
+
 ## WGE 0.81.0 · Tactical ordering and analysis parity
 
 - Move review now runs with `fastMode:false`, matching the live engine's tactical and root safety checks.
