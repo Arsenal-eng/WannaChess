@@ -2705,6 +2705,36 @@ function quickPositionSafetyProfile(p,side) {
   }
   return {risk,items};
 }
+function fastRootExistingThreatAudit(before,after,side) {
+  const foe=enemy(side), unresolvedExistingExposure=[];
+  let unresolvedExistingRisk=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=before.board[sq];
+    if(pc==='.'||colorOf(pc)!==side||!['n','b','r','q'].includes(pc.toLowerCase()))continue;
+    const value=VALUES[pc.toLowerCase()]||0;
+    if(!legalAttackersTo(before,sq,foe).length)continue;
+    // Moving the threatened piece, taking its attacker, or adding enough
+    // defenders resolves the immediate danger. Otherwise keep a root penalty.
+    if(after.board[sq]!==pc)continue;
+    const attackers=legalAttackersTo(after,sq,foe);
+    if(!attackers.length)continue;
+    const defenders=legalDefendersOf(after,sq,side);
+    if(defenders.length>attackers.length)continue;
+    const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
+    const risk=Math.round(value*(defenders.length?0.34:0.62));
+    unresolvedExistingExposure.push({square:sqName(sq),piece:pc.toLowerCase(),
+      value,risk,attackers,defenders,leastAttacker});
+    unresolvedExistingRisk+=risk;
+  }
+  const unresolvedExposurePenaltyCp=Math.min(1800,Math.round(unresolvedExistingRisk*1.35));
+  return {beforeRisk:unresolvedExistingRisk,afterRisk:unresolvedExistingRisk,
+    newlyExposedAfterMove:[],addedRisk:0,unresolvedExistingExposure,
+    unresolvedExistingRisk,unresolvedExposurePenaltyCp,newlyOverloadedDefenders:[],
+    dependencyPenaltyCp:0,exposurePenaltyCp:0,
+    penaltyCp:unresolvedExposurePenaltyCp,
+    penalty:Math.min(90000,unresolvedExistingRisk*48)};
+}
 function quickRootSafetyAudit(p,child,side,ctx) {
   const before=ctx.rootQuickSafetyBaseline||
     (ctx.rootQuickSafetyBaseline=quickPositionSafetyProfile(p,side));
@@ -2797,7 +2827,9 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     // may simplify deeper ordering, but it must not ignore a queen already en prise.
     if(!ctx.rootQuickSafetyCache)ctx.rootQuickSafetyCache=new Map();
     if(!ctx.rootQuickSafetyCache.has(uci(m))) {
-      const audit=quickRootSafetyAudit(p,child,p.turn,ctx);
+      const audit=ctx.fastMode?
+        fastRootExistingThreatAudit(p,child,p.turn):
+        quickRootSafetyAudit(p,child,p.turn,ctx);
       ctx.rootQuickSafetyCache.set(uci(m),audit);
       if(ctx.rootQuickSafetyDiagnostics&&audit.penalty)
         ctx.rootQuickSafetyDiagnostics.set(uci(m),{move:uci(m),...audit});
