@@ -2624,7 +2624,11 @@ function quickRootSafetyAudit(p,child,side,ctx) {
 }
 function rootQuickSafetyExtension(audit,depth) {
   if(!audit||depth<1||depth>4)return 0;
-  return (audit.newlyExposedAfterMove||[]).some(item=>item.value>=300&&item.risk>=150)?1:0;
+  const valuableExposure=(audit.newlyExposedAfterMove||[])
+    .some(item=>item.value>=300&&item.risk>=150);
+  const overloadedDependency=(audit.newlyOverloadedDefenders||[]).length>0&&
+    (audit.dependencyPenaltyCp||0)>=100;
+  return valuableExposure||overloadedDependency?1:0;
 }
 function openingMinorDevelopmentBonus(before,after,move) {
   if(!isOpeningPhase(before))return 0;
@@ -2932,6 +2936,8 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
         newlyExposed:(quickSafetyAudit.newlyExposedAfterMove||[]).map(item=>({
           square:item.square,piece:item.piece,value:item.value,risk:item.risk
         })),
+        newlyOverloadedDefenders:quickSafetyAudit.newlyOverloadedDefenders||[],
+        dependencyPenaltyCp:quickSafetyAudit.dependencyPenaltyCp||0,
         immediateRisk:quickSafetyAudit.afterRisk||0,
         beforeRisk:quickSafetyAudit.beforeRisk||0,
         auditType:'quick-immediate-exposure'
@@ -3371,7 +3377,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.74.0', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.74.1', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
