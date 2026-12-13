@@ -28,12 +28,13 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     {depth:4,maxDepth:4,maxNodes:300000,timeMs:8500},
     {depth:5,maxDepth:5,maxNodes:480000,timeMs:10500}
   ];
+  const history=Array.isArray(options.history)?options.history:[];
   let best=null, played=null, tierUsed=0;
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
     const limits=tiers[tier];
-    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false});
-    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,searchMoves:[uci]});
+    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history});
+    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci]});
 
     // Never compare scores from different completed depths. If either search
     // stopped early, retry both at the same completed depth with the stronger
@@ -41,8 +42,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     const commonDepth=Math.min(best.depth,played.depth);
     if(commonDepth>=3 && best.depth!==played.depth) {
       const matched={...limits,depth:commonDepth,maxDepth:commonDepth};
-      best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false});
-      played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,searchMoves:[uci]});
+      best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history});
+      played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci]});
     }
     if(best.depth>=limits.depth && best.depth===played.depth) break;
     // If both searches only reached depth 3, continue to the larger budget tier.
@@ -90,7 +91,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   detail+=(isPreliminary?' Предварительная оценка.':'')+' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
-      {depth:5,timeMs:8500,maxNodes:300000,useBook:false,fastMode:false});
+      {depth:5,timeMs:8500,maxNodes:300000,useBook:false,fastMode:false,history});
     if(sacrifice && sacrifice.label==='brilliant-candidate' &&
        sacrifice.materialLossCp>=300 && sacrifice.sacrificeCp>=300 &&
        sacrifice.searchVsBaselineCp>=-20) {
