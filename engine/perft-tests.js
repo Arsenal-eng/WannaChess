@@ -1590,6 +1590,26 @@ export function runTacticalOrderingSafetyTests(engine=WGE) {
   return {passed:true,diagnostic};
 }
 
+export function runBoundedCheckExtensionTests(engine = WGE) {
+  // 1.Rd8+ forces the search into a checked node. The extension must still
+  // activate, but it now consumes the same one-per-line budget as other
+  // selective extensions instead of chaining indefinitely.
+  const fen='4k3/8/8/8/8/8/8/K2R4 w - - 0 1';
+  const result=engine.bestMove(fen,{
+    depth:2,maxDepth:2,timeMs:1200,maxNodes:40000,
+    useBook:false,searchMoves:['d1d8']
+  });
+  const cases=[
+    ['forced checking move is searched',result.move==='d1d8'],
+    ['check extension remains active but bounded',result.checkExtensions>0&&result.checkExtensions<=result.nodes]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),sample:{
+    move:result.move,depth:result.depth,nodes:result.nodes,
+    checkExtensions:result.checkExtensions
+  }};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     damianoDefenseTrap: runDamianoDefenseTrapTests(engine),
@@ -1650,6 +1670,7 @@ export function runAllWGETests(engine = WGE) {
     strategicPlanDiversity: runStrategicPlanDiversityTests(engine),
     repetitionAwareSearch: runRepetitionAwareSearchTests(engine),
     rootScoreIsolation: runRootScoreIsolationTests(engine),
-    interruptedSearchFallback: runInterruptedSearchFallbackTests(engine)
+    interruptedSearchFallback: runInterruptedSearchFallbackTests(engine),
+    boundedCheckExtensions: runBoundedCheckExtensionTests(engine)
   };
 }
