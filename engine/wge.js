@@ -3040,7 +3040,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     if(!ctx.fastMode&&quickSafetyAudit&&
        ((quickSafetyAudit.penaltyCp||0)>=180||
         (quickSafetyAudit.newlyOverloadedDefenders||[]).length>0)&&
-       ctx.rootTacticalChainDiagnostics.size<8) {
+       (ctx.rootTacticalChainDiagnostics.has(uci(m))||ctx.rootTacticalChainDiagnostics.size<8)) {
       let chain=ctx.rootTacticalChainDiagnostics.get(uci(m));
       if(!chain) {
         chain=tacticalChainAudit(child,p.turn,{depth:4,branchLimit:4,maxNodes:180});
@@ -3443,7 +3443,7 @@ function bestMove(fen=START_FEN, options={}) {
     worstReply:selectedSafetyAudit.worstReply,
     bestResponse:selectedSafetyAudit.bestResponse,
     worstFollowup:selectedSafetyAudit.worstFollowup,
-    truncated:selectedSafetyAudit.truncated
+    truncated:selectedSafetyAudit.truncated,tacticalChain:selectedTacticalChain
   }:null;
   const exposure=best?sacrificeExposure(p,best):null;
   const sacrifice=best&&completedDepth>0?classifySacrifice(exposure,score,evaluate(p)):null;
