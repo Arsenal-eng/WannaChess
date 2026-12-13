@@ -120,7 +120,9 @@ export function parseTeacherPgn(engine,pgn,sourceOverride=null,options={}) {
     }
     const movetext=block.replace(/\s*\[[A-Za-z0-9_]+\s+"(?:[^"\\]|\\.)*"\]\s*/g,' ');
     const tokens=stripMovetext(movetext).split(' ').filter(Boolean);
-    let fen=engine.startFEN,plies=0;
+    const startFen=headers.SetUp==='1'&&typeof headers.FEN==='string'
+      ? headers.FEN : engine.startFEN;
+    let fen=startFen,plies=0;
     const positions=[],history=[];
     let failed=null;
     for(const token of tokens) {
