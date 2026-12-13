@@ -256,3 +256,12 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 
 ### WGE 0.72.7: shared tactical safety data
 - Evaluation now computes both sides' pin maps once per position, shares candidate attack lists between legal filtering and safety scoring, and avoids a separate preliminary ray scan for every pressured piece.
+
+
+### WGE Stockfish Match Benchmark
+- Every scheduled autonomous training run plays four games against the official Stockfish 19 binary.
+- The four-game block uses two fixed openings and swaps WGE's color within each opening, giving WGE two games as White and two as Black.
+- Stockfish searches at fixed depth 10 with one thread and 128 MB hash; WGE uses the same fixed depth-3 / 350 ms training search each run.
+- Reports include wins/draws/losses, score percentage, mean plies across completed games, mean plies in WGE losses, color splits, and a rolling-20 / cumulative comparison scoped to the same candidate ID and engine fingerprint.
+- Full UCI move lists and final FENs are stored in `engine/training/stockfish-match-history.json` for later review. The match history is diagnostic and does not automatically promote a candidate.
+- Four games are a small sample. Use the rolling-20 and longer same-candidate history rather than treating a single batch's average plies as proof of strength.
