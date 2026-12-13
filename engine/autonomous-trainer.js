@@ -335,7 +335,7 @@ async function main(){
   });
   // The committed parameter module is the source of truth for the active Champion.
   state.champion=baseline;
-  const fingerprintFiles=['wge.js','autonomous-trainer.js','training-candidate.js','training-memory.js','learning-core.js','stockfish-match.js','stockfish-teacher.js'];
+  const fingerprintFiles=['wge.js','wge-trained-params.js','black-openings.js','autonomous-trainer.js','training-candidate.js','training-game-setup.js','training-memory.js','learning-core.js','tactical-training.js','training-curriculum.js','sprt.js','stockfish-match.js','stockfish-teacher.js'];
   const fingerprintParts=[];
   for(const file of fingerprintFiles) fingerprintParts.push(await fs.readFile(new URL('./'+file,import.meta.url)));
   const engineFingerprint=createHash('sha256').update(Buffer.concat(fingerprintParts)).digest('hex');
