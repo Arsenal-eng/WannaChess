@@ -1343,6 +1343,37 @@ export function runRandomizedPositionIntegrityTests(engine = WGE) {
   return { passed: true, games: 4, positions, plies, seed };
 }
 
+export function runFenValidationTests(engine=WGE) {
+  const valid=[
+    engine.startFEN,
+    '7k/8/8/3pP3/8/8/8/4K3 w - d6 0 1',
+    'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 17 42'
+  ];
+  for(const fen of valid) {
+    const parsed=engine.position(fen);
+    requireTest(engine.toFEN(parsed)===fen,'valid FEN round-trips exactly: '+fen);
+  }
+  const invalid=[
+    ['five fields','8/8/8/8/8/8/8/8 w - - 0'],
+    ['too few ranks','8/8/8/8/8/8/8 w - - 0 1'],
+    ['rank underflow','8/8/8/8/8/8/8/7 w - - 0 1'],
+    ['rank overflow','9/8/8/8/8/8/8/8 w - - 0 1'],
+    ['unknown piece','8/8/8/8/8/8/8/7X w - - 0 1'],
+    ['invalid active color','8/8/8/8/8/8/8/8 x - - 0 1'],
+    ['duplicate castling right','8/8/8/8/8/8/8/8 w KK - 0 1'],
+    ['invalid en-passant square','8/8/8/8/8/8/8/8 w - e4 0 1'],
+    ['wrong en-passant rank for side','8/8/8/8/8/8/8/8 w - e3 0 1'],
+    ['negative halfmove clock','8/8/8/8/8/8/8/8 w - - -1 1'],
+    ['zero fullmove number','8/8/8/8/8/8/8/8 w - - 0 0']
+  ];
+  for(const [name,fen] of invalid) {
+    let rejected=false;
+    try { engine.position(fen); } catch { rejected=true; }
+    requireTest(rejected,'rejects malformed FEN: '+name);
+  }
+  return {passed:true,validPositions:valid.length,rejectedMalformed:invalid.length};
+}
+
 export function runLegalMoveUndoTests(engine=WGE) {
   const fixtures=[
     ['start',engine.startFEN],
@@ -1812,6 +1843,7 @@ export function runAllWGETests(engine = WGE) {
     openingMinorPiecePlacement: runOpeningMinorPiecePlacementTests(engine),
     searchAttackMap: runSearchAttackMapTests(engine),
     randomizedPositionIntegrity: runRandomizedPositionIntegrityTests(engine),
+    fenValidation: runFenValidationTests(engine),
     legalMoveUndo: runLegalMoveUndoTests(engine),
     rootAuditBudget: runRootAuditBudgetTests(engine),
     preliminaryBlunderProof: runPreliminaryBlunderProofTests(engine),
