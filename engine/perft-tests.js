@@ -1476,6 +1476,15 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
     depth:1,maxDepth:1,timeMs:2600,maxNodes:60000,
     useBook:false,searchMoves:['f7f6','g8f6']
   });
+  const afterF6=engine.play(fen,'f7f6');
+  const whiteRefutation=afterF6?engine.bestMove(engine.toFEN(afterF6),{
+    depth:3,maxDepth:3,timeMs:1800,maxNodes:90000,useBook:false
+  }):null;
+  const afterNxe5=afterF6&&engine.play(engine.toFEN(afterF6),'f3e5');
+  const blackAcceptance=afterNxe5&&engine.play(engine.toFEN(afterNxe5),'f6e5');
+  const whiteQueenCheck=blackAcceptance?engine.bestMove(engine.toFEN(blackAcceptance),{
+    depth:2,maxDepth:2,timeMs:1400,maxNodes:70000,useBook:false
+  }):null;
   const cases=[
     ['recognizes the Damiano Defense refutation after ...f6',!!audit&&audit.name==='Damiano Defense tactical refutation'],
     ['verifies the complete legal Nxe5-fxe5-Qh5+ line',lineLegal&&audit?.line?.length===7],
@@ -1483,10 +1492,14 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
     ['assigns a serious tactical penalty to ...f6',!!audit&&audit.penaltyCp>=600&&audit.verdict==='major-tactical-refutation'],
     ['integrates the opening-trap penalty into root search',!!integrated&&integrated.penaltyCp>=600],
     ['chooses normal knight development over ...f6 when both are available',choice.move==='g8f6'],
+    ['plays Nxe5 against ...f6 in an unrestricted White search',whiteRefutation?.move==='f3e5'],
+    ['finds Qh5+ after ...fxe5 in an unrestricted White search',whiteQueenCheck?.move==='d1h5'],
     ['does not mislabel unrelated moves as the Damiano trap',engine.analyzeOpeningTrap(fen,'g8f6')===null]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name),audit,search:integrated};
+  return {passed:true,checks:cases.map(([name])=>name),audit,search:integrated,
+    whiteRefutation:whiteRefutation?{move:whiteRefutation.move,score:whiteRefutation.score,depth:whiteRefutation.depth}:null,
+    whiteQueenCheck:whiteQueenCheck?{move:whiteQueenCheck.move,score:whiteQueenCheck.score,depth:whiteQueenCheck.depth}:null};
 }
 
 export function runAllWGETests(engine = WGE) {
