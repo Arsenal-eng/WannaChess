@@ -99,7 +99,8 @@ export function applyLearningReviews(memoryInput, reviews) {
         bestPv: Array.isArray(review.teacher.bestPv) ? review.teacher.bestPv.filter(x => typeof x === 'string').slice(0, 16) : [],
         playedPv: Array.isArray(review.teacher.playedPv) ? review.teacher.playedPv.filter(x => typeof x === 'string').slice(0, 16) : [],
         category: ['blunder','mistake','inaccuracy','sound','inconclusive'].includes(review.teacher.category) ? review.teacher.category : 'inconclusive',
-        bestLineMotifs: Array.isArray(review.teacher.bestLineMotifs) ? [...new Set(review.teacher.bestLineMotifs.filter(x => typeof x === 'string'))].slice(0, 12) : []
+        bestLineMotifs: Array.isArray(review.teacher.bestLineMotifs) ? [...new Set(review.teacher.bestLineMotifs.filter(x => typeof x === 'string'))].slice(0, 12) : [],
+        playedLineMotifs: Array.isArray(review.teacher.playedLineMotifs) ? [...new Set(review.teacher.playedLineMotifs.filter(x => typeof x === 'string'))].slice(0, 12) : []
       } : null,
       reviewedAt: review.reviewedAt || null
     };
@@ -169,7 +170,11 @@ export function summarizeLearningMemory(memoryInput) {
     delete stats.lossTotal;
   }
   for (const item of teacherReviewed.filter(item => ['blunder','mistake','inaccuracy'].includes(item.teacher.category))) {
-    const motifs = item.teacher.bestLineMotifs?.length ? item.teacher.bestLineMotifs : ['positional-refutation'];
+    // The played line is the teacher's refutation of the error; motifs in
+    // the best line describe the correction, not the mistake being learned.
+    const motifs = item.teacher.playedLineMotifs?.length
+      ? item.teacher.playedLineMotifs
+      : ['positional-refutation'];
     for (const motif of motifs) {
       teacherPatterns[motif] = (teacherPatterns[motif] || 0) + 1;
     }
