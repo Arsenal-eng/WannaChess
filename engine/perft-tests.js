@@ -1293,8 +1293,14 @@ export function runQueenSafetyRegressionTests(engine=WGE) {
     'queen-hanging regression search completes at least one real search depth');
   requireTest(result.move!=='d4f6',
     'search rejects the queen-hanging Qf6 move in the recorded game position');
+  const queenMoveSafety=result.rootQuickSafetyDiagnostics.find(item=>item.move==='d4f6');
+  requireTest(!!queenMoveSafety&&queenMoveSafety.safetyPenaltyCp>=300,
+    'root search applies a real centipawn penalty to a newly hanging queen, not just move ordering');
+  requireTest(queenMoveSafety.newlyExposedAfterMove.some(item=>
+    item.square==='f6'&&item.piece==='q'&&item.captureGain>=500),
+    'safety audit confirms the queen can be legally captured and records the exchange gain');
   return {passed:true,move:result.move,depth:result.depth,nodes:result.nodes,
-    queenHanging:report.white.vulnerable.find(piece=>piece.square==='f6')};
+    queenMoveSafety,queenHanging:report.white.vulnerable.find(piece=>piece.square==='f6')};
 }
 
 export function runRecordedGameTacticalSafetyTests(engine=WGE) {
