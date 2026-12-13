@@ -1086,6 +1086,12 @@ export function runTeacherLibraryTests(engine = WGE) {
   const library=addTeacherGames(addTeacherGames(null,mittens.games),torch.games);
   const duplicate=addTeacherGames(library,mittens.games);
   const summary=summarizeTeacherLibrary(duplicate);
+  const corrupted=createTeacherLibrary({games:[
+    null,{id:'corrupt-game',source:'Mittens',positions:[null,'invalid',{}]}
+  ]});
+  const recovered=addTeacherGames(null,[
+    {id:'corrupt-add',source:'Torch',positions:[null,'invalid',{}]}
+  ]);
   const cases=[
     ['imports Mittens PGN and resolves SAN to legal UCI moves',mittens.games.length===1&&mittens.games[0].source==='Mittens'&&mittens.positions.length===5&&mittens.positions[0].move==='e2e4'],
     ['imports Torch as Black without confusing the opponent side',torch.games.length===1&&torch.games[0].source==='Torch'&&torch.positions.length===3&&torch.positions[0].move==='g8f6'],
@@ -1093,7 +1099,8 @@ export function runTeacherLibraryTests(engine = WGE) {
     ['honors PGN SetUp/FEN headers for non-standard starting positions',customFen.games.length===1&&customFen.positions.length===2&&customFen.positions[0].fen===customStart&&customFen.positions[0].move==='g1f3'],
     ['rejects games with no identifiable teacher rather than guessing',invalid.games.length===0&&invalid.errors.length===1],
     ['deduplicates teacher games and keeps source-separated style summaries',duplicate.games.length===2&&summary.sources.Mittens.games===1&&summary.sources.Torch.games===1&&summary.positions===8],
-    ['records phase metadata for every imported teacher move',mittens.positions.every(item=>['opening','middlegame','endgame'].includes(item.phase))&&summary.sources.Mittens.phases.opening===5]
+    ['records phase metadata for every imported teacher move',mittens.positions.every(item=>['opening','middlegame','endgame'].includes(item.phase))&&summary.sources.Mittens.phases.opening===5],
+    ['sanitizes corrupt teacher-library entries before aggregation',corrupted.games.length===1&&corrupted.games[0].positions.length===1&&summarizeTeacherLibrary(corrupted).positions===1&&recovered.games[0].positions.length===1]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),summary};
