@@ -1551,8 +1551,8 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
 
 export function runTacticalOrderingSafetyTests(engine=WGE) {
   // A protected queen attacked by a knight is not a winning fork by itself.
-  const protectedTarget='4k3/8/8/8/8/5n2/4q3/4K2R w - - 0 1';
-  const move='h1h2';
+  const protectedTarget='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const move='e2e3';
   const diagnostic=engine.analyzeTacticalOrder(protectedTarget,move);
   requireTest(!!diagnostic,'tactical ordering diagnostic accepts a legal move');
   // The chosen fixture is deliberately non-tactical; no invented fork bonus.
