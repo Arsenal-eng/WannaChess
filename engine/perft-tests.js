@@ -1472,12 +1472,17 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
     useBook:false,searchMoves:['f7f6']
   });
   const integrated=searched.rootOpeningTrapDiagnostics?.find(item=>item.move==='f7f6');
+  const choice=engine.bestMove(fen,{
+    depth:1,maxDepth:1,timeMs:2600,maxNodes:60000,
+    useBook:false,searchMoves:['f7f6','g8f6']
+  });
   const cases=[
     ['recognizes the Damiano Defense refutation after ...f6',!!audit&&audit.name==='Damiano Defense tactical refutation'],
     ['verifies the complete legal Nxe5-fxe5-Qh5+ line',lineLegal&&audit?.line?.length===7],
     ['confirms the final queen captures the h8 rook',lineLegal&&current.split(' ')[0].split('/')[0].endsWith('Q')&&audit.line.at(-1)==='e5h8'],
     ['assigns a serious tactical penalty to ...f6',!!audit&&audit.penaltyCp>=600&&audit.verdict==='major-tactical-refutation'],
     ['integrates the opening-trap penalty into root search',!!integrated&&integrated.penaltyCp>=600],
+    ['chooses normal knight development over ...f6 when both are available',choice.move==='g8f6'],
     ['does not mislabel unrelated moves as the Damiano trap',engine.analyzeOpeningTrap(fen,'g8f6')===null]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
