@@ -242,8 +242,8 @@ async function playStockfishMatchGame(gameNo,candidate,teacher) {
     const status=WGE.gameStatus(fen,history);
     if(status.terminal)return finish(resultFor(status.winner,setup.wgeColor),status.reason||status.status);
     const claimable=status.claimableDraws||[];
-    if(claimable.includes('threefold-repetition')||claimable.includes('fifty-move-rule'))
-      return finish('draw','claimable-draw');
+    // Claimable draws are optional. Let the side to move compare the draw
+    // against its searched continuation instead of ending every such game.
     const side=fen.split(' ')[1];
     let move=null;
     if(side===setup.wgeColor){
