@@ -282,10 +282,16 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Added a forced-root regression where a pawn move opens a rook line and creates a queen-defender overload; the search must flag and extend that candidate.
 
 
-### WGE 0.76.0: bounded tactical-chain verification
+### WGE 0.77.0: bounded tactical-chain verification
 
 - Adds a bounded minimax audit after risky root candidates. It follows forcing captures, checks, newly created threats and quiet escapes of attacked valuable pieces for up to four additional half-moves with a three-branch beam.
 - The leaf score compares net material loss against the position immediately after the candidate move and includes a capped residual own-piece safety risk. A sacrifice that wins material back is therefore not automatically labelled a blunder.
 - When the audit confirms a meaningful net loss, a bounded penalty is applied to that root candidate's search score. The audit never bans a legal move.
 - Search reports expose `rootTacticalChainAudits`; the public `analyzeTacticalChain(fen, move, options)` API supports direct review.
 - The audit is selective and branch-limited. It is not a proof of tactical safety or a replacement for deeper full-width search; branch-pruned lines are labelled selective rather than falsely reported as node-budget truncations; only a genuinely exhausted node budget sets `truncated`. Both selective and incomplete lines are treated as probable rather than proven forced losses. Line diagnostics identify captures, checks, promotions, deflections, zwischenzugs, pins, escapes from attack, and defensive relief. When a line finds material compensation, the generic exposure penalty is reduced so sound sacrifices are not punished twice.
+
+
+### WGE 0.77.0: Damiano Defense refutation
+- Detects the concrete `1.e4 e5 2.Nf3 f6? 3.Nxe5!` tactical pattern at the root.
+- Verifies the legal line `...fxe5 Qh5+ g6 Qxe5+ Qe7 Qxh8` before applying a 650cp penalty to `...f6`.
+- Exposes `analyzeOpeningTrap(fen, move)` and root diagnostics; includes regression coverage for the full legal sequence and search integration.
