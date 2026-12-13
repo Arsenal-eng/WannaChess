@@ -979,6 +979,28 @@ export function runTacticalTrainingTests(engine = WGE) {
 }
 
 
+export function runTacticalCurriculumExamCompletionTests(engine = WGE) {
+  const params = engine.getEvaluationParameters();
+  const drill = {
+    id: 'exam-budget-regression',
+    fen: 'r3k3/pp3rpp/2p1bn2/2Ppp3/4P3/4K3/PPQ1B1PP/RN5R w q - 6 15',
+    solution: 'e3d2', solutionLine: ['e3d2'],
+    motifs: ['positional-refutation'], phase: 'middlegame', lossCp: 190
+  };
+  const result = runTacticalCurriculumExam(engine, params, params, [drill], {
+    depth: 3, maxDepth: 3, maxNodes: 65000, timeMs: 1200,
+    useBook: false, fastMode: true, maxPositions: 1
+  });
+  requireTest(result.completed === 1,
+    'tactical curriculum exam completes a same-parameter reference comparison at depth three');
+  requireTest(result.results[0].depth === 3,
+    'tactical curriculum exam compares positions at the requested equal depth');
+  return { passed: true, checks: [
+    'tactical curriculum exam completes a same-parameter reference comparison at depth three',
+    'tactical curriculum exam compares positions at the requested equal depth'
+  ], sample: result.results[0] };
+}
+
 export function runAdaptiveCurriculumTests(engine = WGE) {
   const drills=[
     {id:'fork-a',fen:'4k3/5q2/8/5N2/8/8/8/K7 w - - 0 1',solution:'f5d6',motifs:['fork'],phase:'middlegame',lossCp:250},
@@ -1733,6 +1755,7 @@ export function runAllWGETests(engine = WGE) {
     tacticalMotifRecognition: runTacticalMotifRecognitionTests(engine),
     tacticalMotifSearchIntegration: runTacticalMotifSearchIntegrationTests(engine),
      tacticalTraining: runTacticalTrainingTests(engine),
+    tacticalCurriculumExamCompletion: runTacticalCurriculumExamCompletionTests(engine),
     adaptiveCurriculum: runAdaptiveCurriculumTests(engine),
     stockfishTeacher: runStockfishTeacherTests(),
     stockfishMatchMetrics: runStockfishMatchMetricTests(),
