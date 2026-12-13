@@ -149,11 +149,16 @@ export class StockfishTeacher {
     return {engineName:this.engineName,depth:this.depth,hashMb:this.hashMb};
   }
 
-  async search(fen, move = null) {
-    const reset=this.waitFor(line=>line==='readyok',15000);
-    this.write('ucinewgame');
-    this.write('isready');
-    await reset;
+  async search(fen, move = null, historyMoves = [], newGame = true) {
+    if (!Array.isArray(historyMoves) || historyMoves.some(item => typeof item !== 'string' || !/^([a-h][1-8]){2}[qrbn]?$/.test(item))) {
+      throw new Error('Invalid UCI move history supplied to Stockfish');
+    }
+    if (newGame) {
+      const reset=this.waitFor(line=>line==='readyok',15000);
+      this.write('ucinewgame');
+      this.write('isready');
+      await reset;
+    }
     const lines=[];
     const result=new Promise((resolve,reject)=>{
       let settled=false;
@@ -178,7 +183,7 @@ export class StockfishTeacher {
       this.searchRejectors.add(rejectSearch);
       this.listeners.add(listener);
     });
-    this.write('position fen '+fen);
+    this.write('position fen '+fen+(historyMoves.length?' moves '+historyMoves.join(' '):''));
     this.write('go depth '+this.depth+(move?' searchmoves '+move:''));
     const searchResult=await result;
     if(move&&searchResult.bestMove!==move) {
