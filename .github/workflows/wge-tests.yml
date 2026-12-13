@@ -52,6 +52,14 @@ jobs:
           name: wge-pruning-ab-${{ github.run_number }}
           path: engine/training/latest-pruning-ab.json
           retention-days: 30
+      - name: Deep fixed-candidate LMR rook-endgame diagnostic
+        run: node engine/lmr-rook-endgame-deep.js
+      - name: Upload deep LMR rook-endgame report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-lmr-rook-endgame-deep-${{ github.run_number }}
+          path: engine/training/latest-lmr-rook-endgame-deep.json
+          retention-days: 30
       - name: Test recorded-game tactical safety across pruning modes
         run: node engine/pruning-tactical-regression.js
       - name: Upload pruning tactical regression report
