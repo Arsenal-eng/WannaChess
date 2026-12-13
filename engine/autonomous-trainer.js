@@ -385,7 +385,7 @@ async function main(){
   const priorReport=await readJson(REPORT_PATH,{});
   const historyBatches=[...(priorStockfishMatchHistory.batches||[])];
   const previousMatch=priorReport.stockfishMatch;
-  if(previousMatch?.scheduled&&Array.isArray(previousMatch.games)&&previousMatch.games.length&&
+  if(previousMatch&&previousMatch.scheduled!==false&&Array.isArray(previousMatch.games)&&previousMatch.games.length&&
     priorReport.trainingIdentity?.engineFingerprint&&
     !historyBatches.some(item=>item.createdAt===(previousMatch.createdAt||priorReport.createdAt))){
     historyBatches.push({
