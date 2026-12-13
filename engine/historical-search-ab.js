@@ -88,7 +88,7 @@ for (const position of POSITIONS) {
     regression
   };
   results.push(row);
-  process.stdout.write(JSON.stringify(row) + '\\n');
+  process.stdout.write(JSON.stringify(row) + '\n');
 }
 
 const report = {
@@ -112,7 +112,7 @@ const report = {
 await fs.mkdir(new URL('./training/', import.meta.url), { recursive: true });
 await fs.writeFile(
   new URL('./training/latest-historical-search-ab.json', import.meta.url),
-  JSON.stringify(report, null, 2) + '\\n'
+  JSON.stringify(report, null, 2) + '\n'
 );
 console.log('WGE_HISTORICAL_SEARCH_AB_JSON=' + JSON.stringify(report));
 if (regressions) process.exitCode = 1;
