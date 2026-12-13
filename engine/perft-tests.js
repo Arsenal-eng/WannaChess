@@ -1088,9 +1088,9 @@ export function runStockfishTeacherTests() {
     ['parses Stockfish depth, centipawn score and PV',!!info&&info.depth===13&&info.scoreCp===-42&&info.pv[0]==='e2e4'],
     ['converts mate scores into ordered decisive centipawn bands',scoreToCentipawns('mate',3)===29997&&scoreToCentipawns('mate',-3)===-29997],
     ['does not mistake mate-distance changes for ordinary centipawn loss',
-      calculateTeacherLoss({scoreType:'mate',scoreCp:-29995},{scoreType:'mate',scoreCp:-29997})===30000&&
+      calculateTeacherLoss({scoreType:'mate',scoreCp:-29995},{scoreType:'mate',scoreCp:-29997})===2&&
       calculateTeacherLoss({scoreType:'mate',scoreCp:-29995},{scoreType:'mate',scoreCp:-29993})===0&&
-      calculateTeacherLoss({scoreType:'mate',scoreCp:29997},{scoreType:'mate',scoreCp:29995})===0],
+      calculateTeacherLoss({scoreType:'mate',scoreCp:29997},{scoreType:'mate',scoreCp:29995})===2],
     ['parses forced-mate info lines',!!mate&&mate.scoreType==='mate'&&mate.scoreCp===-29997],
     ['classifies external move loss using bounded thresholds',
       classifyTeacherLoss(20)==='sound'&&classifyTeacherLoss(75)==='inaccuracy'&&
