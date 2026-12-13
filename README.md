@@ -274,3 +274,9 @@ WGE's Black opening book now includes a deeper Albin Countergambit tree (D08-D09
 - Adds `analyzeOwnPieceSafety(fen, color)` to inspect legal exchange exposure and shared-defender dependencies for either side.
 - Regression fixture models a queen as the sole defender of two separately attacked pieces, with an exchange sequence that can deflect the queen and expose the second target.
 - The exchange calculation remains local to the contested square; full search is still required to resolve intermezzos, tactical counterplay, and positional compensation.
+
+
+### WGE 0.74.1: overload-aware search extension
+- Root search now spends one additional ply on candidates that create a newly overloaded defender with a meaningful combined target value.
+- Diagnostics include the newly overloaded defender and its critical targets, so a tactical deflection is visible rather than buried in a generic safety score.
+- Added a forced-root regression where a pawn move opens a rook line and creates a queen-defender overload; the search must flag and extend that candidate.
