@@ -2552,13 +2552,23 @@ function quickPositionSafetyProfile(p,side) {
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=p.board[sq];
-    if(pc==='.'||colorOf(pc)!==side||!['n','b','r','q'].includes(pc.toLowerCase()))continue;
-    if(!attacked(p,sq,foe))continue;
+    if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='k')continue;
     const value=VALUES[pc.toLowerCase()]||0;
-    const defended=attacked(p,sq,side);
-    const pieceRisk=Math.round(value*(defended?0.18:0.62));
-    risk+=pieceRisk;
-    items.push({square:sqName(sq),piece:pc.toLowerCase(),value,risk:pieceRisk,defended});
+    const attackers=legalAttackersTo(p,sq,foe);
+    if(!attackers.length)continue;
+    const defenders=legalDefendersOf(p,sq,side);
+    const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
+    let pieceRisk=0;
+    if(defenders.length===0)
+      pieceRisk=leastAttacker<=value?Math.round(value*0.62):Math.round(value*0.22);
+    else if(attackers.length>=defenders.length)
+      pieceRisk=leastAttacker<value?Math.round(value*0.34):Math.round(value*0.12);
+    else if(leastAttacker<value)pieceRisk=Math.round(value*0.10);
+    if(pieceRisk) {
+      risk+=pieceRisk;
+      items.push({square:sqName(sq),piece:pc.toLowerCase(),value,risk:pieceRisk,
+        attackers,defenders,leastAttacker,captureGain:legalCaptureGainOnSquare(p,sq)});
+    }
   }
   return {risk,items};
 }
@@ -2575,8 +2585,12 @@ function quickRootSafetyAudit(p,child,side,ctx) {
     return {...item,risk:old?Math.max(0,item.risk-old.risk):item.risk};
   }).filter(item=>item.risk>0);
   const addedRisk=newlyExposedAfterMove.reduce((sum,item)=>sum+item.risk,0);
+  // A bounded search-score penalty makes own-piece safety affect the decision,
+  // not merely move ordering. Sound sacrifices can still win on searched compensation.
+  const penaltyCp=Math.min(1200,Math.round(addedRisk*0.9));
   return {beforeRisk:before.risk,afterRisk:afterMove.risk,
-    newlyExposedAfterMove,penalty:Math.min(60000,addedRisk*32)};
+    newlyExposedAfterMove,addedRisk,penaltyCp,
+    penalty:Math.min(60000,addedRisk*32)};
 }
 function rootQuickSafetyExtension(audit,depth) {
   if(!audit||depth<1||depth>4)return 0;
@@ -2909,6 +2923,17 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     } else {
       score=-search(child,candidateDepth,-alpha-1,-alpha,tt,ctx,1,false);
       if(score>alpha && score<beta) score=-search(child,candidateDepth,-beta,-alpha,tt,ctx,1,true);
+    }
+    const safetyPenaltyCp=quickSafetyAudit?.penaltyCp||0;
+    if(safetyPenaltyCp&&Math.abs(score)<MATE-100)score-=safetyPenaltyCp;
+    if(safetyPenaltyCp) {
+      const prior=ctx.rootQuickSafetyDiagnostics.get(uci(m))||{
+        move:uci(m),beforeRisk:quickSafetyAudit.beforeRisk,
+        afterRisk:quickSafetyAudit.afterRisk,
+        newlyExposedAfterMove:quickSafetyAudit.newlyExposedAfterMove
+      };
+      ctx.rootQuickSafetyDiagnostics.set(uci(m),{...prior,
+        safetyPenaltyCp,addedRisk:quickSafetyAudit.addedRisk});
     }
     index++;
     if(score>best){
@@ -3316,7 +3341,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.72.7', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.73.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
