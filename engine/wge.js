@@ -1177,6 +1177,36 @@ function withRepetitionGuard(p,ctx,run) {
     else ctx.pathCounts.delete(key);
   }
 }
+function threatSeverity(risk) {
+  return risk==='hanging'?4:risk==='overloaded'?3:risk==='pressured'?2:risk==='contested'?1:0;
+}
+function hasPotentialValuableAttack(p,side) {
+  const foe=enemy(side);
+  for(let square=0;square<128;square++) {
+    if(!inside(square)){square+=7;continue;}
+    const piece=p.board[square];
+    if(piece==='.'||colorOf(piece)!==side||piece.toLowerCase()==='p'||piece.toLowerCase()==='k')continue;
+    if((VALUES[piece.toLowerCase()]||0)<300)continue;
+    if(attackersTo(p,square,foe).length)return true;
+  }
+  return false;
+}
+function resolvesExistingValuableThreat(before,after,move,side,beforeItems=[]) {
+  if(!beforeItems.length)return 0;
+  const key=side==='w'?'white':'black';
+  const afterItems=analyzeDefensiveIntegrity(after,side)[key]?.vulnerable||[];
+  const from=sqName(move.from),to=sqName(move.to);
+  let bestImprovement=0;
+  for(const item of beforeItems) {
+    const severity=threatSeverity(item.risk);
+    if(severity<2)continue;
+    const target=item.square===from?to:item.square;
+    const next=afterItems.find(candidate=>candidate.square===target);
+    const improvement=severity-(next?threatSeverity(next.risk):0);
+    bestImprovement=Math.max(bestImprovement,improvement);
+  }
+  return bestImprovement;
+}
 function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   return withRepetitionGuard(p,ctx,()=>quiescenceNode(p,alpha,beta,ply,ctx,absolutePly));
 }
@@ -1222,17 +1252,58 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   // deflects its sole defender must not disappear merely because it is quiet.
   let candidates=allLegal;
   if(!checked) {
-    const forcing=[],captures=[];
-    let intermezzoCount=0;
+    const forcing=[],captures=[],defensiveCandidates=[];
+    let intermezzoCount=0,defenseInspections=0;
+    const potentialThreat=ply<3&&hasPotentialValuableAttack(p,p.turn);
+    const existingThreats=potentialThreat?
+      (analyzeDefensiveIntegrity(p,p.turn)[p.turn==='w'?'white':'black']?.vulnerable||[]):[];
+    if(potentialThreat)ctx.quiescenceDefenseAudits=(ctx.quiescenceDefenseAudits||0)+1;
+    const threatenedSquares=existingThreats.filter(item=>threatSeverity(item.risk)>=2);
+    const hasExistingValuableThreat=threatenedSquares.length>0;
     // The threatened-piece/attacker relationships are position-wide and do
     // not change between candidate moves. Build them once per q-node.
     const intermezzoSources=exchangeIntermezzoSources(p,p.turn);
+    const quietMoves=hasExistingValuableThreat?
+      allLegal.filter(move=>p.board[move.to]==='.'&&move.flags!=='ep'&&!move.promo):[];
+    // Inspect a bounded, threat-aware sample. Moving the threatened piece is
+    // considered first; the best three improvements are retained, not merely
+    // the first three legal moves encountered.
+    quietMoves.sort((a,b)=>{
+      const aThreatened=threatenedSquares.some(item=>item.square===sqName(a.from))?1:0;
+      const bThreatened=threatenedSquares.some(item=>item.square===sqName(b.from))?1:0;
+      return bThreatened-aThreatened;
+    });
+    if(hasExistingValuableThreat&&ply<3) {
+      for(const move of quietMoves) {
+        if(defenseInspections>=16)break;
+        defenseInspections++;
+        const child=make(p,move);
+        if(inCheck(child,enemy(p.turn)))continue;
+        const improvement=resolvesExistingValuableThreat(p,child,move,p.turn,existingThreats);
+        if(improvement>0)defensiveCandidates.push({move,improvement});
+      }
+      defensiveCandidates.sort((a,b)=>b.improvement-a.improvement||
+        uci(a.move).localeCompare(uci(b.move)));
+      const selectedDefenses=defensiveCandidates.slice(0,3);
+      ctx.quiescenceDefenseMaxInspectionsPerNode=Math.max(ctx.quiescenceDefenseMaxInspectionsPerNode||0,defenseInspections);
+      ctx.quiescenceDefenseMaxMovesPerNode=Math.max(ctx.quiescenceDefenseMaxMovesPerNode||0,selectedDefenses.length);
+      for(const candidate of selectedDefenses) {
+        forcing.push(candidate.move);
+        ctx.quiescenceDefenseMoves=(ctx.quiescenceDefenseMoves||0)+1;
+        if(!ctx.quiescenceDefenseSamples)ctx.quiescenceDefenseSamples=[];
+        if(ctx.quiescenceDefenseSamples.length<24)
+          ctx.quiescenceDefenseSamples.push({move:uci(candidate.move),improvement:candidate.improvement,
+            threats:threatenedSquares.map(item=>({square:item.square,piece:item.piece,risk:item.risk}))});
+      }
+      ctx.quiescenceDefenseInspections=(ctx.quiescenceDefenseInspections||0)+defenseInspections;
+    }
     for(const move of allLegal) {
       const capture=p.board[move.to]!=='.'||move.flags==='ep'||!!move.promo;
       if(capture) { captures.push(move); continue; }
       if(ply>=3)continue;
       const child=make(p,move);
       if(inCheck(child,enemy(p.turn))) { forcing.push(move); continue; }
+      if(defensiveCandidates.some(candidate=>candidate.move.from===move.from&&candidate.move.to===move.to))continue;
       // Quiet intermezzos can attack the very pawn/minor/major piece that
       // currently threatens one of our valuable pieces. Search must be allowed
       // to test this tempo before resuming the exchange sequence.
@@ -3729,7 +3800,7 @@ function bestMove(fen=START_FEN, options={}) {
       rawBestScore:lastRootSearchResult.rawBestScore
     }:null,
     emergencyFallback:completedDepth===0,
-    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,checkExtensions:ctx.checkExtensions,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
+    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,checkExtensions:ctx.checkExtensions,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseInspections:ctx.quiescenceDefenseInspections,quiescenceDefenseMaxInspectionsPerNode:ctx.quiescenceDefenseMaxInspectionsPerNode,quiescenceDefenseMaxMovesPerNode:ctx.quiescenceDefenseMaxMovesPerNode,quiescenceDefenseAudits:ctx.quiescenceDefenseAudits,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,nullMoveAttempts:ctx.nullMoveAttempts,lmrReductions:ctx.lmrReductions,lmrResearches:ctx.lmrResearches,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
@@ -3782,10 +3853,11 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
     const ctx={nodes:0,repetitionHits:0,maxNodes:100000,deadline:Date.now()+10000,
       pathCounts:new Map(),quiescenceThreatMoves:0,quiescenceSeePruned:0,
       quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],
+      quiescenceDefenseMoves:0,quiescenceDefenseInspections:0,quiescenceDefenseAudits:0,quiescenceDefenseSamples:[],
       killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
     const score=quiescenceNode(pos,alpha,beta,0,ctx,0);
     return {score,nodes:ctx.nodes,quiescenceSeePruned:ctx.quiescenceSeePruned,
-      quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,
+      quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseInspections:ctx.quiescenceDefenseInspections,quiescenceDefenseMaxInspectionsPerNode:ctx.quiescenceDefenseMaxInspectionsPerNode,quiescenceDefenseMaxMovesPerNode:ctx.quiescenceDefenseMaxMovesPerNode,quiescenceDefenseAudits:ctx.quiescenceDefenseAudits,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,
       fen:toFEN(pos)};
   },
   analyzeZwischenzugTargets:(fen,move)=>{

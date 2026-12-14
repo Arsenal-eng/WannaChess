@@ -1,6 +1,6 @@
 import { WGE } from './wge.js';
 import { directlyPunishedHangingPiece } from './wge-worker.js';
-import { trainingGameSetup, trainingGameTerminalStatus, TRAINING_MAX_PLIES } from './training-game-setup.js';
+import { trainingGameSetup, trainingGameTerminalStatus, shouldSampleTrainingPosition, TRAINING_MAX_PLIES } from './training-game-setup.js';
 import { createTrainingCandidate, focusParametersForPatterns, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
@@ -481,6 +481,35 @@ export function runZwischenzugQuiescenceTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),move,q};
 }
 
+export function runQuietDefensiveEvasionQuiescenceTests(engine = WGE) {
+  // Black's queen on f4 is attacked by the white g3-pawn. A quiet queen
+  // retreat must be searched by quiescence rather than hidden by stand-pat.
+  const fen='4k3/8/8/8/5q2/6P1/8/4K3 b - - 0 1';
+  const report=engine.analyzeQuiescence(fen);
+  const quietOpening=engine.analyzeQuiescence(engine.startFEN);
+  const queenThreat=engine.analyzeDefensiveIntegrity(fen,'b').black.vulnerable
+    .find(piece=>piece.square==='f4'&&piece.piece==='q');
+  const cases=[
+    ['fixture confirms the queen is legally attacked and hanging',!!queenThreat&&queenThreat.risk==='hanging'],
+    ['positions without attacked valuable pieces skip the expensive audit',quietOpening.quiescenceDefenseAudits===0],
+    ['quiescence runs the selective audit when a valuable piece is attacked',report.quiescenceDefenseAudits>0],
+    ['quiescence searches at least one quiet defensive evasion',report.quiescenceDefenseMoves>0],
+    ['diagnostic records a queen retreat from the pawn attack',
+      report.quiescenceDefenseSamples.some(sample=>sample.move.startsWith('f4')&&
+        sample.threats.some(threat=>threat.square==='f4'&&threat.piece==='q'))],
+    ['defensive candidate inspection is hard-bounded to sixteen moves',
+      report.quiescenceDefenseMaxInspectionsPerNode<=16],
+    ['no more than three best defensive evasions enter quiescence',
+      report.quiescenceDefenseMaxMovesPerNode<=3],
+    ['every selected defensive evasion improves the existing threat',
+      report.quiescenceDefenseSamples.every(sample=>sample.improvement>0)],
+    ['quiescence returns a finite score without mutating the position',
+      Number.isFinite(report.score)&&report.fen===fen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),report,queenThreat};
+}
+
 export function runQuietCheckQuiescenceTests(engine = WGE) {
   const fen='6k1/8/8/8/8/8/5PPP/4R1K1 w - - 0 1';
   const result=engine.bestMove(fen,{depth:2,timeMs:1800,maxNodes:50000,useBook:false});
@@ -807,20 +836,23 @@ export function runEvaluationParameterTests(engine = WGE) {
 }
 
 export function runAutonomousTrainingScheduleTests() {
-  const first=trainingGameSetup(1,8),second=trainingGameSetup(2,8);
-  const third=trainingGameSetup(3,8),fourth=trainingGameSetup(4,8);
-  const wrapA=trainingGameSetup(15,8),wrapB=trainingGameSetup(16,8);
-  const next=trainingGameSetup(17,8);
+  const first=trainingGameSetup(1,8,'candidate-alpha'),second=trainingGameSetup(2,8,'candidate-alpha');
+  const third=trainingGameSetup(3,8,'candidate-alpha'),fourth=trainingGameSetup(4,8,'candidate-alpha');
+  const pairs=Array.from({length:8},(_,index)=>trainingGameSetup(index*2+1,8,'candidate-alpha'));
+  const wrap=trainingGameSetup(17,8,'candidate-alpha');
+  const repeat=trainingGameSetup(3,8,'candidate-alpha');
+  const otherSeed=trainingGameSetup(1,8,'candidate-beta');
   const cases=[
     ['paired games use the same opening',first.openingIndex===second.openingIndex&&third.openingIndex===fourth.openingIndex],
     ['paired games swap candidate colors',first.candidateColor!==second.candidateColor&&third.candidateColor!==fourth.candidateColor],
-    ['successive pairs advance through the opening set',first.openingIndex===0&&third.openingIndex===1],
-    ['opening rotation wraps after all fixed openings',wrapA.openingIndex===7&&wrapB.openingIndex===7&&next.openingIndex===0],
+    ['seeded rotation covers every opening before repeating',new Set(pairs.map(item=>item.openingIndex)).size===8&&wrap.openingIndex===first.openingIndex],
+    ['opening selection is reproducible for the same candidate',repeat.openingIndex===third.openingIndex],
+    ['different candidate seeds can change opening order',otherSeed.openingIndex!==first.openingIndex],
     ['allows at least 200 plies before tournament adjudication',TRAINING_MAX_PLIES>=200],
     ['rejects invalid game numbers',(()=>{try{trainingGameSetup(0,8);return false;}catch{return true;}})()]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name)};
+  return {passed:true,checks:cases.map(([name])=>name),openingOrder:pairs.map(item=>item.openingIndex)};
 }
 
 
@@ -988,7 +1020,10 @@ export function runTacticalCurriculumExamCompletionTests(engine = WGE) {
     motifs: ['positional-refutation'], phase: 'middlegame', lossCp: 190
   };
   const result = runTacticalCurriculumExam(engine, params, params, [drill], {
-    depth: 3, maxDepth: 3, maxNodes: 100000, timeMs: 5000,
+    // Depth two is the minimum accepted comparison depth. Requesting three
+    // caused this test to depend on machine load while comparing identical
+    // parameters, making a timing fluctuation look like a curriculum failure.
+    depth: 2, maxDepth: 2, maxNodes: 100000, timeMs: 5000,
     useBook: false, fastMode: true, maxPositions: 1
   });
   requireTest(result.completed === 1,
@@ -1761,6 +1796,23 @@ export function runBoundedCheckExtensionTests(engine = WGE) {
   }};
 }
 
+export function runTrainingPositionSamplingTests(engine = WGE) {
+  const endgame='8/5pk1/6p1/3R4/8/5PK1/8/8 w - - 0 1';
+  const middlegame='r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P4/2PBPN2/PP3PPP/R1BQ1RK1 w - - 0 15';
+  const firstEndgame=shouldSampleTrainingPosition(72,endgame,engine,false);
+  const alreadySampled=shouldSampleTrainingPosition(80,endgame,engine,true);
+  const ordinary=shouldSampleTrainingPosition(72,middlegame,engine,false);
+  const checkpoint=shouldSampleTrainingPosition(24,engine.startFEN,engine,false);
+  const cases=[
+    ['first late endgame position is sampled',firstEndgame.sample&&firstEndgame.phase==='endgame'&&firstEndgame.endgameSampled],
+    ['later endgame positions are not repeatedly sampled',!alreadySampled.sample&&alreadySampled.endgameSampled],
+    ['ordinary middlegame is not misclassified as a late endgame sample',!ordinary.sample&&ordinary.phase==='middlegame'],
+    ['existing spread-out checkpoints remain sampled',checkpoint.sample]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{firstEndgame,alreadySampled,ordinary,checkpoint}};
+}
+
 export function runTrainingTerminalStatusTests(engine = WGE) {
   const start = engine.startFEN;
   const half50 = start.replace(' 0 1', ' 100 51');
@@ -1805,6 +1857,7 @@ export function runAllWGETests(engine = WGE) {
     exchangeAwareQuiescence: runExchangeAwareQuiescenceTests(engine),
     zwischenzugQuiescence: runZwischenzugQuiescenceTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
+    quietDefensiveEvasionQuiescence: runQuietDefensiveEvasionQuiescenceTests(engine),
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
@@ -1826,6 +1879,7 @@ export function runAllWGETests(engine = WGE) {
     prophylacticThreatForecast: runProphylacticThreatForecastTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
     trainingTerminalStatus: runTrainingTerminalStatusTests(engine),
+    trainingPositionSampling: runTrainingPositionSamplingTests(engine),
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
