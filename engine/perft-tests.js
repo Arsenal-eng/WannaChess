@@ -494,6 +494,13 @@ export function runQuietDefensiveEvasionQuiescenceTests(engine = WGE) {
     ['diagnostic records a queen retreat from the pawn attack',
       report.quiescenceDefenseSamples.some(sample=>sample.move.startsWith('f4')&&
         sample.threats.some(threat=>threat.square==='f4'&&threat.piece==='q'))],
+    ['defensive candidate inspection is hard-bounded to sixteen moves',
+      report.quiescenceDefenseInspections<=16],
+    ['no more than three best defensive evasions enter quiescence',
+      report.quiescenceDefenseMoves<=3],
+    ['defensive evasions are ranked by threat improvement',
+      report.quiescenceDefenseSamples.every((sample,index,array)=>
+        index===0||array[index-1].improvement>=sample.improvement)],
     ['quiescence returns a finite score without mutating the position',
       Number.isFinite(report.score)&&report.fen===fen]
   ];
