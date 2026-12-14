@@ -1796,7 +1796,7 @@ export function runTrainingPositionSamplingTests(engine = WGE) {
   const firstEndgame=shouldSampleTrainingPosition(72,endgame,engine,false);
   const alreadySampled=shouldSampleTrainingPosition(80,endgame,engine,true);
   const ordinary=shouldSampleTrainingPosition(72,middlegame,engine,false);
-  const checkpoint=shouldSampleTrainingPosition(24,middlegame,engine,false);
+  const checkpoint=shouldSampleTrainingPosition(24,engine.startFEN,engine,false);
   const cases=[
     ['first late endgame position is sampled',firstEndgame.sample&&firstEndgame.phase==='endgame'&&firstEndgame.endgameSampled],
     ['later endgame positions are not repeatedly sampled',!alreadySampled.sample&&alreadySampled.endgameSampled],
