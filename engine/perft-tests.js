@@ -490,6 +490,7 @@ export function runQuietDefensiveEvasionQuiescenceTests(engine = WGE) {
     .find(piece=>piece.square==='f4'&&piece.piece==='q');
   const cases=[
     ['fixture confirms the queen is legally attacked and hanging',!!queenThreat&&queenThreat.risk==='hanging'],
+    ['quiescence runs the selective audit when a valuable piece is attacked',report.quiescenceDefenseAudits>0],
     ['quiescence searches at least one quiet defensive evasion',report.quiescenceDefenseMoves>0],
     ['diagnostic records a queen retreat from the pawn attack',
       report.quiescenceDefenseSamples.some(sample=>sample.move.startsWith('f4')&&
