@@ -495,12 +495,11 @@ export function runQuietDefensiveEvasionQuiescenceTests(engine = WGE) {
       report.quiescenceDefenseSamples.some(sample=>sample.move.startsWith('f4')&&
         sample.threats.some(threat=>threat.square==='f4'&&threat.piece==='q'))],
     ['defensive candidate inspection is hard-bounded to sixteen moves',
-      report.quiescenceDefenseInspections<=16],
+      report.quiescenceDefenseMaxInspectionsPerNode<=16],
     ['no more than three best defensive evasions enter quiescence',
-      report.quiescenceDefenseMoves<=3],
-    ['defensive evasions are ranked by threat improvement',
-      report.quiescenceDefenseSamples.every((sample,index,array)=>
-        index===0||array[index-1].improvement>=sample.improvement)],
+      report.quiescenceDefenseMaxMovesPerNode<=3],
+    ['every selected defensive evasion improves the existing threat',
+      report.quiescenceDefenseSamples.every(sample=>sample.improvement>0)],
     ['quiescence returns a finite score without mutating the position',
       Number.isFinite(report.score)&&report.fen===fen]
   ];
