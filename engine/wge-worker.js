@@ -135,7 +135,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   detail+=(isPreliminary?' Предварительная оценка.':'')+' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
-      {depth:4,timeMs:Math.min(requestedTime,2500),maxNodes:Math.min(requestedNodes,90000),useBook:false,fastMode:false,history});
+      {depth:4,timeMs:Math.min(tiers[0].timeMs,2500),maxNodes:Math.min(tiers[0].maxNodes,90000),useBook:false,fastMode:false,history});
     if(sacrifice && sacrifice.label==='brilliant-candidate' &&
        sacrifice.materialLossCp>=300 && sacrifice.sacrificeCp>=300 &&
        sacrifice.searchVsBaselineCp>=-20) {
