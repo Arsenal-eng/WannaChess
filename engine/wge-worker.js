@@ -29,6 +29,19 @@ export function formatTacticalAlerts(pieces=[]) {
     pieces.map(piece=>piece.piece.toUpperCase()+' на '+piece.square).join(', ')+'.';
 }
 
+export function reviewSearchTiers(options={}) {
+  const requestedDepth=Math.max(3,Math.min(6,Number(options.depth)||5));
+  const requestedNodes=Math.max(30000,Math.min(300000,Number(options.maxNodes)||160000));
+  const requestedTime=Math.max(1000,Math.min(8000,Number(options.timeMs)||2800));
+  return [
+    {depth:Math.min(4,requestedDepth),maxDepth:Math.min(4,requestedDepth),
+      maxNodes:requestedNodes,timeMs:requestedTime},
+    {depth:requestedDepth,maxDepth:requestedDepth,
+      maxNodes:Math.min(480000,Math.round(requestedNodes*1.5)),
+      timeMs:Math.min(12000,Math.round(requestedTime*1.5))}
+  ];
+}
+
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
   if(options.theoryMode) {
     const theory=WGE.openingTheoryMove(beforeFen,uci);
@@ -39,7 +52,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   // This avoids mixing evaluations from opposite perspectives or different
   // post-move positions, which made small search-depth differences misleading.
   if(!WGE.legalMoves(beforeFen).some(move=>move.uci===uci))
-    return {kind:'unclear',lossCp:0,detail:'Ход для анализа не найден среди легальных ходов.'};
+    return {kind:'provisional',lossCp:0,detail:'Предварительно: ход не найден среди легальных ходов, поэтому оценка невозможна.'};
 
   // Tactical diagnostics are independent from search completion. Even when
   // the two searches cannot agree on depth, the reviewer must still report
@@ -61,16 +74,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   // Respect the budget supplied by the UI. The old hard-coded 8.5/10.5s
   // tiers silently ignored the caller's 2.8s/160k budget and could pile up
   // expensive workers while the engine was already thinking.
-  const requestedDepth=Math.max(3,Math.min(6,Number(options.depth)||5));
-  const requestedNodes=Math.max(30000,Math.min(300000,Number(options.maxNodes)||160000));
-  const requestedTime=Math.max(1000,Math.min(8000,Number(options.timeMs)||2800));
-  const tiers=[
-    {depth:Math.min(4,requestedDepth),maxDepth:Math.min(4,requestedDepth),
-      maxNodes:requestedNodes,timeMs:requestedTime},
-    {depth:requestedDepth,maxDepth:requestedDepth,
-      maxNodes:Math.min(480000,Math.round(requestedNodes*1.5)),
-      timeMs:Math.min(12000,Math.round(requestedTime*1.5))}
-  ];
+  const tiers=reviewSearchTiers(options);
   const history=Array.isArray(options.history)?options.history:[];
   let best=null, played=null, tierUsed=0;
   for(let tier=0;tier<tiers.length;tier++) {
