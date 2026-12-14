@@ -1,4 +1,4 @@
-import { newlyHangingPieces, formatTacticalAlerts } from './wge-worker.js';
+import { newlyHangingPieces, formatTacticalAlerts, reviewSearchTiers } from './wge-worker.js';
 
 function assert(condition,message){
   if(!condition)throw new Error('FAIL: '+message);
@@ -37,4 +37,10 @@ assert(warning.includes('R на a1')&&warning.includes('Тактическое �
 assert(formatTacticalAlerts([])==='',
   'no tactical warning is emitted when no newly hanging pieces exist');
 
-console.log(JSON.stringify({passed:true,checks:6,white,black,warning},null,2));
+const tiers=reviewSearchTiers({depth:5,maxNodes:160000,timeMs:2800});
+assert(tiers[0].depth===4&&tiers[0].maxNodes===160000&&tiers[0].timeMs===2800,
+  'first review tier respects the exact caller-supplied budget');
+assert(tiers[1].depth===5&&tiers[1].maxNodes===240000&&tiers[1].timeMs===4200,
+  'second review tier scales the caller-supplied budget by 1.5');
+
+console.log(JSON.stringify({passed:true,checks:8,white,black,warning,tiers},null,2));
