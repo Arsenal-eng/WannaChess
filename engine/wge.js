@@ -1177,6 +1177,23 @@ function withRepetitionGuard(p,ctx,run) {
     else ctx.pathCounts.delete(key);
   }
 }
+function threatSeverity(risk) {
+  return risk==='hanging'?4:risk==='overloaded'?3:risk==='pressured'?2:risk==='contested'?1:0;
+}
+function resolvesExistingValuableThreat(before,after,move,side) {
+  const key=side==='w'?'white':'black';
+  const beforeItems=analyzeDefensiveIntegrity(before,side)[key]?.vulnerable||[];
+  if(!beforeItems.length)return false;
+  const afterItems=analyzeDefensiveIntegrity(after,side)[key]?.vulnerable||[];
+  const from=sqName(move.from),to=sqName(move.to);
+  for(const item of beforeItems) {
+    if(threatSeverity(item.risk)<2)continue;
+    const target=item.square===from?to:item.square;
+    const next=afterItems.find(candidate=>candidate.square===target);
+    if(!next||threatSeverity(next.risk)<threatSeverity(item.risk))return true;
+  }
+  return false;
+}
 function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   return withRepetitionGuard(p,ctx,()=>quiescenceNode(p,alpha,beta,ply,ctx,absolutePly));
 }
@@ -1223,7 +1240,9 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   let candidates=allLegal;
   if(!checked) {
     const forcing=[],captures=[];
-    let intermezzoCount=0;
+    let intermezzoCount=0,defenseCount=0;
+    const existingThreats=analyzeDefensiveIntegrity(p,p.turn)[p.turn==='w'?'white':'black']?.vulnerable||[];
+    const hasExistingValuableThreat=existingThreats.some(item=>threatSeverity(item.risk)>=2);
     // The threatened-piece/attacker relationships are position-wide and do
     // not change between candidate moves. Build them once per q-node.
     const intermezzoSources=exchangeIntermezzoSources(p,p.turn);
@@ -1233,6 +1252,20 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
       if(ply>=3)continue;
       const child=make(p,move);
       if(inCheck(child,enemy(p.turn))) { forcing.push(move); continue; }
+      // Search quiet moves that neutralize an existing attack on a valuable
+      // piece. Otherwise q-search can stand pat while the queen or rook is en prise.
+      if(hasExistingValuableThreat&&defenseCount<3&&
+         resolvesExistingValuableThreat(p,child,move,p.turn)) {
+        forcing.push(move);
+        defenseCount++;
+        ctx.quiescenceDefenseMoves=(ctx.quiescenceDefenseMoves||0)+1;
+        if(!ctx.quiescenceDefenseSamples)ctx.quiescenceDefenseSamples=[];
+        if(ctx.quiescenceDefenseSamples.length<24)
+          ctx.quiescenceDefenseSamples.push({move:uci(move),threats:existingThreats
+            .filter(item=>threatSeverity(item.risk)>=2)
+            .map(item=>({square:item.square,piece:item.piece,risk:item.risk}))});
+        continue;
+      }
       // Quiet intermezzos can attack the very pawn/minor/major piece that
       // currently threatens one of our valuable pieces. Search must be allowed
       // to test this tempo before resuming the exchange sequence.
@@ -3729,7 +3762,7 @@ function bestMove(fen=START_FEN, options={}) {
       rawBestScore:lastRootSearchResult.rawBestScore
     }:null,
     emergencyFallback:completedDepth===0,
-    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,checkExtensions:ctx.checkExtensions,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
+    fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,checkExtensions:ctx.checkExtensions,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,nullMoveAttempts:ctx.nullMoveAttempts,lmrReductions:ctx.lmrReductions,lmrResearches:ctx.lmrResearches,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
