@@ -209,6 +209,7 @@ function gameToFEN(s){
 function wgeEligible(){return variant()==='classic'&&wgeOnEl.checked;}
 async function playWGE(){
   if(!wgeEligible()||game.t!==wgeEngineSide()||wgeThinking)return;
+  if(positionEvalWorker){positionEvalToken++;positionEvalWorker.terminate();positionEvalWorker=null;}
   // Live play has priority. Pause the current review and retry it after the
   // engine turn instead of letting two expensive searches fight for the CPU.
   if(wgeReviewActiveJob&&wgeReviewWorker){
