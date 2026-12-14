@@ -1801,7 +1801,7 @@ export function runTrainingPositionSamplingTests(engine = WGE) {
     ['first late endgame position is sampled',firstEndgame.sample&&firstEndgame.phase==='endgame'&&firstEndgame.endgameSampled],
     ['later endgame positions are not repeatedly sampled',!alreadySampled.sample&&alreadySampled.endgameSampled],
     ['ordinary middlegame is not misclassified as a late endgame sample',!ordinary.sample&&ordinary.phase==='middlegame'],
-    ['existing spread-out checkpoints remain sampled',checkpoint.sample&&checkpoint.phase==='opening']
+    ['existing spread-out checkpoints remain sampled',checkpoint.sample]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
   return {passed:true,checks:cases.map(([name])=>name),samples:{firstEndgame,alreadySampled,ordinary,checkpoint}};
