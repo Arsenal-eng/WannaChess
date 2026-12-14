@@ -1,4 +1,4 @@
-import { newlyHangingPieces } from './wge-worker.js';
+import { newlyHangingPieces, formatTacticalAlerts } from './wge-worker.js';
 
 function assert(condition,message){
   if(!condition)throw new Error('FAIL: '+message);
@@ -31,4 +31,10 @@ assert(newlyHangingPieces(before,after,'x').length===0,
 assert(newlyHangingPieces({},after,'w').length===2,
   'missing before report treats all currently hanging pieces as newly exposed');
 
-console.log(JSON.stringify({passed:true,checks:4,white,black},null,2));
+const warning=formatTacticalAlerts(white);
+assert(warning.includes('R на a1')&&warning.includes('Тактическое предупреждение'),
+  'tactical warning text survives independently of the search verdict');
+assert(formatTacticalAlerts([])==='',
+  'no tactical warning is emitted when no newly hanging pieces exist');
+
+console.log(JSON.stringify({passed:true,checks:6,white,black,warning},null,2));

@@ -23,6 +23,12 @@ export function directlyPunishedHangingPiece(afterFen, playedPv, newlyHanging) {
   return legalReply?{...target,reply}:null;
 }
 
+export function formatTacticalAlerts(pieces=[]) {
+  if(!pieces.length)return '';
+  return ' Тактическое предупреждение: после этого хода под легальным ударом остаются новые фигуры: '+
+    pieces.map(piece=>piece.piece.toUpperCase()+' на '+piece.square).join(', ')+'.';
+}
+
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
   if(options.theoryMode) {
     const theory=WGE.openingTheoryMove(beforeFen,uci);
@@ -34,6 +40,21 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   // post-move positions, which made small search-depth differences misleading.
   if(!WGE.legalMoves(beforeFen).some(move=>move.uci===uci))
     return {kind:'unclear',lossCp:0,detail:'Ход для анализа не найден среди легальных ходов.'};
+
+  // Tactical diagnostics are independent from search completion. Even when
+  // the two searches cannot agree on depth, the reviewer must still report
+  // newly exposed pieces instead of hiding that information behind "unclear".
+  const mover=beforeFen.split(' ')[1]==='b'?'b':'w';
+  const defenseBefore=WGE.analyzeDefensiveIntegrity(beforeFen);
+  const defenseAfter=WGE.analyzeDefensiveIntegrity(afterFen);
+  const sideReportKey=mover==='w'?'white':'black';
+  const newlyHanging=newlyHangingPieces(defenseBefore,defenseAfter,mover);
+  const defensiveBefore=defenseBefore[sideReportKey];
+  const defensiveAfter=defenseAfter[sideReportKey];
+  const diagnostics={defensiveIntegrity:{before:defensiveBefore,after:defensiveAfter,newlyHanging},
+    tacticalAlerts:newlyHanging};
+  const unclear=(detail,extra={})=>({kind:'unclear',lossCp:0,...diagnostics,...extra,
+    detail:detail+formatTacticalAlerts(newlyHanging)});
 
   // Match the live game search mode and first-tier budget exactly. The
   // review must not disable safety/tactical ordering that was active in play.
@@ -62,23 +83,14 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     // If both searches only reached depth 3, continue to the larger budget tier.
   }
   if(!best || !played || !best.depth || !played.depth)
-    return {kind:'unclear',lossCp:0,detail:'Недостаточно данных поиска.'};
+    return unclear('Недостаточно данных поиска.');
 
   const depth=Math.min(best.depth,played.depth);
-  const mover=beforeFen.split(' ')[1]==='b'?'b':'w';
-  const defenseBefore=WGE.analyzeDefensiveIntegrity(beforeFen);
-  const defenseAfter=WGE.analyzeDefensiveIntegrity(afterFen);
-  const sideReportKey=mover==='w'?'white':'black';
-  const newlyHanging=newlyHangingPieces(defenseBefore,defenseAfter,mover);
-  const defensiveBefore=defenseBefore[sideReportKey];
-  const defensiveAfter=defenseAfter[sideReportKey];
-  const diagnostics={bestMove:best.move,playedMove:uci,depth,
+  const searchDiagnostics={bestMove:best.move,playedMove:uci,depth,
     depthBefore:best.depth,depthAfter:played.depth,
-    nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed,
-    defensiveIntegrity:{before:defensiveBefore,after:defensiveAfter,newlyHanging}};
+    nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed};
   if(best.depth!==played.depth || depth<3)
-    return {kind:'unclear',lossCp:0,...diagnostics,
-      detail:'Поиск не смог сравнить варианты на одинаковой глубине (до: '+best.depth+', сыгранный ход: '+played.depth+'). Оценка не выставлена.'};
+    return unclear('Поиск не смог сравнить варианты на одинаковой глубине (до: '+best.depth+', сыгранный ход: '+played.depth+'). Оценка не выставлена.',searchDiagnostics);
 
   // Both scores are now from the mover's perspective at the same root.
   const lossCp=Math.max(0,Math.min(30000,best.score-played.score));
@@ -87,8 +99,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const preliminaryCaptureProof=isPreliminary&&!isBest&&lossCp>80
     ?directlyPunishedHangingPiece(afterFen,played.pv,newlyHanging):null;
   if(isPreliminary && !isBest && lossCp>80 && !preliminaryCaptureProof)
-    return {kind:'unclear',lossCp,...diagnostics,
-      detail:'Предварительная оценка на глубине 3 слишком нестабильна для вердикта: прямое взятие оставленной фигуры в лучшем ответе не подтверждено. Потеря: '+(lossCp/100).toFixed(2)+' пешки.'};
+    return {kind:'unclear',lossCp,...diagnostics,...searchDiagnostics,
+      detail:'Предварительная оценка на глубине 3 слишком нестабильна для вердикта: прямое взятие оставленной фигуры в лучшем ответе не подтверждено. Потеря: '+(lossCp/100).toFixed(2)+' пешки.'+formatTacticalAlerts(newlyHanging)};
 
   let kind;
   if(isBest) kind='best';
@@ -114,7 +126,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
       detail='Brilliant: реальная жертва не менее лёгкой фигуры, лучший ответ соперника принимает её, а поиск подтверждает компенсацию. Лучший вариант WGE: '+best.move+'.';
     }
   }
-  return {kind,lossCp,...diagnostics,detail};
+  return {kind,lossCp,...diagnostics,...searchDiagnostics,detail};
 }
 
 if(typeof self!=='undefined')self.onmessage = event => {
