@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { WGE } from './wge.js';
-import { trainingGameSetup, TRAINING_MAX_PLIES } from './training-game-setup.js';
+import { trainingGameSetup, shouldSampleTrainingPosition, TRAINING_MAX_PLIES } from './training-game-setup.js';
 import { createTrainingCandidate, focusParametersForPatterns } from './training-candidate.js';
 import { analyzeTacticalLine } from './tactical-training.js';
 import { selectAdaptiveCurriculum, runTacticalCurriculumExam } from './training-curriculum.js';
@@ -58,7 +58,7 @@ function playGame(gameNo,candidate,champion,candidateId){
   const candidateColor=setup.candidateColor;
   let fen=openingFen(setup.openingIndex),plies=0;
   const history=[],positions=[];
-  let fallbackMoves=0,repetitionHits=0;
+  let fallbackMoves=0,repetitionHits=0,endgameSampled=false;
   const finish=(outcome,reason)=>({
     gameNo,candidateColor,openingIndex:setup.openingIndex,pairIndex:setup.pairIndex,
     outcome,plies,reason,positions,fallbackMoves,repetitionHits
@@ -87,10 +87,13 @@ function playGame(gameNo,candidate,champion,candidateId){
       fallbackMoves++;
       repetitionHits+=move.repetitionHits||0;
     }
-    if([8,24,40,56].includes(plies)) positions.push({
+    const sample=shouldSampleTrainingPosition(plies,fen,WGE,endgameSampled);
+    endgameSampled=sample.endgameSampled;
+    if(sample.sample) positions.push({
       id:candidateId+'-g'+gameNo+'-p'+plies,
       fen,move:move.move,side,actor,candidateId,
-      gameNo,ply:plies,history:history.slice(-150),recordedAt:new Date().toISOString()
+      gameNo,ply:plies,phase:sample.phase,
+      history:history.slice(-150),recordedAt:new Date().toISOString()
     });
     history.push(fen);
     const next=WGE.play(fen,move.move);
@@ -470,7 +473,7 @@ async function main(){
       adaptiveCurriculum:{selected:tacticalCurriculum.length,positions:tacticalCurriculum},
       candidateTacticalExam:tacticalExam},
     champion:state.champion,candidate:state.candidate?.parameters||null,
-    note:'A bounded learning memory samples four spread-out positions per game (plies 8, 24, 40 and 56). Imported Mittens and Torch PGNs are retained in a separate source-labelled style library; their moves are not copied blindly into WGE or the opening book. The current report summarizes their move motifs and game phases, but style-aware parameter tuning remains disabled until a sufficiently large, independently reviewed corpus exists. WGE reviews up to 32 diverse positions per run against the Champion at equal depth 3, preserving actual game repetition history. When available, official Stockfish 19 independently reviews up to 32 diverse pending positions per run at depth 13, comparing the played move with the unrestricted best move using separate fresh UCI searches. Stockfish reviews are the external reference for teacher-confirmed tactical drills and parameter-focus patterns. Each scheduled training run also plays four paired games against official Stockfish 19 at fixed depth 10, with WGE taking White twice and Black twice; the report tracks score percentage, mean game plies, mean plies in losses, and cumulative/rolling results for the same candidate and engine fingerprint; the Stockfish FEN review does not include full repetition history. Principal variations are traced for tactical motifs, and an adaptive curriculum selects recurring motifs and underrepresented phases. Candidate tactical exams remain diagnostic and cannot override tournament promotion. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
+    note:'A bounded learning memory samples four spread-out positions per game (plies 8, 24, 40 and 56) plus the first endgame position reached in a long game. Imported Mittens and Torch PGNs are retained in a separate source-labelled style library; their moves are not copied blindly into WGE or the opening book. The current report summarizes their move motifs and game phases, but style-aware parameter tuning remains disabled until a sufficiently large, independently reviewed corpus exists. WGE reviews up to 32 diverse positions per run against the Champion at equal depth 3, preserving actual game repetition history. When available, official Stockfish 19 independently reviews up to 32 diverse pending positions per run at depth 13, comparing the played move with the unrestricted best move using separate fresh UCI searches. Stockfish reviews are the external reference for teacher-confirmed tactical drills and parameter-focus patterns. Each scheduled training run also plays four paired games against official Stockfish 19 at fixed depth 10, with WGE taking White twice and Black twice; the report tracks score percentage, mean game plies, mean plies in losses, and cumulative/rolling results for the same candidate and engine fingerprint; the Stockfish FEN review does not include full repetition history. Principal variations are traced for tactical motifs, and an adaptive curriculum selects recurring motifs and underrepresented phases. Candidate tactical exams remain diagnostic and cannot override tournament promotion. Search timeouts retry at depth 1 and never count as draws. Candidates change one evaluation parameter at a time. Paired games use the same opening with colors reversed. A candidate is never promoted after only 10 games: it must pass at least 30 games, or 50 when the result remains borderline.'
   };
   await writeJson(REPORT_PATH,report);
   WGE.setEvaluationParameters(state.champion);
