@@ -197,6 +197,8 @@ const wgeTheoryEl=document.getElementById('wgeTheory');
 let wgeReviewToken=0;
 let wgeReviewJobs=[],wgeReviewRunning=false,wgeReviewWorker=null,wgeReviewActiveJob=null,wgeReviewAbort=null;
 let wgeWorker=null,wgeThinking=false,wgeGameToken=0,wgeAnalysisText='',wgeErrorMessage='';
+// Identical WGE search budget for human games and WGE self-play at arena depth 4.
+const WGE_GAME_SEARCH_BUDGET=Object.freeze({maxNodes:300000,timeMs:8500});
  let positionEvalWorker=null,positionEvalToken=0,positionEvalData=null,analysisVisible=false;
 function wgeEngineSide(){return wgeSideEl.value==='white'? -1:1;}
 function wgeTurn(){return wgeEligible()&&!gameEnded()&&game.t===wgeEngineSide();}
@@ -264,7 +266,7 @@ async function playWGE(){
       };
       worker.onerror=event=>{clearTimeout(timeout);reject(new Error(event.message||'Ошибка Web Worker'));};
       worker.onmessageerror=()=>{clearTimeout(timeout);reject(new Error('Не удалось прочитать ответ Web Worker'));};
-      worker.postMessage({fen:gameToFEN(position),options:{depth:4,maxNodes:300000,timeMs:8500,allowClaimDraw:true,history:history.slice(0,-1).map(gameToFEN)}});
+      worker.postMessage({fen:gameToFEN(position),options:{depth:4,...WGE_GAME_SEARCH_BUDGET,allowClaimDraw:true,history:history.slice(0,-1).map(gameToFEN)}});
     });
     if(token!==wgeGameToken||game!==position||!wgeEligible())return;
     if(packet.error)throw new Error(packet.error);
@@ -431,7 +433,7 @@ async function arenaRequest(){
      if(d.type==='done'){clearTimeout(timeout);if(d.error)reject(new Error(d.error));else resolve(d.result);}
     };
     worker.onerror=e=>{clearTimeout(timeout);reject(new Error(e.message||'Ошибка Worker'));};
-    worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),maxNodes:180000,timeMs:3500,allowClaimDraw:true,history:arenaMoves.map(item=>item.fen)}});
+    worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),...WGE_GAME_SEARCH_BUDGET,allowClaimDraw:true,history:arenaMoves.map(item=>item.fen)}});
    });
    worker.terminate();if(arenaWorker===worker)arenaWorker=null;
   }catch(error){
