@@ -1789,7 +1789,7 @@ export function runBoundedCheckExtensionTests(engine = WGE) {
 
 export function runTrainingPositionSamplingTests(engine = WGE) {
   const endgame='8/5pk1/6p1/3R4/8/5PK1/8/8 w - - 0 1';
-  const middlegame=engine.startFEN;
+  const middlegame='r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P4/2PBPN2/PP3PPP/R1BQ1RK1 w - - 0 15';
   const firstEndgame=shouldSampleTrainingPosition(72,endgame,engine,false);
   const alreadySampled=shouldSampleTrainingPosition(80,endgame,engine,true);
   const ordinary=shouldSampleTrainingPosition(72,middlegame,engine,false);
