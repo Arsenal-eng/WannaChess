@@ -1,31 +1,31 @@
 {
-  "createdAt": "2026-12-14T07:22:01.660Z",
+  "createdAt": "2026-12-14T08:39:13.266Z",
   "engineVersion": "0.82.1",
   "trainingIdentity": {
     "engineVersion": "0.82.1",
     "engineFingerprint": "109b2eadb77e4688c433405c91066691b88e845e479eb64f2652b4c3257b1953",
-    "commitSha": "3c397960e2dc6c7d7e11b20f0c5ceb13b67c1662",
-    "createdAt": "2026-12-14T07:14:59.612Z",
+    "commitSha": "273a460bbb55f31bb3491914db7ef6cd87727c18",
+    "createdAt": "2026-12-14T08:32:11.540Z",
     "coreVersion": "1.0.0"
   },
   "candidateProvenance": {
     "engineVersion": "0.82.1",
     "engineFingerprint": "109b2eadb77e4688c433405c91066691b88e845e479eb64f2652b4c3257b1953"
   },
-  "candidateArchivedForVersionChange": true,
+  "candidateArchivedForVersionChange": false,
   "candidateId": "candidate-1797232499625",
   "decision": "continue",
   "sprt": {
-    "games": 10,
-    "wins": 6,
-    "draws": 0,
-    "losses": 4,
+    "games": 20,
+    "wins": 11,
+    "draws": 1,
+    "losses": 8,
     "drawRate": 0.05,
     "elo0": -5,
     "elo1": 5,
     "alpha": 0.05,
     "beta": 0.05,
-    "llr": 0.06059,
+    "llr": 0.09089,
     "lower": -2.94444,
     "upper": 2.94444,
     "decision": "continue",
@@ -35,24 +35,389 @@
   "promoted": false,
   "batch": {
     "games": 10,
-    "wins": 6,
-    "draws": 0,
+    "wins": 5,
+    "draws": 1,
     "losses": 4,
     "fallbackMoves": 0,
-    "repetitionHits": 277,
-    "drawReasons": {}
+    "repetitionHits": 50,
+    "drawReasons": {
+      "claimed-threefold-repetition": 1
+    }
   },
   "cumulative": {
-    "games": 10,
-    "wins": 6,
-    "draws": 0,
-    "losses": 4,
-    "score": 60
+    "games": 20,
+    "wins": 11,
+    "draws": 1,
+    "losses": 8,
+    "score": 57.5
   },
-  "scorePercent": 60,
+  "scorePercent": 57.5,
   "stockfishMatch": {
-    "scheduled": false,
-    "reason": "Push-triggered training runs skip the Stockfish match block; scheduled and manual runs execute it."
+    "scheduled": true,
+    "createdAt": "2026-12-14T08:38:38.850Z",
+    "batch": {
+      "games": 4,
+      "wins": 0,
+      "draws": 0,
+      "losses": 4,
+      "scorePercent": 0,
+      "meanPlies": 53.5,
+      "meanLossPlies": 53.5,
+      "white": {
+        "games": 2,
+        "wins": 0,
+        "draws": 0,
+        "losses": 2,
+        "meanPlies": 35
+      },
+      "black": {
+        "games": 2,
+        "wins": 0,
+        "draws": 0,
+        "losses": 2,
+        "meanPlies": 72
+      }
+    },
+    "complete": true,
+    "games": [
+      {
+        "gameNo": 1,
+        "wgeColor": "w",
+        "openingIndex": 0,
+        "completed": true,
+        "outcome": "loss",
+        "plies": 18,
+        "reason": "checkmate",
+        "fallbackMoves": 0,
+        "wgeMoves": 7,
+        "stockfishMoves": 7,
+        "stockfishDepth": 10,
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "d2d4",
+          "e5d4",
+          "f1c4",
+          "g8f6",
+          "f3d4",
+          "f6e4",
+          "d4c6",
+          "b7c6",
+          "c1g5",
+          "d8g5",
+          "f2f4",
+          "g5g2",
+          "h1g1",
+          "g2f2"
+        ],
+        "finalFen": "r1b1kb1r/p1pp1ppp/2p5/8/2B1nP2/8/PPP2q1P/RN1QK1R1 w Qkq - 2 10"
+      },
+      {
+        "gameNo": 2,
+        "wgeColor": "b",
+        "openingIndex": 0,
+        "completed": true,
+        "outcome": "loss",
+        "plies": 59,
+        "reason": "checkmate",
+        "fallbackMoves": 0,
+        "wgeMoves": 27,
+        "stockfishMoves": 28,
+        "stockfishDepth": 10,
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "f1c4",
+          "g8f6",
+          "d2d3",
+          "d7d5",
+          "e4d5",
+          "c6d4",
+          "f3e5",
+          "f6d5",
+          "e1g1",
+          "d4c2",
+          "d1c2",
+          "c7c6",
+          "a2a3",
+          "d5e3",
+          "c4f7",
+          "e8e7",
+          "c2c5",
+          "d8d6",
+          "c5e3",
+          "d6e5",
+          "e3e5",
+          "e7f7",
+          "e5f4",
+          "c8f5",
+          "f4f5",
+          "f7e8",
+          "f5h5",
+          "e8d8",
+          "c1g5",
+          "d8c8",
+          "h5e8",
+          "c8c7",
+          "e8a8",
+          "f8d6",
+          "a8h8",
+          "c7b6",
+          "h2h4",
+          "h7h6",
+          "h8d8",
+          "d6c7",
+          "g5e3",
+          "c6c5",
+          "d8c8",
+          "c7h2",
+          "g1h2",
+          "b6a6",
+          "b2b3",
+          "g7g6",
+          "c8e6",
+          "b7b6",
+          "e6c8",
+          "a6b5",
+          "e3d2",
+          "c5c4",
+          "c8c4"
+        ],
+        "finalFen": "8/p7/1p4pp/1k6/2Q4P/PP1P4/3B1PPK/RN3R2 b - - 0 30"
+      },
+      {
+        "gameNo": 3,
+        "wgeColor": "w",
+        "openingIndex": 1,
+        "completed": true,
+        "outcome": "loss",
+        "plies": 52,
+        "reason": "checkmate",
+        "fallbackMoves": 0,
+        "wgeMoves": 24,
+        "stockfishMoves": 24,
+        "stockfishDepth": 10,
+        "moves": [
+          "d2d4",
+          "d7d5",
+          "c2c4",
+          "e7e6",
+          "g1f3",
+          "g8f6",
+          "c4c5",
+          "b7b6",
+          "b2b4",
+          "a7a5",
+          "d1a4",
+          "c8d7",
+          "c5b6",
+          "d7a4",
+          "b4a5",
+          "f8b4",
+          "c1d2",
+          "b4d2",
+          "b1d2",
+          "c7b6",
+          "a5b6",
+          "d8b6",
+          "a1c1",
+          "b8c6",
+          "c1b1",
+          "b6a5",
+          "b1b2",
+          "f6g4",
+          "h2h3",
+          "g4f6",
+          "h1h2",
+          "c6d4",
+          "f3d4",
+          "a5c3",
+          "b2b1",
+          "a4d7",
+          "d4b5",
+          "d7b5",
+          "a2a3",
+          "f6e4",
+          "b1d1",
+          "b5a4",
+          "f2f3",
+          "e4d2",
+          "d1d2",
+          "d5d4",
+          "e2e4",
+          "d4e3",
+          "g2g3",
+          "c3c1",
+          "d2d1",
+          "c1d1"
+        ],
+        "finalFen": "r3k2r/5ppp/4p3/8/b7/P3pPPP/7R/3qKB2 w kq - 0 27"
+      },
+      {
+        "gameNo": 4,
+        "wgeColor": "b",
+        "openingIndex": 1,
+        "completed": true,
+        "outcome": "loss",
+        "plies": 85,
+        "reason": "checkmate",
+        "fallbackMoves": 0,
+        "wgeMoves": 40,
+        "stockfishMoves": 41,
+        "stockfishDepth": 10,
+        "moves": [
+          "d2d4",
+          "d7d5",
+          "c2c4",
+          "e7e6",
+          "g1f3",
+          "g8f6",
+          "b1c3",
+          "b8d7",
+          "c4d5",
+          "e6d5",
+          "c1g5",
+          "d7b6",
+          "d1c2",
+          "c8e6",
+          "e2e3",
+          "c7c6",
+          "f1d3",
+          "h7h6",
+          "g5h4",
+          "f8d6",
+          "e1g1",
+          "g7g5",
+          "h4g3",
+          "d6g3",
+          "f2g3",
+          "d8e7",
+          "a1e1",
+          "e8c8",
+          "a2a4",
+          "f6e4",
+          "a4a5",
+          "e4c3",
+          "a5b6",
+          "c3e2",
+          "e1e2",
+          "a7b6",
+          "e2d2",
+          "d8e8",
+          "f3e5",
+          "c8b8",
+          "c2c3",
+          "b6b5",
+          "g3g4",
+          "b5b4",
+          "c3c2",
+          "e6g4",
+          "c2b3",
+          "e7e5",
+          "d4e5",
+          "e8e5",
+          "b3b4",
+          "e5e3",
+          "b4g4",
+          "h8f8",
+          "g4d1",
+          "f8e8",
+          "h2h4",
+          "g5h4",
+          "d2e2",
+          "e3e2",
+          "d3e2",
+          "e8e7",
+          "g1f2",
+          "f7f5",
+          "e2f3",
+          "b8c7",
+          "f1h1",
+          "c7d6",
+          "b2b4",
+          "b7b5",
+          "h1h4",
+          "e7e6",
+          "d1d4",
+          "e6e2",
+          "f3e2",
+          "h6h5",
+          "h4h5",
+          "d6e6",
+          "h5h6",
+          "e6f7",
+          "e2h5",
+          "f7f8",
+          "d4a7",
+          "f8g8",
+          "a7f7"
+        ],
+        "finalFen": "6k1/5Q2/2p4R/1p1p1p1B/1P6/8/5KP1/8 b - - 8 43"
+      }
+    ],
+    "errors": [],
+    "stockfish": {
+      "engineName": "Stockfish 19",
+      "depth": 10,
+      "threads": 1,
+      "hashMb": 128
+    },
+    "search": {
+      "depth": 3,
+      "maxNodes": 35000,
+      "timeMs": 350,
+      "fastMode": true
+    },
+    "cumulative": {
+      "games": 4,
+      "wins": 0,
+      "draws": 0,
+      "losses": 4,
+      "scorePercent": 0,
+      "meanPlies": 53.5,
+      "meanLossPlies": 53.5,
+      "white": {
+        "games": 2,
+        "wins": 0,
+        "draws": 0,
+        "losses": 2,
+        "meanPlies": 35
+      },
+      "black": {
+        "games": 2,
+        "wins": 0,
+        "draws": 0,
+        "losses": 2,
+        "meanPlies": 72
+      }
+    },
+    "rolling20": {
+      "games": 4,
+      "wins": 0,
+      "draws": 0,
+      "losses": 4,
+      "scorePercent": 0,
+      "meanPlies": 53.5,
+      "meanLossPlies": 53.5,
+      "white": {
+        "games": 2,
+        "wins": 0,
+        "draws": 0,
+        "losses": 2,
+        "meanPlies": 35
+      },
+      "black": {
+        "games": 2,
+        "wins": 0,
+        "draws": 0,
+        "losses": 2,
+        "meanPlies": 72
+      }
+    }
   },
   "mutation": {
     "parameter": "kingShelter",
@@ -99,10 +464,10 @@
     ]
   },
   "pairedMatches": {
-    "completedPairs": 5,
-    "candidatePoints": 6,
-    "possiblePoints": 10,
-    "scorePercent": 60,
+    "completedPairs": 10,
+    "candidatePoints": 11.5,
+    "possiblePoints": 20,
+    "scorePercent": 57.5,
     "results": [
       {
         "pairIndex": 0,
@@ -148,6 +513,51 @@
         "draws": 0,
         "losses": 0,
         "points": 2
+      },
+      {
+        "pairIndex": 5,
+        "openingIndex": 26,
+        "games": 2,
+        "wins": 0,
+        "draws": 0,
+        "losses": 2,
+        "points": 0
+      },
+      {
+        "pairIndex": 6,
+        "openingIndex": 13,
+        "games": 2,
+        "wins": 1,
+        "draws": 1,
+        "losses": 0,
+        "points": 1.5
+      },
+      {
+        "pairIndex": 7,
+        "openingIndex": 0,
+        "games": 2,
+        "wins": 1,
+        "draws": 0,
+        "losses": 1,
+        "points": 1
+      },
+      {
+        "pairIndex": 8,
+        "openingIndex": 14,
+        "games": 2,
+        "wins": 2,
+        "draws": 0,
+        "losses": 0,
+        "points": 2
+      },
+      {
+        "pairIndex": 9,
+        "openingIndex": 1,
+        "games": 2,
+        "wins": 1,
+        "draws": 0,
+        "losses": 1,
+        "points": 1
       }
     ]
   },
@@ -159,19 +569,19 @@
   "learning": {
     "pending": 468,
     "reviewed": 1000,
-    "recorded": 2485,
-    "totalReviewed": 1598,
-    "blunders": 28,
+    "recorded": 2519,
+    "totalReviewed": 1630,
+    "blunders": 29,
     "mistakes": 14,
-    "inaccuracies": 16,
+    "inaccuracies": 19,
     "categories": {
-      "inconclusive": 671,
-      "sound": 271,
-      "inaccuracy": 16,
-      "blunder": 28,
+      "inconclusive": 643,
+      "sound": 295,
+      "inaccuracy": 19,
+      "blunder": 29,
       "mistake": 14
     },
-    "errorPositions": 58,
+    "errorPositions": 62,
     "topErrorPatterns": [
       {
         "motif": "forcing-check",
@@ -183,7 +593,7 @@
       },
       {
         "motif": "deflection",
-        "count": 11
+        "count": 12
       },
       {
         "motif": "king-in-check",
@@ -200,6 +610,10 @@
       {
         "motif": "overloaded-defense",
         "count": 2
+      },
+      {
+        "motif": "discovered-attack",
+        "count": 1
       }
     ],
     "topErrorPatternsByPhase": {
@@ -209,12 +623,12 @@
           "count": 6
         },
         {
-          "motif": "king-zone-pressure",
+          "motif": "deflection",
           "count": 3
         },
         {
-          "motif": "deflection",
-          "count": 2
+          "motif": "king-zone-pressure",
+          "count": 3
         },
         {
           "motif": "fork",
@@ -253,6 +667,10 @@
         {
           "motif": "king-zone-pressure",
           "count": 4
+        },
+        {
+          "motif": "discovered-attack",
+          "count": 1
         }
       ],
       "opening": [
@@ -278,23 +696,23 @@
         }
       ]
     },
-    "successfulPositions": 271,
+    "successfulPositions": 295,
     "topSuccessfulPatterns": [
       {
         "motif": "forcing-check",
-        "count": 72
+        "count": 74
       },
       {
         "motif": "king-in-check",
-        "count": 63
+        "count": 65
       },
       {
         "motif": "king-zone-pressure",
-        "count": 53
+        "count": 57
       },
       {
         "motif": "hanging-valuable-piece",
-        "count": 30
+        "count": 31
       },
       {
         "motif": "fork",
@@ -306,50 +724,50 @@
       },
       {
         "motif": "discovered-attack",
-        "count": 8
+        "count": 9
       },
       {
         "motif": "overloaded-defense",
-        "count": 4
+        "count": 5
       }
     ],
     "teacherReviewed": 1000,
     "teacherScored": 1000,
-    "teacherAverageLossCp": 1238,
+    "teacherAverageLossCp": 1236,
     "teacherCategories": {
-      "sound": 608,
-      "blunder": 142,
-      "mistake": 100,
-      "inaccuracy": 150
+      "blunder": 141,
+      "inaccuracy": 152,
+      "sound": 609,
+      "mistake": 98
     },
     "teacherByActor": {
       "candidate": {
         "reviewed": 499,
         "scored": 499,
-        "blunders": 75,
-        "mistakes": 58,
-        "inaccuracies": 68,
-        "sound": 298,
-        "averageLossCp": 1337
+        "blunders": 74,
+        "mistakes": 57,
+        "inaccuracies": 71,
+        "sound": 297,
+        "averageLossCp": 1332
       },
       "champion": {
         "reviewed": 501,
         "scored": 501,
         "blunders": 67,
-        "mistakes": 42,
-        "inaccuracies": 82,
-        "sound": 310,
+        "mistakes": 41,
+        "inaccuracies": 81,
+        "sound": 312,
         "averageLossCp": 1140
       }
     },
     "teacherErrorPatterns": [
       {
         "motif": "positional-refutation",
-        "count": 246
+        "count": 240
       },
       {
         "motif": "forcing-check",
-        "count": 120
+        "count": 124
       },
       {
         "motif": "fork",
@@ -357,7 +775,7 @@
       },
       {
         "motif": "deflection",
-        "count": 27
+        "count": 28
       },
       {
         "motif": "discovered-attack",
@@ -366,151 +784,6 @@
     ],
     "teacherDrillCount": 200,
     "tacticalDrills": [
-      {
-        "id": "candidate-1797099362792-g5-p24",
-        "fen": "r3kbnr/p1q2ppp/R7/1pp1p3/3nP3/5P2/1P1P1KPP/2B4R w kq - 0 15",
-        "solution": "b2b3",
-        "solutionLine": [
-          "b2b3",
-          "h7h6",
-          "g2g4",
-          "h6h5",
-          "d2d3"
-        ],
-        "history": [
-          "rnbqkbnr/pp2pppp/3p4/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
-          "rnbqkbnr/pp2pppp/3p4/2p5/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 3",
-          "rnbqkbnr/pp3ppp/3p4/2p1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq e6 0 4",
-          "rnbqkbnr/pp3ppp/3p4/2p1N3/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 4",
-          "rnbqkbnr/pp3ppp/8/2p1p3/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5",
-          "rnbqkbnr/pp3ppp/8/2p1p3/2B1P1Q1/8/PPPP1PPP/RNB1K2R b KQkq - 1 5",
-          "rn1qkbnr/pp3ppp/8/2p1p3/2B1P1b1/8/PPPP1PPP/RNB1K2R w KQkq - 0 6",
-          "rn1qkbnr/pp3ppp/B7/2p1p3/4P1b1/8/PPPP1PPP/RNB1K2R b KQkq - 1 6",
-          "r2qkbnr/pp3ppp/n7/2p1p3/4P1b1/8/PPPP1PPP/RNB1K2R w KQkq - 0 7",
-          "r2qkbnr/pp3ppp/n7/2p1p3/4P1b1/5P2/PPPP2PP/RNB1K2R b KQkq - 0 7",
-          "r2qkbnr/pp3ppp/n3b3/2p1p3/4P3/5P2/PPPP2PP/RNB1K2R w KQkq - 1 8",
-          "r2qkbnr/pp3ppp/n3b3/2p1p3/4P3/2N2P2/PPPP2PP/R1B1K2R b KQkq - 2 8",
-          "r2qkbnr/pp3ppp/n7/2p1p3/4P3/2N2P2/bPPP2PP/R1B1K2R w KQkq - 0 9",
-          "r2qkbnr/pp3ppp/n7/2p1p3/4P3/2N2P2/RPPP2PP/2B1K2R b Kkq - 0 9",
-          "r2qkbnr/pp3ppp/8/2p1p3/1n2P3/2N2P2/RPPP2PP/2B1K2R w Kkq - 1 10",
-          "r2qkbnr/pp3ppp/8/2p1p3/Rn2P3/2N2P2/1PPP2PP/2B1K2R b Kkq - 2 10",
-          "r2qkbnr/pp3ppp/8/2p1p3/R3P3/2N2P2/1PnP2PP/2B1K2R w Kkq - 0 11",
-          "r2qkbnr/pp3ppp/8/2p1p3/R3P3/2N2P2/1PnP1KPP/2B4R b kq - 1 11",
-          "r2qkbnr/pp3ppp/8/2p1p3/R2nP3/2N2P2/1P1P1KPP/2B4R w kq - 2 12",
-          "r2qkbnr/pp3ppp/8/2pNp3/R2nP3/5P2/1P1P1KPP/2B4R b kq - 3 12",
-          "r2qkbnr/p4ppp/8/1ppNp3/R2nP3/5P2/1P1P1KPP/2B4R w kq b6 0 13",
-          "r2qkbnr/p4ppp/R7/1ppNp3/3nP3/5P2/1P1P1KPP/2B4R b kq - 1 13",
-          "r1q1kbnr/p4ppp/R7/1ppNp3/3nP3/5P2/1P1P1KPP/2B4R w kq - 2 14",
-          "r1q1kbnr/p1N2ppp/R7/1pp1p3/3nP3/5P2/1P1P1KPP/2B4R b kq - 3 14"
-        ],
-        "motifs": [
-          "positional-refutation"
-        ],
-        "phase": "middlegame",
-        "difficulty": "mistake",
-        "lossCp": 102,
-        "sourceActor": "candidate",
-        "sourceEngine": "Stockfish 19"
-      },
-      {
-        "id": "candidate-1797102899002-g52-p8",
-        "fen": "rnbqk2r/ppp2ppp/4p3/2bp4/3P4/4BN2/PP2PKPP/RN1Q1B1R w kq - 0 7",
-        "solution": "d4c5",
-        "solutionLine": [
-          "d4c5",
-          "d8f6",
-          "f2g1",
-          "f6b2",
-          "d1d4",
-          "b2d4",
-          "f3d4"
-        ],
-        "history": [
-          "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
-          "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 1 3",
-          "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 4",
-          "rnbqkb1r/ppp2ppp/4pn2/2Pp4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4",
-          "rnbqkb1r/ppp2ppp/4p3/2Pp4/3Pn3/5N2/PP2PPPP/RNBQKB1R w KQkq - 1 5",
-          "rnbqkb1r/ppp2ppp/4p3/2Pp4/3Pn3/4BN2/PP2PPPP/RN1QKB1R b KQkq - 2 5",
-          "rnbqkb1r/ppp2ppp/4p3/2Pp4/3P4/4BN2/PP2PnPP/RN1QKB1R w KQkq - 0 6",
-          "rnbqkb1r/ppp2ppp/4p3/2Pp4/3P4/4BN2/PP2PKPP/RN1Q1B1R b kq - 0 6"
-        ],
-        "motifs": [
-          "fork"
-        ],
-        "phase": "opening",
-        "difficulty": "blunder",
-        "lossCp": 651,
-        "sourceActor": "champion",
-        "sourceEngine": "Stockfish 19"
-      },
-      {
-        "id": "candidate-1797102899002-g39-p40",
-        "fen": "r1b4r/pp3k2/6Rp/2p2p2/2P5/5P2/4KP1P/1q3B2 w - - 4 23",
-        "solution": "g6d6",
-        "solutionLine": [
-          "g6d6",
-          "h8e8",
-          "e2d2",
-          "b1f1",
-          "d2c3",
-          "f1e1",
-          "d6d2",
-          "e1c1",
-          "c3b3"
-        ],
-        "history": [
-          "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
-          "rnbqkb1r/pppppp1p/5np1/8/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 1 3",
-          "rnbqkb1r/pp1ppp1p/5np1/2p5/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq c6 0 4",
-          "rnbqkb1r/pp1ppp1p/5np1/2p3B1/2PP4/5N2/PP2PPPP/RN1QKB1R b KQkq - 1 4",
-          "rnbqkb1r/pp1ppp1p/5np1/6B1/2Pp4/5N2/PP2PPPP/RN1QKB1R w KQkq - 0 5",
-          "rnbqkb1r/pp1ppp1p/5np1/6B1/2PQ4/5N2/PP2PPPP/RN2KB1R b KQkq - 0 5",
-          "rnbqkb1r/pp1ppp2/5npp/6B1/2PQ4/5N2/PP2PPPP/RN2KB1R w KQkq - 0 6",
-          "rnbqkb1r/pp1ppp2/5Bpp/8/2PQ4/5N2/PP2PPPP/RN2KB1R b KQkq - 0 6",
-          "rnbqkb1r/pp1p1p2/5ppp/8/2PQ4/5N2/PP2PPPP/RN2KB1R w KQkq - 0 7",
-          "rnbqkb1r/pp1p1p2/5ppp/3Q4/2P5/5N2/PP2PPPP/RN2KB1R b KQkq - 1 7",
-          "r1bqkb1r/pp1p1p2/2n2ppp/3Q4/2P5/5N2/PP2PPPP/RN2KB1R w KQkq - 2 8",
-          "r1bqkb1r/pp1p1p2/2n2ppp/8/2P5/5N2/PP2PPPP/RN1QKB1R b KQkq - 3 8",
-          "r1bqk2r/pp1p1p2/2n2ppp/2b5/2P5/5N2/PP2PPPP/RN1QKB1R w KQkq - 4 9",
-          "r1bqk2r/pp1p1p2/2nQ1ppp/2b5/2P5/5N2/PP2PPPP/RN2KB1R b KQkq - 5 9",
-          "r1bqk2r/pp1p1p2/2nb1ppp/8/2P5/5N2/PP2PPPP/RN2KB1R w KQkq - 0 10",
-          "r1bqk2r/pp1p1p2/2nb1ppp/8/2P5/2N2N2/PP2PPPP/R3KB1R b KQkq - 1 10",
-          "r1bqk2r/pp1p1p2/2nb2pp/5p2/2P5/2N2N2/PP2PPPP/R3KB1R w KQkq - 0 11",
-          "r1bqk2r/pp1p1p2/2nb2pp/5p2/2P5/2N2N2/PP2PPPP/3RKB1R b Kkq - 1 11",
-          "r1bqk2r/pp1p1p2/2n3pp/2b2p2/2P5/2N2N2/PP2PPPP/3RKB1R w Kkq - 2 12",
-          "r1bqk2r/pp1p1p2/2n3pp/2bR1p2/2P5/2N2N2/PP2PPPP/4KB1R b Kkq - 3 12",
-          "r1bqk2r/pp3p2/2np2pp/2bR1p2/2P5/2N2N2/PP2PPPP/4KB1R w Kkq - 0 13",
-          "r1bqk2r/pp3p2/2np2pp/2bR1p2/2P1P3/2N2N2/PP3PPP/4KB1R b Kkq e3 0 13",
-          "r1bqk2r/pp3p2/2np2pp/2bR4/2P1p3/2N2N2/PP3PPP/4KB1R w Kkq - 0 14",
-          "r1bqk2r/pp3p2/2np2pp/2bR4/2P1N3/5N2/PP3PPP/4KB1R b Kkq - 0 14",
-          "r1bqk2r/pp6/2np2pp/2bR1p2/2P1N3/5N2/PP3PPP/4KB1R w Kkq f6 0 15",
-          "r1bqk2r/pp6/2np2pp/2b2p2/2PRN3/5N2/PP3PPP/4KB1R b Kkq - 1 15",
-          "r1bqk2r/pp6/3p2pp/2b2p2/2PnN3/5N2/PP3PPP/4KB1R w Kkq - 0 16",
-          "r1bqk2r/pp6/3p2pp/2N2p2/2Pn4/5N2/PP3PPP/4KB1R b Kkq - 0 16",
-          "r1bqk2r/pp6/3p2pp/2N2p2/2P5/5n2/PP3PPP/4KB1R w Kkq - 0 17",
-          "r1bqk2r/pp6/3p2pp/2N2p2/2P5/5P2/PP3P1P/4KB1R b Kkq - 0 17",
-          "r1bqk2r/pp6/6pp/2p2p2/2P5/5P2/PP3P1P/4KB1R w Kkq - 0 18",
-          "r1bqk2r/pp6/6pp/2p2p2/2P5/5P2/PP3P1P/4KBR1 b kq - 1 18",
-          "r1b1k2r/pp6/6pp/q1p2p2/2P5/5P2/PP3P1P/4KBR1 w kq - 2 19",
-          "r1b1k2r/pp6/6pp/q1p2p2/2P5/5P2/PP2KP1P/5BR1 b kq - 3 19",
-          "r1b1k2r/pp6/6pp/2p2p2/2P5/5P2/qP2KP1P/5BR1 w kq - 0 20",
-          "r1b1k2r/pp6/6Rp/2p2p2/2P5/5P2/qP2KP1P/5B2 b kq - 0 20",
-          "r1b1k2r/pp6/6Rp/2p2p2/2P5/5P2/1q2KP1P/5B2 w kq - 0 21",
-          "r1b1k2r/pp6/6Rp/2p2p2/2P5/3K1P2/1q3P1P/5B2 b kq - 1 21",
-          "r1b1k2r/pp6/6Rp/2p2p2/2P5/3K1P2/5P1P/1q3B2 w kq - 2 22",
-          "r1b1k2r/pp6/6Rp/2p2p2/2P5/5P2/4KP1P/1q3B2 b kq - 3 22"
-        ],
-        "motifs": [
-          "deflection",
-          "forcing-check"
-        ],
-        "phase": "middlegame",
-        "difficulty": "blunder",
-        "lossCp": 28387,
-        "sourceActor": "candidate",
-        "sourceEngine": "Stockfish 19"
-      },
       {
         "id": "candidate-1797102899002-g41-p24",
         "fen": "3k1bnr/1Q1B1ppp/4p3/3pP3/3P4/1P3N2/P1qB1PPP/RN2K2R w KQ - 1 15",
@@ -712,6 +985,124 @@
         "lossCp": 1054,
         "sourceActor": "candidate",
         "sourceEngine": "Stockfish 19"
+      },
+      {
+        "id": "candidate-1797102899002-g42-p24",
+        "fen": "3k1bnr/1Q1B1ppp/4p3/3pP3/3P4/1P3N2/P1qB1PPP/RN2K2R w KQ - 1 15",
+        "solution": "d2a5",
+        "solutionLine": [
+          "d2a5",
+          "c2c7",
+          "b7c7",
+          "d8e7",
+          "c7d6"
+        ],
+        "history": [
+          "rnbqkbnr/ppp2ppp/4p3/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq d6 0 3",
+          "rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+          "rn1qkbnr/pppb1ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4",
+          "rn1qkbnr/pppb1ppp/4p3/3pP3/3P4/8/PPPB1PPP/RN1QKBNR b KQkq - 2 4",
+          "rn2kbnr/pppb1ppp/4p3/3pP3/3P3q/8/PPPB1PPP/RN1QKBNR w KQkq - 3 5",
+          "rn2kbnr/pppb1ppp/4p3/3pP3/3P3q/5N2/PPPB1PPP/RN1QKB1R b KQkq - 4 5",
+          "rn2kbnr/pppb1ppp/4p3/3pP3/3Pq3/5N2/PPPB1PPP/RN1QKB1R w KQkq - 5 6",
+          "rn2kbnr/pppb1ppp/4p3/3pP3/3Pq3/5N2/PPPBQPPP/RN2KB1R b KQkq - 6 6",
+          "rn2kbnr/pppb1ppp/4p3/3pP3/3P4/5N2/PPqBQPPP/RN2KB1R w KQkq - 0 7",
+          "rn2kbnr/pppb1ppp/4p3/3pP3/3P4/1P3N2/P1qBQPPP/RN2KB1R b KQkq - 0 7",
+          "rn2kbnr/ppp2ppp/4p3/1b1pP3/3P4/1P3N2/P1qBQPPP/RN2KB1R w KQkq - 1 8",
+          "rn2kbnr/ppp2ppp/4p3/1Q1pP3/3P4/1P3N2/P1qB1PPP/RN2KB1R b KQkq - 0 8",
+          "r3kbnr/pppn1ppp/4p3/1Q1pP3/3P4/1P3N2/P1qB1PPP/RN2KB1R w KQkq - 1 9",
+          "r3kbnr/pQpn1ppp/4p3/3pP3/3P4/1P3N2/P1qB1PPP/RN2KB1R b KQkq - 0 9",
+          "1r2kbnr/pQpn1ppp/4p3/3pP3/3P4/1P3N2/P1qB1PPP/RN2KB1R w KQk - 1 10",
+          "1r2kbnr/Q1pn1ppp/4p3/3pP3/3P4/1P3N2/P1qB1PPP/RN2KB1R b KQk - 0 10",
+          "4kbnr/Qrpn1ppp/4p3/3pP3/3P4/1P3N2/P1qB1PPP/RN2KB1R w KQk - 1 11",
+          "4kbnr/1Qpn1ppp/4p3/3pP3/3P4/1P3N2/P1qB1PPP/RN2KB1R b KQk - 0 11",
+          "4kbnr/1Qp2ppp/4p3/2npP3/3P4/1P3N2/P1qB1PPP/RN2KB1R w KQk - 1 12",
+          "4kbnr/1Qp2ppp/4p3/1BnpP3/3P4/1P3N2/P1qB1PPP/RN2K2R b KQk - 2 12",
+          "4kbnr/1Q3ppp/2p1p3/1BnpP3/3P4/1P3N2/P1qB1PPP/RN2K2R w KQk - 0 13",
+          "4kbnr/1Q3ppp/2B1p3/2npP3/3P4/1P3N2/P1qB1PPP/RN2K2R b KQk - 0 13",
+          "4kbnr/1Q1n1ppp/2B1p3/3pP3/3P4/1P3N2/P1qB1PPP/RN2K2R w KQk - 1 14",
+          "4kbnr/1Q1B1ppp/4p3/3pP3/3P4/1P3N2/P1qB1PPP/RN2K2R b KQk - 0 14"
+        ],
+        "motifs": [
+          "forcing-check"
+        ],
+        "phase": "middlegame",
+        "difficulty": "blunder",
+        "lossCp": 29603,
+        "sourceActor": "champion",
+        "sourceEngine": "Stockfish 19"
+      },
+      {
+        "id": "candidate-1797102899002-g60-p8",
+        "fen": "rn1qkbnr/pp1bpppp/8/3pP3/3N4/3B4/PPP2PPP/RNBQK2R w KQkq - 1 7",
+        "solution": "e5e6",
+        "solutionLine": [
+          "e5e6",
+          "d7e6",
+          "d4e6",
+          "f7e6",
+          "d1h5",
+          "e8d7",
+          "b1d2",
+          "g8f6",
+          "h5h3",
+          "d7e8",
+          "d2f3",
+          "d8d6"
+        ],
+        "history": [
+          "rnbqkbnr/pp2pppp/2p5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq d6 0 3",
+          "rnbqkbnr/pp2pppp/2p5/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+          "rn1qkbnr/pp2pppp/2p1b3/3pP3/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4",
+          "rn1qkbnr/pp2pppp/2p1b3/3pP3/3P4/3B4/PPP2PPP/RNBQK1NR b KQkq - 2 4",
+          "rn1qkbnr/pp2pppp/4b3/2ppP3/3P4/3B4/PPP2PPP/RNBQK1NR w KQkq - 0 5",
+          "rn1qkbnr/pp2pppp/4b3/2ppP3/3P4/3B1N2/PPP2PPP/RNBQK2R b KQkq - 1 5",
+          "rn1qkbnr/pp2pppp/4b3/3pP3/3p4/3B1N2/PPP2PPP/RNBQK2R w KQkq - 0 6",
+          "rn1qkbnr/pp2pppp/4b3/3pP3/3N4/3B4/PPP2PPP/RNBQK2R b KQkq - 0 6"
+        ],
+        "motifs": [
+          "fork",
+          "forcing-check"
+        ],
+        "phase": "opening",
+        "difficulty": "mistake",
+        "lossCp": 235,
+        "sourceActor": "champion",
+        "sourceEngine": "Stockfish 19"
+      },
+      {
+        "id": "candidate-1797102899002-g61-p8",
+        "fen": "rn1qkb1r/pp2pppp/5n2/5b2/2p2B2/5NP1/PPP1PP1P/RN2KB1R w KQkq - 2 7",
+        "solution": "f3e5",
+        "solutionLine": [
+          "f3e5",
+          "d8c8",
+          "e5c4",
+          "c8c4",
+          "e2e3",
+          "c4c8",
+          "f1b5",
+          "f5d7"
+        ],
+        "history": [
+          "rnbqkbnr/pp2pppp/8/2pp4/8/5NP1/PPPPPP1P/RNBQKB1R w KQkq c6 0 3",
+          "rnbqkbnr/pp2pppp/8/2pp4/3P4/5NP1/PPP1PP1P/RNBQKB1R b KQkq d3 0 3",
+          "rnbqkbnr/pp2pppp/8/3p4/3p4/5NP1/PPP1PP1P/RNBQKB1R w KQkq - 0 4",
+          "rnbqkbnr/pp2pppp/8/3p4/3Q4/5NP1/PPP1PP1P/RNB1KB1R b KQkq - 0 4",
+          "rnbqkb1r/pp2pppp/5n2/3p4/3Q4/5NP1/PPP1PP1P/RNB1KB1R w KQkq - 1 5",
+          "rnbqkb1r/pp2pppp/5n2/3p4/2Q5/5NP1/PPP1PP1P/RNB1KB1R b KQkq - 2 5",
+          "rnbqkb1r/pp2pppp/5n2/8/2p5/5NP1/PPP1PP1P/RNB1KB1R w KQkq - 0 6",
+          "rnbqkb1r/pp2pppp/5n2/8/2p2B2/5NP1/PPP1PP1P/RN2KB1R b KQkq - 1 6"
+        ],
+        "motifs": [
+          "discovered-attack",
+          "forcing-check"
+        ],
+        "phase": "opening",
+        "difficulty": "mistake",
+        "lossCp": 184,
+        "sourceActor": "candidate",
+        "sourceEngine": "Stockfish 19"
       }
     ],
     "reviewsThisRun": 32,
@@ -720,9 +1111,9 @@
       "pending": 468,
       "reviewed": 1000,
       "phases": {
-        "opening": 431,
-        "middlegame": 728,
-        "endgame": 309
+        "opening": 430,
+        "middlegame": 735,
+        "endgame": 303
       },
       "actors": {
         "candidate": 740,
@@ -736,15 +1127,15 @@
       "patterns": [
         {
           "motif": "positional-refutation",
-          "count": 246,
-          "weight": 478,
-          "priority": 30.476
+          "count": 240,
+          "weight": 466,
+          "priority": 30.08
         },
         {
           "motif": "forcing-check",
-          "count": 120,
-          "weight": 245,
-          "priority": 22.365
+          "count": 124,
+          "weight": 251,
+          "priority": 22.54
         },
         {
           "motif": "fork",
@@ -760,9 +1151,9 @@
         },
         {
           "motif": "deflection",
-          "count": 27,
-          "weight": 47,
-          "priority": 9.045
+          "count": 28,
+          "weight": 48,
+          "priority": 9.071
         }
       ]
     },
@@ -775,7 +1166,7 @@
     "tacticalDrillCount": 200,
     "reviewBatch": [
       {
-        "id": "candidate-1797102899002-g7-p24",
+        "id": "candidate-1797102899002-g8-p24",
         "bestMove": "e1c1",
         "bestLine": [
           "e1c1",
@@ -799,9 +1190,9 @@
           "no-obvious-tactical-motif"
         ],
         "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:19:17.118Z",
+        "reviewedAt": "2026-12-14T08:36:05.865Z",
         "teacher": {
-          "id": "candidate-1797102899002-g7-p24",
+          "id": "candidate-1797102899002-g8-p24",
           "source": "Stockfish 19",
           "bestMove": "e1c1",
           "bestScoreCp": -580,
@@ -842,11 +1233,11 @@
           "playedLineMotifs": [
             "deflection"
           ],
-          "reviewedAt": "2026-12-14T07:19:13.246Z"
+          "reviewedAt": "2026-12-14T08:36:01.863Z"
         }
       },
       {
-        "id": "candidate-1797102899002-g8-p8",
+        "id": "candidate-1797144442817-g7-p8",
         "bestMove": "f1c4",
         "bestLine": [
           "f1c4",
@@ -867,9 +1258,9 @@
           "no-obvious-tactical-motif"
         ],
         "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:19:18.686Z",
+        "reviewedAt": "2026-12-14T08:36:07.572Z",
         "teacher": {
-          "id": "candidate-1797102899002-g8-p8",
+          "id": "candidate-1797144442817-g7-p8",
           "source": "Stockfish 19",
           "bestMove": "f1c4",
           "bestScoreCp": 742,
@@ -895,685 +1286,1472 @@
           "category": "sound",
           "bestLineMotifs": [],
           "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:13.259Z"
+          "reviewedAt": "2026-12-14T08:36:01.878Z"
         }
       },
       {
-        "id": "candidate-1797178800610-g1-p56",
-        "bestMove": "h2h4",
+        "id": "candidate-1797178800610-g5-p56",
+        "bestMove": "c1c2",
         "bestLine": [
-          "h2h4",
-          "g2c2",
-          "e3f4"
+          "c1c2"
         ],
         "playedLine": [
-          "f1d1",
-          "g2c2",
-          "d1g1"
+          "c1c2"
         ],
         "bestLineMotifs": [],
         "playedLineMotifs": [],
-        "lossCp": 34.5284635416665,
+        "lossCp": 0,
         "reviewDepth": 3,
         "category": "sound",
         "motifs": [
+          "king-in-check",
           "king-zone-pressure"
         ],
         "positionPhase": "endgame",
-        "reviewedAt": "2026-12-14T07:19:20.086Z",
+        "reviewedAt": "2026-12-14T08:36:07.577Z",
         "teacher": {
-          "id": "candidate-1797178800610-g1-p56",
+          "id": "candidate-1797178800610-g5-p56",
           "source": "Stockfish 19",
-          "bestMove": "f1g1",
-          "bestScoreCp": -816,
-          "playedScoreCp": -825,
-          "lossCp": 9,
+          "bestMove": "c1c2",
+          "bestScoreCp": -29999,
+          "playedScoreCp": -29999,
+          "lossCp": 0,
           "depth": 13,
           "bestPv": [
-            "f1g1",
-            "g2a2",
-            "e3f4",
-            "a2h2",
-            "g1g7",
-            "h2d2"
+            "c1c2",
+            "d2d1q"
           ],
           "playedPv": [
-            "f1d1",
-            "g2h2",
-            "d1d6",
+            "c1c2",
+            "d2d1q"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [
+            "forcing-check"
+          ],
+          "playedLineMotifs": [
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:01.886Z"
+        }
+      },
+      {
+        "id": "candidate-1797145717632-g6-p24",
+        "bestMove": "c1f4",
+        "bestLine": [
+          "c1f4",
+          "d7e5",
+          "f4e5",
+          "d6e5"
+        ],
+        "playedLine": [
+          "f3h3",
+          "d7e5",
+          "e1e2",
+          "c8h3"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [
+          "discovered-attack"
+        ],
+        "lossCp": 95.47758125000007,
+        "reviewDepth": 3,
+        "category": "inaccuracy",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "middlegame",
+        "reviewedAt": "2026-12-14T08:36:10.894Z",
+        "teacher": {
+          "id": "candidate-1797145717632-g6-p24",
+          "source": "Stockfish 19",
+          "bestMove": "f3h3",
+          "bestScoreCp": -924,
+          "playedScoreCp": -924,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "f3h3",
+            "c5c4",
+            "c1d2",
+            "d7e5",
+            "h3c8",
+            "a8c8",
+            "d3c4"
+          ],
+          "playedPv": [
+            "f3h3",
+            "c5c4",
+            "c1d2",
+            "d7e5",
+            "h3c8",
+            "a8c8",
+            "d3c4"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [
+            "discovered-attack",
+            "fork",
+            "forcing-check"
+          ],
+          "playedLineMotifs": [
+            "discovered-attack",
+            "fork",
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:01.908Z"
+        }
+      },
+      {
+        "id": "candidate-1797161831598-g1-p8",
+        "bestMove": "d1f3",
+        "bestLine": [
+          "d1f3",
+          "c6e5",
+          "f3f4"
+        ],
+        "playedLine": [
+          "d1f3",
+          "c6e5",
+          "f3f4"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "opening",
+        "reviewedAt": "2026-12-14T08:36:14.904Z",
+        "teacher": {
+          "id": "candidate-1797161831598-g1-p8",
+          "source": "Stockfish 19",
+          "bestMove": "d1d8",
+          "bestScoreCp": 132,
+          "playedScoreCp": 164,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "d1d8",
+            "c6d8",
+            "c1e3",
+            "c8d7",
+            "g2f3",
+            "d8e6",
+            "c3e4",
+            "e8c8",
+            "f6g7",
+            "f8g7",
+            "e1c1",
+            "d7c6",
+            "d1d8",
+            "c8d8"
+          ],
+          "playedPv": [
+            "d1f3",
+            "d8f6",
+            "f3f6",
+            "g7f6",
+            "c3d5",
+            "c6b4",
+            "d5c7",
+            "e8d8",
+            "c1f4",
+            "b4c2",
+            "e1d2",
+            "c2a1",
+            "c7a8",
+            "c8f5",
+            "a8c7",
+            "f8b4"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [
+            "fork",
+            "forcing-check",
+            "discovered-attack"
+          ],
+          "playedLineMotifs": [
+            "fork",
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:01.968Z"
+        }
+      },
+      {
+        "id": "candidate-1797232499625-g2-p56",
+        "bestMove": "b3c3",
+        "bestLine": [
+          "b3c3",
+          "a8a2",
+          "d6d8"
+        ],
+        "playedLine": [
+          "b3c3",
+          "a8a2",
+          "d6d8"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "king-in-check",
+          "king-zone-pressure"
+        ],
+        "positionPhase": "endgame",
+        "reviewedAt": "2026-12-14T08:36:15.178Z",
+        "teacher": {
+          "id": "candidate-1797232499625-g2-p56",
+          "source": "Stockfish 19",
+          "bestMove": "b3c3",
+          "bestScoreCp": -501,
+          "playedScoreCp": -501,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "b3c3",
+            "a8c8",
+            "c3d2",
+            "e6f5",
+            "c2c3",
+            "b5b4",
+            "c3b4",
+            "c8c2",
+            "d2e3",
+            "c2b2",
+            "d6d4",
+            "b2g2",
+            "d4d2",
+            "g2g1",
+            "d2b2",
+            "g1c1"
+          ],
+          "playedPv": [
+            "b3c3",
+            "a8c8",
+            "c3d2",
+            "e6f5",
+            "c2c3",
+            "b5b4",
+            "c3b4",
+            "c8c2",
+            "d2e3",
+            "c2b2",
+            "d6d4",
+            "b2g2",
+            "d4d2",
+            "g2g1",
+            "d2b2",
+            "g1c1"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [
+            "forcing-check"
+          ],
+          "playedLineMotifs": [
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:01.988Z"
+        }
+      },
+      {
+        "id": "candidate-1797147227137-g3-p24",
+        "bestMove": "e2e3",
+        "bestLine": [
+          "e2e3",
+          "f6g4",
+          "e3e4"
+        ],
+        "playedLine": [
+          "e2e3",
+          "f6g4",
+          "e3e4"
+        ],
+        "bestLineMotifs": [
+          "discovered-attack"
+        ],
+        "playedLineMotifs": [
+          "discovered-attack"
+        ],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "middlegame",
+        "reviewedAt": "2026-12-14T08:36:15.984Z",
+        "teacher": {
+          "id": "candidate-1797147227137-g3-p24",
+          "source": "Stockfish 19",
+          "bestMove": "e2e4",
+          "bestScoreCp": 332,
+          "playedScoreCp": 244,
+          "lossCp": 88,
+          "depth": 13,
+          "bestPv": [
+            "e2e4",
+            "d5e4",
+            "f3e5",
+            "e8e7",
+            "h2h4",
+            "f8d8",
+            "d2c4",
+            "c8d7",
+            "h1h3",
+            "d7e8",
+            "h3a3",
+            "a7a6",
+            "a3g3",
+            "d8d5",
+            "g3g7",
+            "e7f8"
+          ],
+          "playedPv": [
+            "e2e3",
+            "e8e7",
+            "e3e4",
+            "d5e4",
+            "f3e5",
+            "f8d8",
+            "f1e2",
+            "d8d5",
+            "e5c4",
+            "c8d7",
+            "c4e3",
+            "d5e5"
+          ],
+          "category": "inaccuracy",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.028Z"
+        }
+      },
+      {
+        "id": "candidate-1797162529896-g10-p8",
+        "bestMove": "f1e2",
+        "bestLine": [
+          "f1e2",
+          "c7c5",
+          "c2c3"
+        ],
+        "playedLine": [
+          "f1d3",
+          "c7c5",
+          "c2c4"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 27.36297291666665,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "opening",
+        "reviewedAt": "2026-12-14T08:36:20.421Z",
+        "teacher": {
+          "id": "candidate-1797162529896-g10-p8",
+          "source": "Stockfish 19",
+          "bestMove": "c2c4",
+          "bestScoreCp": 911,
+          "playedScoreCp": 922,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "c2c4",
+            "d7c8",
+            "c4d5",
+            "e6d5",
+            "f2e1",
+            "b8d7",
+            "b2b4",
+            "e7f8"
+          ],
+          "playedPv": [
+            "f1d3",
+            "b8c6",
+            "f2e3",
+            "c6b4",
+            "d2b4",
+            "g8h6",
+            "e3e2",
+            "h6f5"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.070Z"
+        }
+      },
+      {
+        "id": "candidate-1797232499625-g9-p56",
+        "bestMove": "e3h6",
+        "bestLine": [
+          "e3h6",
+          "e6f7",
+          "d8f8",
+          "f7e6",
+          "h6g7"
+        ],
+        "playedLine": [
+          "e3c5",
+          "f5e4",
+          "d5e7",
+          "b7b6"
+        ],
+        "bestLineMotifs": [
+          "forcing-check",
+          "deflection"
+        ],
+        "playedLineMotifs": [
+          "deflection"
+        ],
+        "lossCp": 90.858884375,
+        "reviewDepth": 3,
+        "category": "inaccuracy",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "endgame",
+        "reviewedAt": "2026-12-14T08:36:24.860Z",
+        "teacher": {
+          "id": "candidate-1797232499625-g9-p56",
+          "source": "Stockfish 19",
+          "bestMove": "d8e8",
+          "bestScoreCp": 448,
+          "playedScoreCp": 397,
+          "lossCp": 51,
+          "depth": 13,
+          "bestPv": [
+            "d8e8",
             "e6f7",
-            "d6d8",
-            "h2a2",
-            "d8d2",
-            "a2d2",
-            "e3d2",
-            "f7g7",
-            "d2e2"
+            "e8b8",
+            "g6g5",
+            "b4b5"
+          ],
+          "playedPv": [
+            "e3c5",
+            "h7h5",
+            "b4b5",
+            "g6g5",
+            "b5b6",
+            "e6f7"
+          ],
+          "category": "inaccuracy",
+          "bestLineMotifs": [
+            "forcing-check"
+          ],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.102Z"
+        }
+      },
+      {
+        "id": "candidate-1797147227137-g4-p24",
+        "bestMove": "a1c1",
+        "bestLine": [
+          "a1c1",
+          "f6f5",
+          "h2h3"
+        ],
+        "playedLine": [
+          "a1c1",
+          "f6f5",
+          "h2h3"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "middlegame",
+        "reviewedAt": "2026-12-14T08:36:27.221Z",
+        "teacher": {
+          "id": "candidate-1797147227137-g4-p24",
+          "source": "Stockfish 19",
+          "bestMove": "a1c1",
+          "bestScoreCp": 888,
+          "playedScoreCp": 888,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "a1c1",
+            "d4d3",
+            "e2d3",
+            "h8e8",
+            "b2b4",
+            "d8d4",
+            "f2g1",
+            "d4h4",
+            "h2h3"
+          ],
+          "playedPv": [
+            "a1c1",
+            "d4d3",
+            "e2d3",
+            "h8e8",
+            "b2b4",
+            "d8d4",
+            "f2g1",
+            "d4h4",
+            "h2h3"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.122Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g52-p8",
+        "bestMove": "d4c5",
+        "bestLine": [
+          "d4c5",
+          "b8c6",
+          "b1c3"
+        ],
+        "playedLine": [
+          "e3g5",
+          "c5e7",
+          "g5d2"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 353.764575,
+        "reviewDepth": 3,
+        "category": "blunder",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "opening",
+        "reviewedAt": "2026-12-14T08:36:30.111Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g52-p8",
+          "source": "Stockfish 19",
+          "bestMove": "d4c5",
+          "bestScoreCp": 864,
+          "playedScoreCp": 213,
+          "lossCp": 651,
+          "depth": 13,
+          "bestPv": [
+            "d4c5",
+            "d8f6",
+            "f2g1",
+            "f6b2",
+            "d1d4",
+            "b2d4",
+            "f3d4"
+          ],
+          "playedPv": [
+            "e3g5",
+            "f7f6",
+            "g5h4",
+            "c5b6",
+            "e2e3",
+            "c7c5",
+            "d4c5",
+            "b6c5",
+            "b1c3",
+            "a7a6",
+            "f1d3",
+            "b8c6",
+            "h1e1",
+            "g7g5",
+            "h4g3",
+            "h7h5"
+          ],
+          "category": "blunder",
+          "bestLineMotifs": [
+            "fork"
+          ],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.158Z"
+        }
+      },
+      {
+        "id": "candidate-1797232499625-g13-p56",
+        "bestMove": "f2e2",
+        "bestLine": [
+          "f2e2",
+          "d1b1",
+          "d3d4"
+        ],
+        "playedLine": [
+          "f2e3",
+          "d1e1",
+          "e3d4",
+          "e1b1"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [
+          "forcing-check"
+        ],
+        "lossCp": 2.367614583333193,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "endgame",
+        "reviewedAt": "2026-12-14T08:36:30.695Z",
+        "teacher": {
+          "id": "candidate-1797232499625-g13-p56",
+          "source": "Stockfish 19",
+          "bestMove": "f2e2",
+          "bestScoreCp": 664,
+          "playedScoreCp": 684,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "f2e2",
+            "d1g1",
+            "e2e3",
+            "f8g8"
+          ],
+          "playedPv": [
+            "f2e3",
+            "d1h1",
+            "d3d4",
+            "h1f1",
+            "d5c7",
+            "f1e1",
+            "e3f3",
+            "e1e3",
+            "f3f2"
           ],
           "category": "sound",
           "bestLineMotifs": [],
           "playedLineMotifs": [
             "forcing-check"
           ],
-          "reviewedAt": "2026-12-14T07:19:13.283Z"
+          "reviewedAt": "2026-12-14T08:36:02.190Z"
         }
       },
       {
-        "id": "candidate-1797145717632-g4-p56",
-        "bestMove": "e1h1",
+        "id": "candidate-1797191111198-g25-p40",
+        "bestMove": "e2c4",
         "bestLine": [
-          "e1h1",
-          "e7e8"
+          "e2c4",
+          "d8e8",
+          "c4d5",
+          "e6d5"
         ],
         "playedLine": [
-          "g5g6",
-          "f2g2",
-          "e2h5"
+          "a1c1",
+          "d8e7",
+          "d2c4"
         ],
         "bestLineMotifs": [],
         "playedLineMotifs": [],
+        "lossCp": 89.19525364583319,
+        "reviewDepth": 3,
+        "category": "inaccuracy",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "middlegame",
+        "reviewedAt": "2026-12-14T08:36:34.321Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g25-p40",
+          "source": "Stockfish 19",
+          "bestMove": "e2c4",
+          "bestScoreCp": 1107,
+          "playedScoreCp": 1124,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "e2c4",
+            "d8c7",
+            "d4c5",
+            "c7b8",
+            "c5d6",
+            "d5c7",
+            "d6d7",
+            "h6h5",
+            "d7d6",
+            "h8c8",
+            "d6a3",
+            "c7d5"
+          ],
+          "playedPv": [
+            "a1c1",
+            "a8c8",
+            "c1c4",
+            "b7b5",
+            "a4b5",
+            "h8g8",
+            "c4c8",
+            "d8c8",
+            "d4c5",
+            "c8b8"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [
+            "forcing-check",
+            "deflection",
+            "discovered-attack"
+          ],
+          "playedLineMotifs": [
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.222Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g54-p8",
+        "bestMove": "c3d5",
+        "bestLine": [
+          "c3d5",
+          "g8e7",
+          "c2c4"
+        ],
+        "playedLine": [
+          "c3d5",
+          "g8e7",
+          "c2c4"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "opening",
+        "reviewedAt": "2026-12-14T08:36:35.206Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g54-p8",
+          "source": "Stockfish 19",
+          "bestMove": "f2f4",
+          "bestScoreCp": -619,
+          "playedScoreCp": -688,
+          "lossCp": 69,
+          "depth": 13,
+          "bestPv": [
+            "f2f4",
+            "b8c6",
+            "d2d3",
+            "e8c8",
+            "e1g1",
+            "f8d6",
+            "f4f5",
+            "h7h5"
+          ],
+          "playedPv": [
+            "c3d5",
+            "g8e7",
+            "c2c4",
+            "b8c6"
+          ],
+          "category": "inaccuracy",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.245Z"
+        }
+      },
+      {
+        "id": "candidate-1797232499625-g14-p40",
+        "bestMove": "b3c4",
+        "bestLine": [
+          "b3c4",
+          "g8e8",
+          "a1f1"
+        ],
+        "playedLine": [
+          "b3c4",
+          "g8e8",
+          "a1f1"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "endgame",
+        "reviewedAt": "2026-12-14T08:36:35.800Z",
+        "teacher": {
+          "id": "candidate-1797232499625-g14-p40",
+          "source": "Stockfish 19",
+          "bestMove": "b3c4",
+          "bestScoreCp": 642,
+          "playedScoreCp": 642,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "b3c4",
+            "f6f5",
+            "e2c3",
+            "f5e4",
+            "c3e4",
+            "g8e8",
+            "e3g1",
+            "d8b8",
+            "a1c1"
+          ],
+          "playedPv": [
+            "b3c4",
+            "f6f5",
+            "e2c3",
+            "f5e4",
+            "c3e4",
+            "g8e8",
+            "e3g1",
+            "d8b8",
+            "a1c1"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.259Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g27-p40",
+        "bestMove": "c7b7",
+        "bestLine": [
+          "c7b7",
+          "a6a5",
+          "g1e2"
+        ],
+        "playedLine": [
+          "c7b7",
+          "a6a5",
+          "g1e2"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "middlegame",
+        "reviewedAt": "2026-12-14T08:36:36.583Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g27-p40",
+          "source": "Stockfish 19",
+          "bestMove": "c7b7",
+          "bestScoreCp": 1147,
+          "playedScoreCp": 1147,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "c7b7",
+            "h8g7",
+            "g1h3",
+            "a6a5",
+            "e1d2",
+            "d5d4",
+            "h3g5",
+            "g7h6",
+            "e7g8",
+            "h6g5",
+            "b7e7",
+            "g5g4"
+          ],
+          "playedPv": [
+            "c7b7",
+            "h8g7",
+            "g1h3",
+            "a6a5",
+            "e1d2",
+            "d5d4",
+            "h3g5",
+            "g7h6",
+            "e7g8",
+            "h6g5",
+            "b7e7",
+            "g5g4"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [
+            "forcing-check",
+            "fork"
+          ],
+          "playedLineMotifs": [
+            "forcing-check",
+            "fork"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.281Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g53-p8",
+        "bestMove": "d5f6",
+        "bestLine": [
+          "d5f6",
+          "g7f6",
+          "d2d3",
+          "b8c6",
+          "c1e3",
+          "h8g8"
+        ],
+        "playedLine": [
+          "d5f6",
+          "g7f6",
+          "d2d3",
+          "b8c6",
+          "c1e3",
+          "h8g8"
+        ],
+        "bestLineMotifs": [
+          "fork",
+          "forcing-check"
+        ],
+        "playedLineMotifs": [
+          "fork",
+          "forcing-check"
+        ],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "fork",
+          "forcing-check"
+        ],
+        "positionPhase": "opening",
+        "reviewedAt": "2026-12-14T08:36:39.663Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g53-p8",
+          "source": "Stockfish 19",
+          "bestMove": "d5f6",
+          "bestScoreCp": 102,
+          "playedScoreCp": 102,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "d5f6",
+            "g7f6",
+            "f3h4",
+            "d6d5",
+            "d2d3",
+            "b8c6",
+            "c1e3",
+            "h8g8",
+            "g2g3",
+            "a8d8",
+            "e1g1",
+            "d7g4",
+            "d1g4",
+            "g8g4",
+            "f2f3",
+            "g4g8"
+          ],
+          "playedPv": [
+            "d5f6",
+            "g7f6",
+            "f3h4",
+            "d6d5",
+            "d2d3",
+            "b8c6",
+            "c1e3",
+            "h8g8",
+            "g2g3",
+            "a8d8",
+            "e1g1",
+            "d7g4",
+            "d1g4",
+            "g8g4",
+            "f2f3",
+            "g4g8"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [
+            "fork",
+            "forcing-check"
+          ],
+          "playedLineMotifs": [
+            "fork",
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.315Z"
+        }
+      },
+      {
+        "id": "candidate-1797232499625-g18-p56",
+        "bestMove": "g2g3",
+        "bestLine": [
+          "g2g3",
+          "g7g6",
+          "h8h7"
+        ],
+        "playedLine": [
+          "g2g4",
+          "e2b2",
+          "b3b4"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 45.13962812500006,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "king-zone-pressure"
+        ],
+        "positionPhase": "endgame",
+        "reviewedAt": "2026-12-14T08:36:41.534Z",
+        "teacher": {
+          "id": "candidate-1797232499625-g18-p56",
+          "source": "Stockfish 19",
+          "bestMove": "h8a8",
+          "bestScoreCp": -613,
+          "playedScoreCp": -652,
+          "lossCp": 39,
+          "depth": 13,
+          "bestPv": [
+            "h8a8",
+            "d6c7",
+            "d5d6",
+            "e7d6",
+            "a3a4",
+            "d3e4",
+            "f3e2",
+            "e4d5",
+            "a4b5",
+            "d5a8"
+          ],
+          "playedPv": [
+            "g2g4",
+            "c5c4",
+            "b3c4",
+            "b5c4",
+            "f4f5",
+            "c4c3",
+            "h8h7",
+            "d6c5",
+            "h7g7",
+            "e2e3",
+            "f3f4"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [
+            "fork",
+            "forcing-check"
+          ],
+          "playedLineMotifs": [
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.342Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g32-p40",
+        "bestMove": "e1e2",
+        "bestLine": [
+          "e1e2",
+          "h8b8",
+          "c1e1"
+        ],
+        "playedLine": [
+          "e1e2",
+          "h8b8",
+          "c1e1"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "king-zone-pressure"
+        ],
+        "positionPhase": "middlegame",
+        "reviewedAt": "2026-12-14T08:36:42.261Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g32-p40",
+          "source": "Stockfish 19",
+          "bestMove": "e1e2",
+          "bestScoreCp": -817,
+          "playedScoreCp": -817,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "e1e2",
+            "b7b4",
+            "c1b1",
+            "b4b6",
+            "b1d1"
+          ],
+          "playedPv": [
+            "e1e2",
+            "b7b4",
+            "c1b1",
+            "b4b6",
+            "b1d1"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.362Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g55-p8",
+        "bestMove": "e2e3",
+        "bestLine": [
+          "e2e3",
+          "d7d5",
+          "c4d5",
+          "c5d5"
+        ],
+        "playedLine": [
+          "e2e3",
+          "d7d5",
+          "c4d5",
+          "c5d5"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "opening",
+        "reviewedAt": "2026-12-14T08:36:45.069Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g55-p8",
+          "source": "Stockfish 19",
+          "bestMove": "e2e3",
+          "bestScoreCp": -51,
+          "playedScoreCp": -51,
+          "lossCp": 0,
+          "depth": 13,
+          "bestPv": [
+            "e2e3",
+            "f8g7",
+            "b1c3",
+            "e4c3",
+            "d2c3",
+            "g7c3",
+            "b2c3",
+            "d7d6",
+            "d1d4",
+            "f7f6",
+            "h2h4",
+            "c5a5",
+            "d4d2"
+          ],
+          "playedPv": [
+            "e2e3",
+            "f8g7",
+            "b1c3",
+            "e4c3",
+            "d2c3",
+            "g7c3",
+            "b2c3",
+            "d7d6",
+            "d1d4",
+            "f7f6",
+            "h2h4",
+            "c5a5",
+            "d4d2"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [
+            "forcing-check",
+            "fork"
+          ],
+          "playedLineMotifs": [
+            "forcing-check",
+            "fork"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.404Z"
+        }
+      },
+      {
+        "id": "candidate-1797232499625-g17-p80",
+        "bestMove": "g7a7",
+        "bestLine": [
+          "g7a7",
+          "d6d5",
+          "a7d7"
+        ],
+        "playedLine": [
+          "g7a7",
+          "d6d5",
+          "a7d7"
+        ],
+        "bestLineMotifs": [
+          "forcing-check"
+        ],
+        "playedLineMotifs": [
+          "forcing-check"
+        ],
         "lossCp": null,
         "reviewDepth": 2,
         "category": "inconclusive",
         "motifs": [
           "no-obvious-tactical-motif"
         ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:19:25.539Z",
+        "positionPhase": "endgame",
+        "reviewedAt": "2026-12-14T08:36:48.864Z",
         "teacher": {
-          "id": "candidate-1797145717632-g4-p56",
+          "id": "candidate-1797232499625-g17-p80",
           "source": "Stockfish 19",
-          "bestMove": "e1g1",
-          "bestScoreCp": -390,
-          "playedScoreCp": -491,
-          "lossCp": 101,
+          "bestMove": "g1c1",
+          "bestScoreCp": 29996,
+          "playedScoreCp": 1523,
+          "lossCp": 28473,
           "depth": 13,
           "bestPv": [
-            "e1g1",
-            "f8h8",
-            "a1c1",
-            "e6a2",
-            "g5g6",
-            "h8h2",
-            "d2f3",
-            "h2g2",
-            "g1g2",
-            "f2g2"
+            "g1c1",
+            "d6e6",
+            "g7e5",
+            "e6d7",
+            "c1c7",
+            "d7d8",
+            "e5e7"
           ],
           "playedPv": [
-            "g5g6",
-            "f2g2",
-            "a1c1",
-            "g2g6",
-            "e1h1",
-            "a6a5",
-            "a2a3",
-            "e7d8",
-            "e2f1",
-            "g6g3"
+            "g7a7",
+            "d6e6",
+            "a7b6",
+            "e6d5",
+            "b6c6",
+            "d5d4",
+            "g1d1",
+            "d4e5",
+            "c6d6",
+            "e5f5",
+            "d1d5",
+            "f5g4"
           ],
-          "category": "mistake",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:13.308Z"
+          "category": "blunder",
+          "bestLineMotifs": [
+            "forcing-check"
+          ],
+          "playedLineMotifs": [
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.424Z"
         }
       },
       {
-        "id": "candidate-1797149680304-g6-p8",
-        "bestMove": "e4f5",
+        "id": "candidate-1797191111198-g36-p40",
+        "bestMove": "c8h8",
         "bestLine": [
-          "e4f5",
+          "c8h8",
           "b8c6",
-          "d2d3"
+          "h8h7"
         ],
         "playedLine": [
-          "e4f5",
+          "c8h8",
           "b8c6",
-          "d2d3"
+          "h8h7"
         ],
         "bestLineMotifs": [],
         "playedLineMotifs": [],
         "lossCp": 0,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:19:26.632Z",
-        "teacher": {
-          "id": "candidate-1797149680304-g6-p8",
-          "source": "Stockfish 19",
-          "bestMove": "e4f5",
-          "bestScoreCp": -786,
-          "playedScoreCp": -786,
-          "lossCp": 0,
-          "depth": 13,
-          "bestPv": [
-            "e4f5",
-            "d8d7",
-            "d2d4",
-            "d7f5",
-            "d4c5",
-            "f5c5",
-            "c1e3",
-            "c5c8",
-            "e1g1",
-            "g8f6"
-          ],
-          "playedPv": [
-            "e4f5",
-            "d8d7",
-            "d2d4",
-            "d7f5",
-            "d4c5",
-            "f5c5",
-            "c1e3",
-            "c5c8",
-            "e1g1",
-            "g8f6"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:13.320Z"
-        }
-      },
-      {
-        "id": "candidate-1797178800610-g5-p40",
-        "bestMove": "b1c1",
-        "bestLine": [
-          "b1c1",
-          "c3a1",
-          "c1d1"
-        ],
-        "playedLine": [
-          "a2a4",
-          "h8b8",
-          "b1c1",
-          "c3a1"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [
-          "deflection",
-          "forcing-check"
-        ],
-        "lossCp": 47.81666145833333,
         "reviewDepth": 3,
         "category": "sound",
         "motifs": [
           "hanging-valuable-piece"
         ],
-        "positionPhase": "endgame",
-        "reviewedAt": "2026-12-14T07:19:27.190Z",
-        "teacher": {
-          "id": "candidate-1797178800610-g5-p40",
-          "source": "Stockfish 19",
-          "bestMove": "b1c1",
-          "bestScoreCp": -1146,
-          "playedScoreCp": -1186,
-          "lossCp": 40,
-          "depth": 13,
-          "bestPv": [
-            "b1c1",
-            "c3a1",
-            "c1d2",
-            "a1c3",
-            "d2c1",
-            "h8b8",
-            "a2a3",
-            "h7h5",
-            "c1d1",
-            "b8b1",
-            "d1e2",
-            "b1e1",
-            "e2f2",
-            "f6e4",
-            "f2g2"
-          ],
-          "playedPv": [
-            "a2a4",
-            "h8b8",
-            "b1c1",
-            "c3a1",
-            "c1d1",
-            "a1c3",
-            "a4a5",
-            "b8b1",
-            "d1e2",
-            "b1e1",
-            "e2f2"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [
-            "forcing-check"
-          ],
-          "playedLineMotifs": [
-            "deflection",
-            "forcing-check"
-          ],
-          "reviewedAt": "2026-12-14T07:19:13.339Z"
-        }
-      },
-      {
-        "id": "candidate-1797145717632-g10-p40",
-        "bestMove": "e2f1",
-        "bestLine": [
-          "e2f1",
-          "e4h1",
-          "f1e2",
-          "h1e4",
-          "e2f1"
-        ],
-        "playedLine": [
-          "e2f1",
-          "e4h1",
-          "f1e2",
-          "h1e4",
-          "e2f1"
-        ],
-        "bestLineMotifs": [
-          "forcing-check",
-          "discovered-attack"
-        ],
-        "playedLineMotifs": [
-          "forcing-check",
-          "discovered-attack"
-        ],
-        "lossCp": 0,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "king-in-check",
-          "hanging-valuable-piece",
-          "king-zone-pressure"
-        ],
         "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:19:28.298Z",
+        "reviewedAt": "2026-12-14T08:36:51.197Z",
         "teacher": {
-          "id": "candidate-1797145717632-g10-p40",
+          "id": "candidate-1797191111198-g36-p40",
           "source": "Stockfish 19",
-          "bestMove": "e2f1",
-          "bestScoreCp": -29996,
-          "playedScoreCp": -29996,
+          "bestMove": "c8h8",
+          "bestScoreCp": 1393,
+          "playedScoreCp": 1393,
           "lossCp": 0,
           "depth": 13,
           "bestPv": [
-            "e2f1",
-            "e4h1",
-            "f1e2",
-            "h1e4",
-            "e2f1",
-            "e4c4",
-            "f1e1",
-            "g8g1"
+            "c8h8",
+            "a6a5",
+            "h8h7",
+            "a7c7",
+            "h7h5",
+            "f7e7",
+            "h5g4",
+            "e7f8",
+            "g4h3",
+            "c7c5",
+            "h3h8",
+            "f8f7",
+            "h8h5",
+            "f7f8"
           ],
           "playedPv": [
-            "e2f1",
-            "e4h1",
-            "f1e2",
-            "h1e4",
-            "e2f1",
-            "e4c4",
-            "f1e1",
-            "g8g1"
+            "c8h8",
+            "a6a5",
+            "h8h7",
+            "a7c7",
+            "h7h5",
+            "f7e7",
+            "h5g4",
+            "e7f8",
+            "g4h3",
+            "c7c5",
+            "h3h8",
+            "f8f7",
+            "h8h5",
+            "f7f8"
           ],
           "category": "sound",
           "bestLineMotifs": [
-            "forcing-check",
-            "discovered-attack"
+            "forcing-check"
           ],
           "playedLineMotifs": [
-            "forcing-check",
-            "discovered-attack"
+            "forcing-check"
           ],
-          "reviewedAt": "2026-12-14T07:19:13.347Z"
+          "reviewedAt": "2026-12-14T08:36:02.447Z"
         }
       },
       {
-        "id": "candidate-1797162529896-g3-p8",
-        "bestMove": "d4c5",
+        "id": "candidate-1797191111198-g56-p8",
+        "bestMove": "e2e3",
         "bestLine": [
-          "d4c5",
-          "d8f6",
-          "c1d2"
+          "e2e3",
+          "d7d5",
+          "c4d5",
+          "c5d5"
         ],
         "playedLine": [
-          "c1g5",
-          "c5e7",
-          "g5d2"
+          "d2e3",
+          "c5c4",
+          "b1d2"
         ],
         "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 335.975953125,
+        "playedLineMotifs": [
+          "fork",
+          "deflection"
+        ],
+        "lossCp": 15.94212499999999,
         "reviewDepth": 3,
-        "category": "blunder",
+        "category": "sound",
         "motifs": [
           "no-obvious-tactical-motif"
         ],
         "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:19:29.895Z",
+        "reviewedAt": "2026-12-14T08:36:53.817Z",
         "teacher": {
-          "id": "candidate-1797162529896-g3-p8",
+          "id": "candidate-1797191111198-g56-p8",
           "source": "Stockfish 19",
-          "bestMove": "d4c5",
-          "bestScoreCp": 778,
-          "playedScoreCp": 252,
-          "lossCp": 526,
+          "bestMove": "e2e3",
+          "bestScoreCp": -51,
+          "playedScoreCp": -25,
+          "lossCp": 0,
           "depth": 13,
           "bestPv": [
-            "d4c5",
-            "e6e5",
-            "f2e1",
-            "b8c6",
-            "c1g5",
-            "d8d7",
-            "g2g3",
-            "e5e4",
-            "f3d4",
-            "d7g4"
+            "e2e3",
+            "f8g7",
+            "b1c3",
+            "e4c3",
+            "d2c3",
+            "g7c3",
+            "b2c3",
+            "d7d6",
+            "d1d4",
+            "f7f6",
+            "h2h4",
+            "c5a5",
+            "d4d2"
           ],
           "playedPv": [
-            "c1g5",
-            "f7f6",
-            "g5d2",
-            "c5b6",
-            "b1c3",
-            "e6e5",
-            "c3a4",
-            "e5e4",
-            "a4b6",
-            "a7b6",
-            "f3e1",
-            "e8g8"
+            "d2e3",
+            "c5b4",
+            "b1d2",
+            "e4d2",
+            "e3d2",
+            "b4b2",
+            "a1b1",
+            "b2f6",
+            "g2g3",
+            "f8g7",
+            "f1g2",
+            "f6a6"
           ],
-          "category": "blunder",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [
+          "category": "sound",
+          "bestLineMotifs": [
+            "forcing-check",
             "fork"
           ],
-          "reviewedAt": "2026-12-14T07:19:13.375Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g54-p56",
-        "bestMove": "b3b4",
-        "bestLine": [
-          "b3b4",
-          "g4g2",
-          "b4c5",
-          "b6c5"
-        ],
-        "playedLine": [
-          "b3b4",
-          "g4g2",
-          "b4c5",
-          "b6c5"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 0,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "endgame",
-        "reviewedAt": "2026-12-14T07:19:30.254Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g54-p56",
-          "source": "Stockfish 19",
-          "bestMove": "d2c1",
-          "bestScoreCp": -774,
-          "playedScoreCp": -764,
-          "lossCp": 0,
-          "depth": 13,
-          "bestPv": [
-            "d2c1",
-            "e5h2",
-            "e2f1",
-            "b6b5",
-            "f1e2",
-            "g4g1",
-            "c1f4",
-            "f5f4",
-            "d5d6"
-          ],
-          "playedPv": [
-            "b3b4",
-            "c5b4",
-            "d2b4",
-            "g4g8",
-            "d5d6",
-            "e4e3",
-            "e2e3"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:13.407Z"
-        }
-      },
-      {
-        "id": "candidate-1797149680304-g9-p24",
-        "bestMove": "c4d5",
-        "bestLine": [
-          "c4d5",
-          "f5f4",
-          "d1f3"
-        ],
-        "playedLine": [
-          "c4d5",
-          "f5f4",
-          "d1f3"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 0,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:19:34.613Z",
-        "teacher": {
-          "id": "candidate-1797149680304-g9-p24",
-          "source": "Stockfish 19",
-          "bestMove": "c4d5",
-          "bestScoreCp": 628,
-          "playedScoreCp": 628,
-          "lossCp": 0,
-          "depth": 13,
-          "bestPv": [
-            "c4d5",
-            "f5f4",
-            "e5e6",
-            "f7f5",
-            "e6d7",
-            "b8d7",
-            "d1e2",
-            "d7c5",
-            "d2a5",
-            "b7b6",
-            "a5c3",
-            "c5d3",
-            "e1f1"
-          ],
-          "playedPv": [
-            "c4d5",
-            "f5f4",
-            "e5e6",
-            "f7f5",
-            "e6d7",
-            "b8d7",
-            "d1e2",
-            "d7c5",
-            "d2a5",
-            "b7b6",
-            "a5c3",
-            "c5d3",
-            "e1f1"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [
-            "fork",
-            "forcing-check"
-          ],
           "playedLineMotifs": [
-            "fork",
-            "forcing-check"
+            "forcing-check",
+            "fork"
           ],
-          "reviewedAt": "2026-12-14T07:19:13.421Z"
+          "reviewedAt": "2026-12-14T08:36:02.522Z"
         }
       },
       {
-        "id": "candidate-1797178800610-g2-p8",
-        "bestMove": "e4d5",
+        "id": "candidate-1797191111198-g33-p40",
+        "bestMove": "c1e3",
         "bestLine": [
-          "e4d5",
-          "e7b4",
-          "c1d2",
-          "d8e7"
+          "c1e3",
+          "d8d3",
+          "e3c1"
         ],
         "playedLine": [
-          "e4d5",
-          "e7b4",
-          "c1d2",
-          "d8e7"
+          "c1e3",
+          "d8d3",
+          "e3c1"
         ],
-        "bestLineMotifs": [
-          "forcing-check"
-        ],
-        "playedLineMotifs": [
-          "forcing-check"
-        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
         "lossCp": 0,
         "reviewDepth": 3,
         "category": "sound",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:19:36.094Z",
-        "teacher": {
-          "id": "candidate-1797178800610-g2-p8",
-          "source": "Stockfish 19",
-          "bestMove": "e4d5",
-          "bestScoreCp": 17,
-          "playedScoreCp": 17,
-          "lossCp": 0,
-          "depth": 13,
-          "bestPv": [
-            "e4d5",
-            "c6b4",
-            "f1c4",
-            "c7c6",
-            "e1g1",
-            "e8g8",
-            "d5d6",
-            "e7d6",
-            "c2c3",
-            "b4a6",
-            "c1g5",
-            "d6e7",
-            "g5e7",
-            "d8e7",
-            "f1e1",
-            "e7c5"
-          ],
-          "playedPv": [
-            "e4d5",
-            "c6b4",
-            "f1c4",
-            "c7c6",
-            "e1g1",
-            "e8g8",
-            "d5d6",
-            "e7d6",
-            "c2c3",
-            "b4a6",
-            "c1g5",
-            "d6e7",
-            "g5e7",
-            "d8e7",
-            "f1e1",
-            "e7c5"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:13.472Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g23-p40",
-        "bestMove": "b1d3",
-        "bestLine": [
-          "b1d3",
-          "e5b2",
-          "d1b1"
-        ],
-        "playedLine": [
-          "h2h3",
-          "e5g3",
-          "g1h1",
-          "g3h2"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [
-          "forcing-check"
-        ],
-        "lossCp": 28878.536302083332,
-        "reviewDepth": 3,
-        "category": "blunder",
         "motifs": [
           "king-zone-pressure"
         ],
         "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:19:40.730Z",
+        "reviewedAt": "2026-12-14T08:36:56.467Z",
         "teacher": {
-          "id": "candidate-1797191111198-g23-p40",
+          "id": "candidate-1797191111198-g33-p40",
           "source": "Stockfish 19",
-          "bestMove": "b1a2",
-          "bestScoreCp": -1123,
-          "playedScoreCp": -29998,
-          "lossCp": 28875,
+          "bestMove": "a1b1",
+          "bestScoreCp": -655,
+          "playedScoreCp": -735,
+          "lossCp": 80,
           "depth": 13,
           "bestPv": [
-            "b1a2",
-            "f2a2",
-            "d1d3",
-            "c6e4",
-            "d3e3",
-            "a2g2",
-            "g1h1",
-            "g6g5",
-            "e3e4",
-            "e5b2",
-            "h2h3",
-            "g2h2",
-            "h1g1"
+            "a1b1",
+            "h6f8",
+            "a2a3",
+            "h2h7",
+            "b1b2",
+            "e6f7",
+            "b2d2",
+            "d8d2",
+            "e1d2"
           ],
           "playedPv": [
-            "h2h3",
-            "e5g3",
-            "g1h1",
-            "f2h2"
+            "c1e3",
+            "d8d3",
+            "e3c5",
+            "e6f7",
+            "c5a7",
+            "h6f4",
+            "a7c5",
+            "f4g3",
+            "e1f1"
           ],
-          "category": "blunder",
-          "bestLineMotifs": [
+          "category": "inaccuracy",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [
             "forcing-check"
           ],
-          "playedLineMotifs": [
-            "forcing-check",
-            "discovered-attack"
-          ],
-          "reviewedAt": "2026-12-14T07:19:13.521Z"
+          "reviewedAt": "2026-12-14T08:36:02.546Z"
         }
       },
       {
-        "id": "candidate-1797191111198-g42-p8",
+        "id": "candidate-1797191111198-g57-p8",
         "bestMove": "c2c4",
         "bestLine": [
           "c2c4",
@@ -1594,9 +2772,9 @@
           "no-obvious-tactical-motif"
         ],
         "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:19:43.114Z",
+        "reviewedAt": "2026-12-14T08:36:59.073Z",
         "teacher": {
-          "id": "candidate-1797191111198-g42-p8",
+          "id": "candidate-1797191111198-g57-p8",
           "source": "Stockfish 19",
           "bestMove": "c2c4",
           "bestScoreCp": 310,
@@ -1638,1266 +2816,462 @@
           "playedLineMotifs": [
             "forcing-check"
           ],
-          "reviewedAt": "2026-12-14T07:19:13.567Z"
+          "reviewedAt": "2026-12-14T08:36:02.595Z"
         }
       },
       {
-        "id": "candidate-1797191111198-g25-p24",
-        "bestMove": "g2g3",
+        "id": "candidate-1797191111198-g38-p24",
+        "bestMove": "c4b5",
         "bestLine": [
-          "g2g3",
-          "h4e7",
-          "c3c4"
-        ],
-        "playedLine": [
-          "g2g3",
-          "h4e7",
-          "c3c4"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 0,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "king-in-check"
-        ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:19:43.211Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g25-p24",
-          "source": "Stockfish 19",
-          "bestMove": "g2g3",
-          "bestScoreCp": 1124,
-          "playedScoreCp": 1124,
-          "lossCp": 0,
-          "depth": 13,
-          "bestPv": [
-            "g2g3",
-            "d8c7",
-            "g3h4"
-          ],
-          "playedPv": [
-            "g2g3",
-            "d8c7",
-            "g3h4"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:13.579Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g43-p8",
-        "bestMove": "e4e5",
-        "bestLine": [
-          "e4e5",
-          "f6d7",
-          "f3f4"
-        ],
-        "playedLine": [
-          "b2b3",
+          "c4b5",
           "d8d6",
-          "a2a3"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 23.695,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:19:46.326Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g43-p8",
-          "source": "Stockfish 19",
-          "bestMove": "e4e5",
-          "bestScoreCp": 131,
-          "playedScoreCp": 110,
-          "lossCp": 21,
-          "depth": 13,
-          "bestPv": [
-            "e4e5",
-            "f6g8",
-            "a2a4",
-            "a7a5",
-            "e2d3",
-            "e6d7",
-            "b2b3",
-            "h7h5",
-            "g1e2",
-            "e7e6",
-            "e1g1",
-            "f8e7",
-            "e2f4"
-          ],
-          "playedPv": [
-            "b2b3",
-            "d5e4",
-            "f3e4",
-            "e6c8",
-            "d1d3",
-            "e7e5",
-            "d4e5",
-            "f6g4",
-            "d3d8",
-            "e8d8",
-            "e2g4",
-            "c8g4"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [
-            "discovered-attack",
-            "fork",
-            "deflection",
-            "forcing-check"
-          ],
-          "reviewedAt": "2026-12-14T07:19:13.659Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g26-p56",
-        "bestMove": "c8d8",
-        "bestLine": [
-          "c8d8"
+          "e3c5"
         ],
         "playedLine": [
-          "c8d8"
-        ],
-        "bestLineMotifs": [
-          "forcing-check"
-        ],
-        "playedLineMotifs": [
-          "forcing-check"
-        ],
-        "lossCp": null,
-        "reviewDepth": 1,
-        "category": "inconclusive",
-        "motifs": [
-          "forcing-check"
-        ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:19:46.337Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g26-p56",
-          "source": "Stockfish 19",
-          "bestMove": "c8d8",
-          "bestScoreCp": 29999,
-          "playedScoreCp": 29999,
-          "lossCp": 0,
-          "depth": 13,
-          "bestPv": [
-            "c8d8"
-          ],
-          "playedPv": [
-            "c8d8"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [
-            "forcing-check"
-          ],
-          "playedLineMotifs": [
-            "forcing-check"
-          ],
-          "reviewedAt": "2026-12-14T07:19:13.666Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g44-p8",
-        "bestMove": "e4e5",
-        "bestLine": [
-          "e4e5",
-          "f6d7",
-          "f3f4"
-        ],
-        "playedLine": [
-          "b2b3",
+          "c4b5",
           "d8d6",
-          "a2a3"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 23.695,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:19:49.450Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g44-p8",
-          "source": "Stockfish 19",
-          "bestMove": "e4e5",
-          "bestScoreCp": 131,
-          "playedScoreCp": 110,
-          "lossCp": 21,
-          "depth": 13,
-          "bestPv": [
-            "e4e5",
-            "f6g8",
-            "a2a4",
-            "a7a5",
-            "e2d3",
-            "e6d7",
-            "b2b3",
-            "h7h5",
-            "g1e2",
-            "e7e6",
-            "e1g1",
-            "f8e7",
-            "e2f4"
-          ],
-          "playedPv": [
-            "b2b3",
-            "d5e4",
-            "f3e4",
-            "e6c8",
-            "d1d3",
-            "e7e5",
-            "d4e5",
-            "f6g4",
-            "d3d8",
-            "e8d8",
-            "e2g4",
-            "c8g4"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [
-            "discovered-attack",
-            "fork",
-            "deflection",
-            "forcing-check"
-          ],
-          "reviewedAt": "2026-12-14T07:19:13.749Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g27-p24",
-        "bestMove": "a3c2",
-        "bestLine": [
-          "a3c2",
-          "a8c8",
-          "g1f3"
-        ],
-        "playedLine": [
-          "a3c2",
-          "a8c8",
-          "g1f3"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 0,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:19:54.566Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g27-p24",
-          "source": "Stockfish 19",
-          "bestMove": "g1f3",
-          "bestScoreCp": 835,
-          "playedScoreCp": 840,
-          "lossCp": 0,
-          "depth": 13,
-          "bestPv": [
-            "g1f3",
-            "e7a3",
-            "c1a3",
-            "a8d8",
-            "b3b4",
-            "g8h6",
-            "f3g1",
-            "d5d4",
-            "h2h4"
-          ],
-          "playedPv": [
-            "a3c2",
-            "d5d4",
-            "c1d2",
-            "h5h4",
-            "c2d4",
-            "e7b4",
-            "d2b4"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:13.803Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g45-p8",
-        "bestMove": "c3d4",
-        "bestLine": [
-          "c3d4",
-          "d7c5",
-          "b2b4"
-        ],
-        "playedLine": [
-          "c3c8",
-          "d8c8",
-          "f1h3",
-          "c8c2",
-          "b1d2"
+          "e3c5"
         ],
         "bestLineMotifs": [
           "deflection"
         ],
         "playedLineMotifs": [
-          "fork"
-        ],
-        "lossCp": 603.9247291666667,
-        "reviewDepth": 3,
-        "category": "blunder",
-        "motifs": [
-          "fork"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:20:00.907Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g45-p8",
-          "source": "Stockfish 19",
-          "bestMove": "c3b3",
-          "bestScoreCp": -60,
-          "playedScoreCp": -883,
-          "lossCp": 823,
-          "depth": 13,
-          "bestPv": [
-            "c3b3",
-            "d7c5",
-            "b3e3",
-            "g7g6",
-            "b1d2",
-            "f8g7"
-          ],
-          "playedPv": [
-            "c3c8",
-            "d8c8",
-            "b1a3",
-            "e7e6",
-            "e2e3",
-            "f8b4",
-            "e1d1"
-          ],
-          "category": "blunder",
-          "bestLineMotifs": [
-            "fork",
-            "deflection"
-          ],
-          "playedLineMotifs": [
-            "fork",
-            "discovered-attack",
-            "forcing-check"
-          ],
-          "reviewedAt": "2026-12-14T07:19:13.866Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g28-p40",
-        "bestMove": "g2g3",
-        "bestLine": [
-          "g2g3",
-          "a8h8",
-          "d2e1"
-        ],
-        "playedLine": [
-          "h2h3",
-          "g4e6",
-          "d2g5"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [
-          "forcing-check"
-        ],
-        "lossCp": 95.29428906250007,
-        "reviewDepth": 3,
-        "category": "inaccuracy",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:20:02.936Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g28-p40",
-          "source": "Stockfish 19",
-          "bestMove": "g2f3",
-          "bestScoreCp": -684,
-          "playedScoreCp": -723,
-          "lossCp": 39,
-          "depth": 13,
-          "bestPv": [
-            "g2f3",
-            "g4f5",
-            "d2e1",
-            "a8h8",
-            "b1d2",
-            "d6h2",
-            "g1f2",
-            "f5e6",
-            "d2f1"
-          ],
-          "playedPv": [
-            "h2h3",
-            "g4f5",
-            "g2f3",
-            "f7f6",
-            "b1a3",
-            "d6a3",
-            "b2a3",
-            "a8g8",
-            "g1h2"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [
-            "forcing-check"
-          ],
-          "playedLineMotifs": [
-            "forcing-check"
-          ],
-          "reviewedAt": "2026-12-14T07:19:13.899Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g46-p8",
-        "bestMove": "c3d4",
-        "bestLine": [
-          "c3d4",
-          "d7c5",
-          "b2b4"
-        ],
-        "playedLine": [
-          "c3c8",
-          "d8c8",
-          "f1h3",
-          "c8c2",
-          "b1d2"
-        ],
-        "bestLineMotifs": [
           "deflection"
         ],
-        "playedLineMotifs": [
-          "fork"
-        ],
-        "lossCp": 603.9247291666667,
-        "reviewDepth": 3,
-        "category": "blunder",
-        "motifs": [
-          "fork"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:20:09.193Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g46-p8",
-          "source": "Stockfish 19",
-          "bestMove": "c3b3",
-          "bestScoreCp": -60,
-          "playedScoreCp": -883,
-          "lossCp": 823,
-          "depth": 13,
-          "bestPv": [
-            "c3b3",
-            "d7c5",
-            "b3e3",
-            "g7g6",
-            "b1d2",
-            "f8g7"
-          ],
-          "playedPv": [
-            "c3c8",
-            "d8c8",
-            "b1a3",
-            "e7e6",
-            "e2e3",
-            "f8b4",
-            "e1d1"
-          ],
-          "category": "blunder",
-          "bestLineMotifs": [
-            "fork",
-            "deflection"
-          ],
-          "playedLineMotifs": [
-            "fork",
-            "discovered-attack",
-            "forcing-check"
-          ],
-          "reviewedAt": "2026-12-14T07:19:13.962Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g29-p24",
-        "bestMove": "b5d3",
-        "bestLine": [
-          "b5d3",
-          "a8c8",
-          "f1c1"
-        ],
-        "playedLine": [
-          "b5d3",
-          "a8c8",
-          "f1c1"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
         "lossCp": 0,
         "reviewDepth": 3,
         "category": "sound",
-        "motifs": [
-          "hanging-valuable-piece"
-        ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:20:10.665Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g29-p24",
-          "source": "Stockfish 19",
-          "bestMove": "a2a4",
-          "bestScoreCp": -1078,
-          "playedScoreCp": -1089,
-          "lossCp": 11,
-          "depth": 13,
-          "bestPv": [
-            "a2a4",
-            "g7g5",
-            "c2c3",
-            "d4b3",
-            "a1a3",
-            "b3a5",
-            "c3c4",
-            "g5g4",
-            "f1e1",
-            "h7h5"
-          ],
-          "playedPv": [
-            "b5d3",
-            "b7b5",
-            "c2c3",
-            "d4c6",
-            "f1e1",
-            "d8d3",
-            "e1e3",
-            "d3g6",
-            "e3f3",
-            "g6g4",
-            "f3e3"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [
-            "discovered-attack"
-          ],
-          "playedLineMotifs": [
-            "discovered-attack",
-            "fork"
-          ],
-          "reviewedAt": "2026-12-14T07:19:13.989Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g47-p8",
-        "bestMove": "f1g2",
-        "bestLine": [
-          "f1g2",
-          "f8c5"
-        ],
-        "playedLine": [
-          "e2e4",
-          "d5e4",
-          "d1e2",
-          "c8f5",
-          "d2d3"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [
-          "fork",
-          "forcing-check"
-        ],
-        "lossCp": null,
-        "reviewDepth": 2,
-        "category": "inconclusive",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:20:16.057Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g47-p8",
-          "source": "Stockfish 19",
-          "bestMove": "d2d3",
-          "bestScoreCp": -23,
-          "playedScoreCp": -474,
-          "lossCp": 451,
-          "depth": 13,
-          "bestPv": [
-            "d2d3",
-            "e5e4",
-            "d3e4",
-            "d5d1",
-            "e1d1",
-            "c8e6",
-            "d1c2",
-            "e8c8",
-            "c1d2",
-            "c6b4",
-            "d2b4",
-            "f8b4"
-          ],
-          "playedPv": [
-            "e2e4",
-            "d5e4",
-            "d1e2",
-            "c8f5",
-            "e2e4",
-            "f5e4",
-            "f1g2",
-            "e4d3",
-            "f3g5",
-            "f7f6"
-          ],
-          "category": "blunder",
-          "bestLineMotifs": [
-            "fork",
-            "forcing-check"
-          ],
-          "playedLineMotifs": [
-            "fork",
-            "forcing-check",
-            "discovered-attack"
-          ],
-          "reviewedAt": "2026-12-14T07:19:14.043Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g30-p24",
-        "bestMove": "b5d3",
-        "bestLine": [
-          "b5d3",
-          "a8c8",
-          "f1c1"
-        ],
-        "playedLine": [
-          "b5d3",
-          "a8c8",
-          "f1c1"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 0,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "hanging-valuable-piece"
-        ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:20:17.483Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g30-p24",
-          "source": "Stockfish 19",
-          "bestMove": "a2a4",
-          "bestScoreCp": -1078,
-          "playedScoreCp": -1089,
-          "lossCp": 11,
-          "depth": 13,
-          "bestPv": [
-            "a2a4",
-            "g7g5",
-            "c2c3",
-            "d4b3",
-            "a1a3",
-            "b3a5",
-            "c3c4",
-            "g5g4",
-            "f1e1",
-            "h7h5"
-          ],
-          "playedPv": [
-            "b5d3",
-            "b7b5",
-            "c2c3",
-            "d4c6",
-            "f1e1",
-            "d8d3",
-            "e1e3",
-            "d3g6",
-            "e3f3",
-            "g6g4",
-            "f3e3"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [
-            "discovered-attack"
-          ],
-          "playedLineMotifs": [
-            "discovered-attack",
-            "fork"
-          ],
-          "reviewedAt": "2026-12-14T07:19:14.077Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g48-p8",
-        "bestMove": "f1g2",
-        "bestLine": [
-          "f1g2",
-          "f8c5"
-        ],
-        "playedLine": [
-          "e2e4",
-          "d5e4",
-          "d1e2",
-          "c8f5",
-          "d2d3"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [
-          "fork",
-          "forcing-check"
-        ],
-        "lossCp": null,
-        "reviewDepth": 2,
-        "category": "inconclusive",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:20:22.891Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g48-p8",
-          "source": "Stockfish 19",
-          "bestMove": "d2d3",
-          "bestScoreCp": -23,
-          "playedScoreCp": -474,
-          "lossCp": 451,
-          "depth": 13,
-          "bestPv": [
-            "d2d3",
-            "e5e4",
-            "d3e4",
-            "d5d1",
-            "e1d1",
-            "c8e6",
-            "d1c2",
-            "e8c8",
-            "c1d2",
-            "c6b4",
-            "d2b4",
-            "f8b4"
-          ],
-          "playedPv": [
-            "e2e4",
-            "d5e4",
-            "d1e2",
-            "c8f5",
-            "e2e4",
-            "f5e4",
-            "f1g2",
-            "e4d3",
-            "f3g5",
-            "f7f6"
-          ],
-          "category": "blunder",
-          "bestLineMotifs": [
-            "fork",
-            "forcing-check"
-          ],
-          "playedLineMotifs": [
-            "fork",
-            "forcing-check",
-            "discovered-attack"
-          ],
-          "reviewedAt": "2026-12-14T07:19:14.130Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g31-p24",
-        "bestMove": "e1e2",
-        "bestLine": [
-          "e1e2",
-          "e6f5",
-          "h1d1"
-        ],
-        "playedLine": [
-          "a1c1",
-          "d3d7",
-          "e1e2"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 34.62247916666661,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:20:27.620Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g31-p24",
-          "source": "Stockfish 19",
-          "bestMove": "a1c1",
-          "bestScoreCp": -658,
-          "playedScoreCp": -658,
-          "lossCp": 0,
-          "depth": 13,
-          "bestPv": [
-            "a1c1",
-            "d3d7",
-            "a7e3",
-            "b7b6",
-            "e1g1",
-            "c7c5",
-            "f1e1",
-            "h7h5",
-            "c1d1",
-            "e6g4",
-            "d1d7",
-            "g4d7",
-            "a2a3"
-          ],
-          "playedPv": [
-            "a1c1",
-            "d3d7",
-            "a7e3",
-            "b7b6",
-            "e1g1",
-            "c7c5",
-            "f1e1",
-            "h7h5",
-            "c1d1",
-            "e6g4",
-            "d1d7",
-            "g4d7",
-            "a2a3"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:14.146Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g49-p8",
-        "bestMove": "c3e4",
-        "bestLine": [
-          "c3e4",
-          "f8b4",
-          "c2c3",
-          "f6e7"
-        ],
-        "playedLine": [
-          "c3e4",
-          "f8b4",
-          "c2c3",
-          "f6e7"
-        ],
-        "bestLineMotifs": [
-          "forcing-check"
-        ],
-        "playedLineMotifs": [
-          "forcing-check"
-        ],
-        "lossCp": null,
-        "reviewDepth": 2,
-        "category": "inconclusive",
         "motifs": [
           "overloaded-defense"
         ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:20:33.190Z",
+        "positionPhase": "middlegame",
+        "reviewedAt": "2026-12-14T08:37:00.917Z",
         "teacher": {
-          "id": "candidate-1797191111198-g49-p8",
+          "id": "candidate-1797191111198-g38-p24",
           "source": "Stockfish 19",
-          "bestMove": "c3e4",
-          "bestScoreCp": 603,
-          "playedScoreCp": 603,
+          "bestMove": "c4b5",
+          "bestScoreCp": 888,
+          "playedScoreCp": 888,
           "lossCp": 0,
           "depth": 13,
           "bestPv": [
-            "c3e4",
-            "f6e7",
-            "d1e2",
-            "c8f5",
-            "e4g3",
-            "f5c2",
-            "e2e7",
-            "f8e7",
-            "c1d2",
-            "e8c8",
-            "f1e2",
-            "e7f6",
-            "d2c3",
-            "f6c3",
-            "b2c3"
+            "c4b5",
+            "e8g8",
+            "b5a4",
+            "d8d3",
+            "e3d2",
+            "f8d8",
+            "g2g3",
+            "d3d2"
           ],
           "playedPv": [
-            "c3e4",
-            "f6e7",
-            "d1e2",
-            "c8f5",
-            "e4g3",
-            "f5c2",
-            "e2e7",
-            "f8e7",
-            "c1d2",
-            "e8c8",
-            "f1e2",
-            "e7f6",
-            "d2c3",
-            "f6c3",
-            "b2c3"
+            "c4b5",
+            "e8g8",
+            "b5a4",
+            "d8d3",
+            "e3d2",
+            "f8d8",
+            "g2g3",
+            "d3d2"
           ],
           "category": "sound",
-          "bestLineMotifs": [
-            "discovered-attack",
-            "fork",
-            "forcing-check"
-          ],
-          "playedLineMotifs": [
-            "discovered-attack",
-            "fork",
-            "forcing-check"
-          ],
-          "reviewedAt": "2026-12-14T07:19:14.158Z"
+          "bestLineMotifs": [],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.607Z"
         }
       },
       {
-        "id": "candidate-1797191111198-g32-p24",
-        "bestMove": "g2e4",
+        "id": "candidate-1797191111198-g58-p8",
+        "bestMove": "c2c4",
         "bestLine": [
-          "c1c5",
-          "d7f5",
-          "c5c7"
+          "c2c4",
+          "c7c6",
+          "c4c5"
         ],
         "playedLine": [
-          "g2e4",
-          "c5a3",
-          "c1c7"
+          "b1c3",
+          "e7d8",
+          "c3e2"
         ],
         "bestLineMotifs": [],
         "playedLineMotifs": [],
-        "lossCp": null,
-        "reviewDepth": 1,
-        "category": "inconclusive",
+        "lossCp": 6.7949999999999875,
+        "reviewDepth": 3,
+        "category": "sound",
         "motifs": [
           "no-obvious-tactical-motif"
         ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:20:38.747Z",
+        "positionPhase": "opening",
+        "reviewedAt": "2026-12-14T08:37:03.453Z",
         "teacher": {
-          "id": "candidate-1797191111198-g32-p24",
+          "id": "candidate-1797191111198-g58-p8",
           "source": "Stockfish 19",
-          "bestMove": "c1c5",
-          "bestScoreCp": -938,
-          "playedScoreCp": -907,
-          "lossCp": 0,
+          "bestMove": "c2c4",
+          "bestScoreCp": 310,
+          "playedScoreCp": 251,
+          "lossCp": 59,
           "depth": 13,
           "bestPv": [
-            "c1c5",
-            "a2a1",
-            "c5c1",
-            "a1d4",
-            "c1c7",
-            "d4e5",
-            "c7c1"
+            "c2c4",
+            "b8c6",
+            "b1c3",
+            "c6b4",
+            "d3e2",
+            "d5c4",
+            "e2c4",
+            "c7c6",
+            "d1b3",
+            "b7b5",
+            "c4e2",
+            "e7d8",
+            "e1g1"
           ],
           "playedPv": [
-            "g2e4",
+            "b1c3",
+            "b8c6",
             "a2a3",
-            "e4b7",
-            "a8b8",
-            "c1d1",
-            "b8b7",
-            "e1g1",
-            "b7b8",
-            "d1e1",
             "a7a6",
-            "e2e3",
-            "b8b6"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [
-            "forcing-check"
-          ],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:14.203Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g50-p8",
-        "bestMove": "c3e4",
-        "bestLine": [
-          "c3e4",
-          "f8b4",
-          "c2c3",
-          "f6e7"
-        ],
-        "playedLine": [
-          "c3e4",
-          "f8b4",
-          "c2c3",
-          "f6e7"
-        ],
-        "bestLineMotifs": [
-          "forcing-check"
-        ],
-        "playedLineMotifs": [
-          "forcing-check"
-        ],
-        "lossCp": null,
-        "reviewDepth": 2,
-        "category": "inconclusive",
-        "motifs": [
-          "overloaded-defense"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:20:44.313Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g50-p8",
-          "source": "Stockfish 19",
-          "bestMove": "c3e4",
-          "bestScoreCp": 603,
-          "playedScoreCp": 603,
-          "lossCp": 0,
-          "depth": 13,
-          "bestPv": [
-            "c3e4",
-            "f6e7",
-            "d1e2",
-            "c8f5",
-            "e4g3",
-            "f5c2",
-            "e2e7",
-            "f8e7",
-            "c1d2",
-            "e8c8",
-            "f1e2",
-            "e7f6",
-            "d2c3",
-            "f6c3",
-            "b2c3"
-          ],
-          "playedPv": [
-            "c3e4",
-            "f6e7",
-            "d1e2",
-            "c8f5",
-            "e4g3",
-            "f5c2",
-            "e2e7",
-            "f8e7",
-            "c1d2",
-            "e8c8",
-            "f1e2",
-            "e7f6",
-            "d2c3",
-            "f6c3",
-            "b2c3"
-          ],
-          "category": "sound",
-          "bestLineMotifs": [
-            "discovered-attack",
-            "fork",
-            "forcing-check"
-          ],
-          "playedLineMotifs": [
-            "discovered-attack",
-            "fork",
-            "forcing-check"
-          ],
-          "reviewedAt": "2026-12-14T07:19:14.215Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g33-p24",
-        "bestMove": "a1b1",
-        "bestLine": [
-          "a1b1",
-          "c8e6",
-          "c1g5"
-        ],
-        "playedLine": [
-          "f2f4",
-          "c8e6",
-          "c2c4"
-        ],
-        "bestLineMotifs": [],
-        "playedLineMotifs": [],
-        "lossCp": 0,
-        "reviewDepth": 3,
-        "category": "sound",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:20:45.714Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g33-p24",
-          "source": "Stockfish 19",
-          "bestMove": "h2h4",
-          "bestScoreCp": -340,
-          "playedScoreCp": -436,
-          "lossCp": 96,
-          "depth": 13,
-          "bestPv": [
-            "h2h4",
-            "c8d7",
-            "c2c3",
-            "g7f6",
-            "h4h5",
-            "e8c8",
-            "c1e3",
-            "g6h5",
-            "h1h5",
-            "h7h5",
-            "e2h5",
-            "d8h8"
-          ],
-          "playedPv": [
-            "f2f4",
-            "h7h3",
-            "e1f2",
-            "c8e6",
-            "f2g2",
-            "e8c8",
-            "c2c3",
-            "d8h8",
-            "c1d2",
-            "g7f6",
-            "a1d1",
-            "f6h4"
+            "c3e2",
+            "c6d8",
+            "c2c4",
+            "d5c4",
+            "d3c4",
+            "d7b5",
+            "c4b5",
+            "a6b5",
+            "e2f4"
           ],
           "category": "inaccuracy",
           "bestLineMotifs": [],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:14.248Z"
+          "playedLineMotifs": [
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.655Z"
         }
       },
       {
-        "id": "candidate-1797191111198-g51-p8",
-        "bestMove": "d4c5",
+        "id": "candidate-1797191111198-g35-p24",
+        "bestMove": "d2c2",
         "bestLine": [
-          "d4c5",
-          "d8f6",
-          "d1d4"
+          "d2c2",
+          "c8g4",
+          "c2c5"
         ],
         "playedLine": [
-          "c1g5",
-          "c5e7",
-          "g5d2"
-        ],
-        "bestLineMotifs": [
-          "fork"
-        ],
-        "playedLineMotifs": [],
-        "lossCp": null,
-        "reviewDepth": 2,
-        "category": "inconclusive",
-        "motifs": [
-          "no-obvious-tactical-motif"
-        ],
-        "positionPhase": "opening",
-        "reviewedAt": "2026-12-14T07:20:50.964Z",
-        "teacher": {
-          "id": "candidate-1797191111198-g51-p8",
-          "source": "Stockfish 19",
-          "bestMove": "d4c5",
-          "bestScoreCp": 827,
-          "playedScoreCp": 188,
-          "lossCp": 639,
-          "depth": 13,
-          "bestPv": [
-            "d4c5",
-            "d8f6",
-            "d1d4",
-            "b8a6",
-            "d4f6",
-            "g7f6",
-            "f2g1",
-            "a6c5",
-            "b1c3"
-          ],
-          "playedPv": [
-            "c1g5",
-            "f7f6",
-            "g5c1",
-            "c5b6",
-            "b1c3",
-            "e6e5",
-            "e2e3",
-            "c7c6",
-            "c1a3",
-            "e5e4",
-            "f3g1",
-            "c8e6",
-            "d1h5",
-            "e6f7",
-            "h5g4",
-            "g7g6"
-          ],
-          "category": "blunder",
-          "bestLineMotifs": [
-            "fork"
-          ],
-          "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:14.294Z"
-        }
-      },
-      {
-        "id": "candidate-1797191111198-g34-p24",
-        "bestMove": "a2a3",
-        "bestLine": [
-          "a2a3",
-          "c6d4",
-          "e1d2"
-        ],
-        "playedLine": [
-          "h1g1",
-          "c6d4",
-          "e1d1"
+          "b1c3",
+          "d5d4",
+          "c3e4"
         ],
         "bestLineMotifs": [],
         "playedLineMotifs": [],
-        "lossCp": 81.10518750000011,
+        "lossCp": 8.811145312499889,
         "reviewDepth": 3,
-        "category": "inaccuracy",
+        "category": "sound",
         "motifs": [
           "no-obvious-tactical-motif"
         ],
         "positionPhase": "middlegame",
-        "reviewedAt": "2026-12-14T07:20:53.388Z",
+        "reviewedAt": "2026-12-14T08:37:07.354Z",
         "teacher": {
-          "id": "candidate-1797191111198-g34-p24",
+          "id": "candidate-1797191111198-g35-p24",
           "source": "Stockfish 19",
-          "bestMove": "h1g1",
-          "bestScoreCp": -790,
-          "playedScoreCp": -790,
-          "lossCp": 0,
+          "bestMove": "f2g1",
+          "bestScoreCp": 973,
+          "playedScoreCp": 944,
+          "lossCp": 29,
           "depth": 13,
           "bestPv": [
-            "h1g1",
-            "h7h2",
-            "c2c3",
-            "h2h3",
-            "g1g6"
+            "f2g1",
+            "b6c4",
+            "d2c3",
+            "c4b6",
+            "c3c1",
+            "c8g4",
+            "b2b3",
+            "g4f3"
           ],
           "playedPv": [
-            "h1g1",
-            "h7h2",
-            "c2c3",
-            "h2h3",
-            "g1g6"
+            "b1c3",
+            "b6c4",
+            "d2c1",
+            "c4b6",
+            "c3a2",
+            "e8f7",
+            "e2e3",
+            "f6f5",
+            "f3e5",
+            "f7f6"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.685Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g59-p8",
+        "bestMove": "e4e5",
+        "bestLine": [
+          "e4e5",
+          "f6d7",
+          "f3f4"
+        ],
+        "playedLine": [
+          "b2b3",
+          "d8d6",
+          "a2a3"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 23.695,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "opening",
+        "reviewedAt": "2026-12-14T08:37:10.756Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g59-p8",
+          "source": "Stockfish 19",
+          "bestMove": "e4e5",
+          "bestScoreCp": 131,
+          "playedScoreCp": 110,
+          "lossCp": 21,
+          "depth": 13,
+          "bestPv": [
+            "e4e5",
+            "f6g8",
+            "a2a4",
+            "a7a5",
+            "e2d3",
+            "e6d7",
+            "b2b3",
+            "h7h5",
+            "g1e2",
+            "e7e6",
+            "e1g1",
+            "f8e7",
+            "e2f4"
+          ],
+          "playedPv": [
+            "b2b3",
+            "d5e4",
+            "f3e4",
+            "e6c8",
+            "d1d3",
+            "e7e5",
+            "d4e5",
+            "f6g4",
+            "d3d8",
+            "e8d8",
+            "e2g4",
+            "c8g4"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [
+            "discovered-attack",
+            "fork",
+            "deflection",
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.773Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g40-p24",
+        "bestMove": "d1e2",
+        "bestLine": [
+          "d1e2",
+          "b8d7"
+        ],
+        "playedLine": [
+          "d3c5",
+          "d6c5",
+          "b1a1",
+          "b8d7",
+          "d1e2"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": null,
+        "reviewDepth": 1,
+        "category": "inconclusive",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "middlegame",
+        "reviewedAt": "2026-12-14T08:37:18.285Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g40-p24",
+          "source": "Stockfish 19",
+          "bestMove": "d1e2",
+          "bestScoreCp": 618,
+          "playedScoreCp": 195,
+          "lossCp": 423,
+          "depth": 13,
+          "bestPv": [
+            "d1e2",
+            "b8d7",
+            "e1g1",
+            "a8b8",
+            "b2c3",
+            "e8g8",
+            "g2g4",
+            "b8b1",
+            "f1b1",
+            "f5d3",
+            "e2d3"
+          ],
+          "playedPv": [
+            "d3c5",
+            "d6c5",
+            "b1c1",
+            "e8g8",
+            "e1g1",
+            "b8a6",
+            "g2g4",
+            "f5c8"
+          ],
+          "category": "blunder",
+          "bestLineMotifs": [
+            "discovered-attack",
+            "fork"
+          ],
+          "playedLineMotifs": [],
+          "reviewedAt": "2026-12-14T08:36:02.794Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g60-p8",
+        "bestMove": "e4e5",
+        "bestLine": [
+          "e4e5",
+          "f6d7",
+          "f3f4"
+        ],
+        "playedLine": [
+          "b2b3",
+          "d8d6",
+          "a2a3"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 23.695,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "opening",
+        "reviewedAt": "2026-12-14T08:37:21.737Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g60-p8",
+          "source": "Stockfish 19",
+          "bestMove": "e4e5",
+          "bestScoreCp": 131,
+          "playedScoreCp": 110,
+          "lossCp": 21,
+          "depth": 13,
+          "bestPv": [
+            "e4e5",
+            "f6g8",
+            "a2a4",
+            "a7a5",
+            "e2d3",
+            "e6d7",
+            "b2b3",
+            "h7h5",
+            "g1e2",
+            "e7e6",
+            "e1g1",
+            "f8e7",
+            "e2f4"
+          ],
+          "playedPv": [
+            "b2b3",
+            "d5e4",
+            "f3e4",
+            "e6c8",
+            "d1d3",
+            "e7e5",
+            "d4e5",
+            "f6g4",
+            "d3d8",
+            "e8d8",
+            "e2g4",
+            "c8g4"
+          ],
+          "category": "sound",
+          "bestLineMotifs": [],
+          "playedLineMotifs": [
+            "discovered-attack",
+            "fork",
+            "deflection",
+            "forcing-check"
+          ],
+          "reviewedAt": "2026-12-14T08:36:02.881Z"
+        }
+      },
+      {
+        "id": "candidate-1797191111198-g37-p24",
+        "bestMove": "d2e4",
+        "bestLine": [
+          "d2e4",
+          "b7b6",
+          "c4a4"
+        ],
+        "playedLine": [
+          "d2e4",
+          "b7b6",
+          "c4a4"
+        ],
+        "bestLineMotifs": [],
+        "playedLineMotifs": [],
+        "lossCp": 0,
+        "reviewDepth": 3,
+        "category": "sound",
+        "motifs": [
+          "no-obvious-tactical-motif"
+        ],
+        "positionPhase": "middlegame",
+        "reviewedAt": "2026-12-14T08:37:24.868Z",
+        "teacher": {
+          "id": "candidate-1797191111198-g37-p24",
+          "source": "Stockfish 19",
+          "bestMove": "d3e4",
+          "bestScoreCp": 888,
+          "playedScoreCp": 861,
+          "lossCp": 27,
+          "depth": 13,
+          "bestPv": [
+            "d3e4",
+            "a7a5",
+            "c4e2",
+            "d8c8",
+            "e2h5",
+            "g7g6",
+            "h5f3",
+            "g6g5"
+          ],
+          "playedPv": [
+            "d2e4",
+            "a7a6",
+            "e4c5",
+            "e7c5",
+            "e3c5",
+            "b7b5",
+            "c4e4",
+            "d8c8",
+            "e4e3"
           ],
           "category": "sound",
           "bestLineMotifs": [],
           "playedLineMotifs": [],
-          "reviewedAt": "2026-12-14T07:19:14.312Z"
+          "reviewedAt": "2026-12-14T08:36:02.908Z"
         }
       }
     ],
@@ -3555,7 +3929,7 @@
           "depth": 2,
           "requestedDepth": 3,
           "nodes": {
-            "champion": 50432,
+            "champion": 45952,
             "candidate": 28627,
             "reference": 4462
           },
@@ -3651,7 +4025,7 @@
           "depth": 2,
           "requestedDepth": 3,
           "nodes": {
-            "champion": 63232,
+            "champion": 57984,
             "candidate": 26245,
             "reference": 817
           },
@@ -3746,7 +4120,7 @@
           "depth": 2,
           "requestedDepth": 3,
           "nodes": {
-            "champion": 60928,
+            "champion": 57600,
             "candidate": 26245,
             "reference": 817
           },
