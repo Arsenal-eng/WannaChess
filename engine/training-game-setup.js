@@ -24,3 +24,18 @@ export function trainingGameTerminalStatus(engine, fen, history = []) {
   if (status.claimableDraws?.length) return 'claimed-' + status.claimableDraws[0];
   return null;
 }
+
+
+// Keep the four spread-out checkpoints, but also capture the first genuine
+// endgame reached later in a long game. Phase checks are sampled every eight
+// plies to avoid running endgame analysis on every training move.
+export function shouldSampleTrainingPosition(plies, fen, engine, endgameSampled=false) {
+  const checkpoint=[8,24,40,56].includes(plies);
+  const phaseCheck=!endgameSampled&&plies>=56&&plies%8===0;
+  if(!checkpoint&&!phaseCheck)return {sample:false,phase:null,endgameSampled};
+  const info=engine.endgameInfo(fen);
+  const fullmove=Number(String(fen).split(' ')[5])||1;
+  const phase=info.phase<=8?'endgame':fullmove<=10?'opening':'middlegame';
+  const sample=checkpoint||(phaseCheck&&phase==='endgame');
+  return {sample,phase,endgameSampled:endgameSampled||(phaseCheck&&phase==='endgame')};
+}
