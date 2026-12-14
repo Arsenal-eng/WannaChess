@@ -486,10 +486,12 @@ export function runQuietDefensiveEvasionQuiescenceTests(engine = WGE) {
   // retreat must be searched by quiescence rather than hidden by stand-pat.
   const fen='4k3/8/8/8/5q2/6P1/8/4K3 b - - 0 1';
   const report=engine.analyzeQuiescence(fen);
+  const quietOpening=engine.analyzeQuiescence(engine.startFEN);
   const queenThreat=engine.analyzeDefensiveIntegrity(fen,'b').black.vulnerable
     .find(piece=>piece.square==='f4'&&piece.piece==='q');
   const cases=[
     ['fixture confirms the queen is legally attacked and hanging',!!queenThreat&&queenThreat.risk==='hanging'],
+    ['positions without attacked valuable pieces skip the expensive audit',quietOpening.quiescenceDefenseAudits===0],
     ['quiescence runs the selective audit when a valuable piece is attacked',report.quiescenceDefenseAudits>0],
     ['quiescence searches at least one quiet defensive evasion',report.quiescenceDefenseMoves>0],
     ['diagnostic records a queen retreat from the pawn attack',
