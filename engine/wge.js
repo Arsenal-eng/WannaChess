@@ -1180,9 +1180,7 @@ function withRepetitionGuard(p,ctx,run) {
 function threatSeverity(risk) {
   return risk==='hanging'?4:risk==='overloaded'?3:risk==='pressured'?2:risk==='contested'?1:0;
 }
-function resolvesExistingValuableThreat(before,after,move,side) {
-  const key=side==='w'?'white':'black';
-  const beforeItems=analyzeDefensiveIntegrity(before,side)[key]?.vulnerable||[];
+function resolvesExistingValuableThreat(before,after,move,side,beforeItems=[]) {
   if(!beforeItems.length)return false;
   const afterItems=analyzeDefensiveIntegrity(after,side)[key]?.vulnerable||[];
   const from=sqName(move.from),to=sqName(move.to);
@@ -1255,7 +1253,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
       // Search quiet moves that neutralize an existing attack on a valuable
       // piece. Otherwise q-search can stand pat while the queen or rook is en prise.
       if(hasExistingValuableThreat&&defenseCount<3&&
-         resolvesExistingValuableThreat(p,child,move,p.turn)) {
+         resolvesExistingValuableThreat(p,child,move,p.turn,existingThreats)) {
         forcing.push(move);
         defenseCount++;
         ctx.quiescenceDefenseMoves=(ctx.quiescenceDefenseMoves||0)+1;
