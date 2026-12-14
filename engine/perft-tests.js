@@ -1,6 +1,6 @@
 import { WGE } from './wge.js';
 import { directlyPunishedHangingPiece } from './wge-worker.js';
-import { trainingGameSetup, trainingGameTerminalStatus, TRAINING_MAX_PLIES } from './training-game-setup.js';
+import { trainingGameSetup, trainingGameTerminalStatus, shouldSampleTrainingPosition, TRAINING_MAX_PLIES } from './training-game-setup.js';
 import { createTrainingCandidate, focusParametersForPatterns, TRAINABLE_PARAMETER_KEYS } from './training-candidate.js';
 import { createLearningMemory, addLearningPositions, getLearningBatch, applyLearningReviews, summarizeLearningMemory } from './training-memory.js';
 import { analyzeTacticalLine, buildTacticalDrills } from './tactical-training.js';
@@ -1781,6 +1781,23 @@ export function runBoundedCheckExtensionTests(engine = WGE) {
   }};
 }
 
+export function runTrainingPositionSamplingTests(engine = WGE) {
+  const endgame='8/5pk1/6p1/3R4/8/5PK1/8/8 w - - 0 1';
+  const middlegame=engine.startFEN;
+  const firstEndgame=shouldSampleTrainingPosition(72,endgame,engine,false);
+  const alreadySampled=shouldSampleTrainingPosition(80,endgame,engine,true);
+  const ordinary=shouldSampleTrainingPosition(72,middlegame,engine,false);
+  const checkpoint=shouldSampleTrainingPosition(24,middlegame,engine,false);
+  const cases=[
+    ['first late endgame position is sampled',firstEndgame.sample&&firstEndgame.phase==='endgame'&&firstEndgame.endgameSampled],
+    ['later endgame positions are not repeatedly sampled',!alreadySampled.sample&&alreadySampled.endgameSampled],
+    ['ordinary middlegame is not misclassified as a late endgame sample',!ordinary.sample&&ordinary.phase==='middlegame'],
+    ['existing spread-out checkpoints remain sampled',checkpoint.sample&&checkpoint.phase==='opening']
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{firstEndgame,alreadySampled,ordinary,checkpoint}};
+}
+
 export function runTrainingTerminalStatusTests(engine = WGE) {
   const start = engine.startFEN;
   const half50 = start.replace(' 0 1', ' 100 51');
@@ -1847,6 +1864,7 @@ export function runAllWGETests(engine = WGE) {
     prophylacticThreatForecast: runProphylacticThreatForecastTests(engine),
     evaluationParameters: runEvaluationParameterTests(engine),
     trainingTerminalStatus: runTrainingTerminalStatusTests(engine),
+    trainingPositionSampling: runTrainingPositionSamplingTests(engine),
     autonomousTrainingSchedule: runAutonomousTrainingScheduleTests(),
     trainingCandidateMutation: runTrainingCandidateMutationTests(),
     trainingMemory: runTrainingMemoryTests(),
