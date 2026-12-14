@@ -95,6 +95,8 @@ jobs:
           name: wge-pruning-tactical-${{ github.run_number }}
           path: engine/training/latest-pruning-tactical.json
           retention-days: 30
+      - name: Test Dec 14 recorded-game tactical blunders
+        run: node engine/dec14-tactical-regression.js
       - name: Compare current search with historical baseline
         run: node engine/historical-search-ab.js
       - name: Upload historical search comparison
