@@ -23,7 +23,7 @@ export function directlyPunishedHangingPiece(afterFen, playedPv, newlyHanging) {
   return legalReply?{...target,reply}:null;
 }
 
-function formatTacticalAlerts(pieces=[]) {
+export function formatTacticalAlerts(pieces=[]) {
   if(!pieces.length)return '';
   return ' Тактическое предупреждение: после этого хода под легальным ударом остаются новые фигуры: '+
     pieces.map(piece=>piece.piece.toUpperCase()+' на '+piece.square).join(', ')+'.';
