@@ -53,8 +53,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const defensiveAfter=defenseAfter[sideReportKey];
   const diagnostics={defensiveIntegrity:{before:defensiveBefore,after:defensiveAfter,newlyHanging},
     tacticalAlerts:newlyHanging};
-  const unclear=(detail,extra={})=>({kind:'unclear',lossCp:0,...diagnostics,...extra,
-    detail:detail+formatTacticalAlerts(newlyHanging)});
+  const provisional=(detail,extra={})=>({kind:'provisional',lossCp:0,...diagnostics,...extra,
+    detail:'Предварительно: '+detail+formatTacticalAlerts(newlyHanging)});
 
   // Match the live game search mode and first-tier budget exactly. The
   // review must not disable safety/tactical ordering that was active in play.
@@ -96,14 +96,14 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     // If both searches only reached a shallow common depth, try the larger tier.
   }
   if(!best || !played || !best.depth || !played.depth)
-    return unclear('Недостаточно данных поиска.');
+    return provisional('поиск не набрал достаточную глубину для надёжной оценки.');
 
   const depth=Math.min(best.depth,played.depth);
   const searchDiagnostics={bestMove:best.move,playedMove:uci,depth,
     depthBefore:best.depth,depthAfter:played.depth,
     nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed};
   if(best.depth!==played.depth || depth<2)
-    return unclear('Поиск не смог сравнить варианты на одинаковой глубине (до: '+best.depth+', сыгранный ход: '+played.depth+'). Оценка не выставлена.',searchDiagnostics);
+    return provisional('поиск не смог сравнить варианты на одинаковой глубине (лучший ход: '+best.depth+', сыгранный ход: '+played.depth+'). Потеря материала не утверждается.',searchDiagnostics);
 
   // Both scores are now from the mover's perspective at the same root.
   const lossCp=Math.max(0,Math.min(30000,best.score-played.score));
@@ -131,7 +131,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   detail+=(isPreliminary?' Предварительная оценка.':'')+' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
-      {depth:5,timeMs:8500,maxNodes:300000,useBook:false,fastMode:false,history});
+      {depth:4,timeMs:Math.min(requestedTime,2500),maxNodes:Math.min(requestedNodes,90000),useBook:false,fastMode:false,history});
     if(sacrifice && sacrifice.label==='brilliant-candidate' &&
        sacrifice.materialLossCp>=300 && sacrifice.sacrificeCp>=300 &&
        sacrifice.searchVsBaselineCp>=-20) {
