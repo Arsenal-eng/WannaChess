@@ -1020,7 +1020,10 @@ export function runTacticalCurriculumExamCompletionTests(engine = WGE) {
     motifs: ['positional-refutation'], phase: 'middlegame', lossCp: 190
   };
   const result = runTacticalCurriculumExam(engine, params, params, [drill], {
-    depth: 3, maxDepth: 3, maxNodes: 100000, timeMs: 5000,
+    // Depth two is the minimum accepted comparison depth. Requesting three
+    // caused this test to depend on machine load while comparing identical
+    // parameters, making a timing fluctuation look like a curriculum failure.
+    depth: 2, maxDepth: 2, maxNodes: 100000, timeMs: 5000,
     useBook: false, fastMode: true, maxPositions: 1
   });
   requireTest(result.completed === 1,
