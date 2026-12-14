@@ -833,20 +833,23 @@ export function runEvaluationParameterTests(engine = WGE) {
 }
 
 export function runAutonomousTrainingScheduleTests() {
-  const first=trainingGameSetup(1,8),second=trainingGameSetup(2,8);
-  const third=trainingGameSetup(3,8),fourth=trainingGameSetup(4,8);
-  const wrapA=trainingGameSetup(15,8),wrapB=trainingGameSetup(16,8);
-  const next=trainingGameSetup(17,8);
+  const first=trainingGameSetup(1,8,'candidate-alpha'),second=trainingGameSetup(2,8,'candidate-alpha');
+  const third=trainingGameSetup(3,8,'candidate-alpha'),fourth=trainingGameSetup(4,8,'candidate-alpha');
+  const pairs=Array.from({length:8},(_,index)=>trainingGameSetup(index*2+1,8,'candidate-alpha'));
+  const wrap=trainingGameSetup(17,8,'candidate-alpha');
+  const repeat=trainingGameSetup(3,8,'candidate-alpha');
+  const otherSeed=trainingGameSetup(1,8,'candidate-beta');
   const cases=[
     ['paired games use the same opening',first.openingIndex===second.openingIndex&&third.openingIndex===fourth.openingIndex],
     ['paired games swap candidate colors',first.candidateColor!==second.candidateColor&&third.candidateColor!==fourth.candidateColor],
-    ['successive pairs advance through the opening set',first.openingIndex===0&&third.openingIndex===1],
-    ['opening rotation wraps after all fixed openings',wrapA.openingIndex===7&&wrapB.openingIndex===7&&next.openingIndex===0],
+    ['seeded rotation covers every opening before repeating',new Set(pairs.map(item=>item.openingIndex)).size===8&&wrap.openingIndex===first.openingIndex],
+    ['opening selection is reproducible for the same candidate',repeat.openingIndex===third.openingIndex],
+    ['different candidate seeds can change opening order',otherSeed.openingIndex!==first.openingIndex],
     ['allows at least 200 plies before tournament adjudication',TRAINING_MAX_PLIES>=200],
     ['rejects invalid game numbers',(()=>{try{trainingGameSetup(0,8);return false;}catch{return true;}})()]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
-  return {passed:true,checks:cases.map(([name])=>name)};
+  return {passed:true,checks:cases.map(([name])=>name),openingOrder:pairs.map(item=>item.openingIndex)};
 }
 
 
