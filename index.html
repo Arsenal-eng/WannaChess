@@ -682,18 +682,18 @@ async function drainWgeReviewQueue(){
     });
     if(job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return;
     const labels={brilliant:'Brilliant?',best:'Best',theory:'Теория',excellent:'Excellent',good:'Good',
-      inaccuracy:'Inaccuracy',mistake:'Mistake',blunder:'Blunder',unclear:'Unclear',provisional:'Предварительно'};
+      inaccuracy:'Inaccuracy',mistake:'Mistake',blunder:'Blunder',provisional:'Предварительно'};
     const detail=result.detail||'Оценка WGE · потеря '+(result.lossCp/100).toFixed(2)+' пешки';
     const glyphs={brilliant:'✦',best:'★',theory:'T',excellent:'◆',good:'✓',inaccuracy:'?!',
-      mistake:'!',blunder:'×',unclear:'?',provisional:'≈'};
-    job.state._wgeReview={kind:result.kind,label:labels[result.kind]||'Unclear',detail,
+      mistake:'!',blunder:'×',provisional:'≈'};
+    job.state._wgeReview={kind:result.kind,label:labels[result.kind]||'Предварительно',detail,
       lossCp:result.lossCp,theoryName:result.theoryName};
     const markedSquare=job.state._move&&job.state._move.to;
     job.state._wgePieceReviews={...(job.state._wgePieceReviews||{})};
     if(markedSquare){
       const stateIndex=history.indexOf(job.state);
-      const annotation={kind:result.kind,label:labels[result.kind]||'Unclear',
-        glyph:glyphs[result.kind]||'?',detail,expiresAtPly:stateIndex+2};
+      const annotation={kind:result.kind,label:labels[result.kind]||'Предварительно',
+        glyph:glyphs[result.kind]||'≈',detail,expiresAtPly:stateIndex+2};
       job.state._wgePieceReviews[markedSquare]=annotation;
       let tracked=markedSquare;
       for(let i=stateIndex+1;i<history.length&&i<=stateIndex+2;i++){
