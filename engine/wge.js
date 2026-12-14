@@ -3818,7 +3818,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
       killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
     const score=quiescenceNode(pos,alpha,beta,0,ctx,0);
     return {score,nodes:ctx.nodes,quiescenceSeePruned:ctx.quiescenceSeePruned,
-      quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,
+      quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,
       fen:toFEN(pos)};
   },
   analyzeZwischenzugTargets:(fen,move)=>{
