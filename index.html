@@ -663,6 +663,7 @@ async function drainWgeReviewQueue(){
   if(!job){requestPositionEvaluation();return;}
   wgeReviewActiveJob=job;
   if(job.token!==wgeReviewToken||!history.includes(job.state)){
+    if(wgeReviewActiveJob===job)wgeReviewActiveJob=null;
     queueMicrotask(drainWgeReviewQueue);return;
   }
   wgeReviewRunning=true;
