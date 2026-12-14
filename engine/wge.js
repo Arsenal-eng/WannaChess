@@ -3835,10 +3835,11 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
     const ctx={nodes:0,repetitionHits:0,maxNodes:100000,deadline:Date.now()+10000,
       pathCounts:new Map(),quiescenceThreatMoves:0,quiescenceSeePruned:0,
       quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],
+      quiescenceDefenseMoves:0,quiescenceDefenseInspections:0,quiescenceDefenseSamples:[],
       killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
     const score=quiescenceNode(pos,alpha,beta,0,ctx,0);
     return {score,nodes:ctx.nodes,quiescenceSeePruned:ctx.quiescenceSeePruned,
-      quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,
+      quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseInspections:ctx.quiescenceDefenseInspections,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,
       fen:toFEN(pos)};
   },
   analyzeZwischenzugTargets:(fen,move)=>{
