@@ -1182,6 +1182,7 @@ function threatSeverity(risk) {
 }
 function resolvesExistingValuableThreat(before,after,move,side,beforeItems=[]) {
   if(!beforeItems.length)return false;
+  const key=side==='w'?'white':'black';
   const afterItems=analyzeDefensiveIntegrity(after,side)[key]?.vulnerable||[];
   const from=sqName(move.from),to=sqName(move.to);
   for(const item of beforeItems) {
