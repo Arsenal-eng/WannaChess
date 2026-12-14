@@ -112,17 +112,16 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   // Both scores are now from the mover's perspective at the same root.
   const lossCp=Math.max(0,Math.min(30000,best.score-played.score));
   const isBest=best.move===uci;
-  const isPreliminary=depth<4;
   const preliminaryCaptureProof=depth===3&&!isBest&&lossCp>80
     ?directlyPunishedHangingPiece(afterFen,played.pv,newlyHanging):null;
-  if(depth===2 || (depth===3 && !isBest && lossCp>80 && !preliminaryCaptureProof))
+  if(depth<4)
     return {kind:'provisional',lossCp,...diagnostics,...searchDiagnostics,
-      detail:'Предварительная оценка на глубине '+depth+': результат поиска недостаточно устойчив для строгого вердикта. Потеря относительно найденного лучшего хода: '+(lossCp/100).toFixed(2)+' пешки.'+formatTacticalAlerts(newlyHanging)};
+      detail:'Предварительная оценка на глубине '+depth+': данных недостаточно для надёжной классификации хода. Потеря относительно найденного лучшего хода: '+(lossCp/100).toFixed(2)+' пешки.'+
+        (preliminaryCaptureProof?' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.':'')+
+        formatTacticalAlerts(newlyHanging)};
 
   let kind;
   if(isBest) kind='best';
-  else if(isPreliminary && lossCp<=35) kind='excellent';
-  else if(isPreliminary) kind='good';
   else if(lossCp<=20) kind='excellent';
   else if(lossCp<=50) kind='good';
   else if(lossCp<=100) kind='inaccuracy';
@@ -132,7 +131,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   let detail='Потеря относительно лучшего найденного хода: '+(lossCp/100).toFixed(2)+' пешки. Лучший вариант WGE: '+best.move+'.';
   if(newlyHanging.length)detail+=' DIS: ход оставляет под легальным ударом новые фигуры: '+newlyHanging.map(piece=>piece.piece.toUpperCase()+' на '+piece.square).join(', ')+'.';
   if(preliminaryCaptureProof)detail+=' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.';
-  detail+=(isPreliminary?' Предварительная оценка.':'')+' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
+  detail+=' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
       {depth:4,timeMs:Math.min(tiers[0].timeMs,2500),maxNodes:Math.min(tiers[0].maxNodes,90000),useBook:false,fastMode:false,history});
