@@ -481,6 +481,26 @@ export function runZwischenzugQuiescenceTests(engine = WGE) {
   return {passed:true,checks:cases.map(([name])=>name),move,q};
 }
 
+export function runQuietDefensiveEvasionQuiescenceTests(engine = WGE) {
+  // Black's queen on f4 is attacked by the white g3-pawn. A quiet queen
+  // retreat must be searched by quiescence rather than hidden by stand-pat.
+  const fen='4k3/8/8/8/5q2/6P1/8/4K3 b - - 0 1';
+  const report=engine.analyzeQuiescence(fen);
+  const queenThreat=engine.analyzeDefensiveIntegrity(fen,'b').black.vulnerable
+    .find(piece=>piece.square==='f4'&&piece.piece==='q');
+  const cases=[
+    ['fixture confirms the queen is legally attacked and hanging',!!queenThreat&&queenThreat.risk==='hanging'],
+    ['quiescence searches at least one quiet defensive evasion',report.quiescenceDefenseMoves>0],
+    ['diagnostic records a queen retreat from the pawn attack',
+      report.quiescenceDefenseSamples.some(sample=>sample.move.startsWith('f4')&&
+        sample.threats.some(threat=>threat.square==='f4'&&threat.piece==='q'))],
+    ['quiescence returns a finite score without mutating the position',
+      Number.isFinite(report.score)&&report.fen===fen]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),report,queenThreat};
+}
+
 export function runQuietCheckQuiescenceTests(engine = WGE) {
   const fen='6k1/8/8/8/8/8/5PPP/4R1K1 w - - 0 1';
   const result=engine.bestMove(fen,{depth:2,timeMs:1800,maxNodes:50000,useBook:false});
@@ -1805,6 +1825,7 @@ export function runAllWGETests(engine = WGE) {
     exchangeAwareQuiescence: runExchangeAwareQuiescenceTests(engine),
     zwischenzugQuiescence: runZwischenzugQuiescenceTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
+    quietDefensiveEvasionQuiescence: runQuietDefensiveEvasionQuiescenceTests(engine),
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
