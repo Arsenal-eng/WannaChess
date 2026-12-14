@@ -58,9 +58,18 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
 
   // Match the live game search mode and first-tier budget exactly. The
   // review must not disable safety/tactical ordering that was active in play.
+  // Respect the budget supplied by the UI. The old hard-coded 8.5/10.5s
+  // tiers silently ignored the caller's 2.8s/160k budget and could pile up
+  // expensive workers while the engine was already thinking.
+  const requestedDepth=Math.max(3,Math.min(6,Number(options.depth)||5));
+  const requestedNodes=Math.max(30000,Math.min(300000,Number(options.maxNodes)||160000));
+  const requestedTime=Math.max(1000,Math.min(8000,Number(options.timeMs)||2800));
   const tiers=[
-    {depth:4,maxDepth:4,maxNodes:300000,timeMs:8500},
-    {depth:5,maxDepth:5,maxNodes:480000,timeMs:10500}
+    {depth:Math.min(4,requestedDepth),maxDepth:Math.min(4,requestedDepth),
+      maxNodes:requestedNodes,timeMs:requestedTime},
+    {depth:requestedDepth,maxDepth:requestedDepth,
+      maxNodes:Math.min(480000,Math.round(requestedNodes*1.5)),
+      timeMs:Math.min(12000,Math.round(requestedTime*1.5))}
   ];
   const history=Array.isArray(options.history)?options.history:[];
   let best=null, played=null, tierUsed=0;
@@ -74,13 +83,17 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     // stopped early, retry both at the same completed depth with the stronger
     // budget; otherwise keep the result explicitly uncertain.
     const commonDepth=Math.min(best.depth,played.depth);
-    if(commonDepth>=3 && best.depth!==played.depth) {
+    if(commonDepth>=2 && best.depth!==played.depth) {
       const matched={...limits,depth:commonDepth,maxDepth:commonDepth};
-      best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history});
-      played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci]});
+      // Keep the result already completed at commonDepth. Re-search only the
+      // deeper side instead of repeating both expensive searches.
+      if(best.depth>commonDepth)
+        best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history});
+      if(played.depth>commonDepth)
+        played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci]});
     }
     if(best.depth>=limits.depth && best.depth===played.depth) break;
-    // If both searches only reached depth 3, continue to the larger budget tier.
+    // If both searches only reached a shallow common depth, try the larger tier.
   }
   if(!best || !played || !best.depth || !played.depth)
     return unclear('Недостаточно данных поиска.');
@@ -89,18 +102,18 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const searchDiagnostics={bestMove:best.move,playedMove:uci,depth,
     depthBefore:best.depth,depthAfter:played.depth,
     nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed};
-  if(best.depth!==played.depth || depth<3)
+  if(best.depth!==played.depth || depth<2)
     return unclear('Поиск не смог сравнить варианты на одинаковой глубине (до: '+best.depth+', сыгранный ход: '+played.depth+'). Оценка не выставлена.',searchDiagnostics);
 
   // Both scores are now from the mover's perspective at the same root.
   const lossCp=Math.max(0,Math.min(30000,best.score-played.score));
   const isBest=best.move===uci;
-  const isPreliminary=depth===3;
-  const preliminaryCaptureProof=isPreliminary&&!isBest&&lossCp>80
+  const isPreliminary=depth<4;
+  const preliminaryCaptureProof=depth===3&&!isBest&&lossCp>80
     ?directlyPunishedHangingPiece(afterFen,played.pv,newlyHanging):null;
-  if(isPreliminary && !isBest && lossCp>80 && !preliminaryCaptureProof)
-    return {kind:'unclear',lossCp,...diagnostics,...searchDiagnostics,
-      detail:'Предварительная оценка на глубине 3 слишком нестабильна для вердикта: прямое взятие оставленной фигуры в лучшем ответе не подтверждено. Потеря: '+(lossCp/100).toFixed(2)+' пешки.'+formatTacticalAlerts(newlyHanging)};
+  if(depth===2 || (depth===3 && !isBest && lossCp>80 && !preliminaryCaptureProof))
+    return {kind:'provisional',lossCp,...diagnostics,...searchDiagnostics,
+      detail:'Предварительная оценка на глубине '+depth+': результат поиска недостаточно устойчив для строгого вердикта. Потеря относительно найденного лучшего хода: '+(lossCp/100).toFixed(2)+' пешки.'+formatTacticalAlerts(newlyHanging)};
 
   let kind;
   if(isBest) kind='best';
