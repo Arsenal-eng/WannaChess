@@ -1278,7 +1278,6 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     candidates=allLegal.filter(move=>
       p.board[move.to]!=='.'||move.flags==='ep'||!!move.promo);
   }
-  }
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
   for(const m of candidates) {
     const child=make(p,m);
