@@ -1,5 +1,15 @@
 # WannaChess
 
+## WGE 0.83.0 · Search throughput and bounded quiescence
+
+- Quiescence now searches captures, en-passant captures, promotions and every legal check evasion. Quiet-check expansion, threat expansion, intermezzo scans and defensive-integrity audits were removed from qsearch; forcing ideas are left to the normal alpha-beta search.
+- Quiescence move ordering uses SEE-based capture ordering and skips root-only safety, opening and tactical-motif audits.
+- Move ordering reuses the already-created child position instead of cloning it a second time for each candidate.
+- Expensive tactical motif ordering is restricted to the root, while deeper plies use cheaper TT, capture, check, killer and history ordering.
+- Root exposure extensions are capped at one extra ply per candidate so stacked safety heuristics cannot inflate the tree without bound.
+- Attack detection and piece-colour lookup use direct piece-code checks to reduce repeated string conversions and temporary allocations.
+- These are search-performance changes, not an Elo claim. Perft, tactical regressions and fixed-position benchmarks remain the acceptance tests.
+
 ## WGE 0.82.1 · Chess-rule and analysis correctness
 
 - Search can explicitly claim threefold and 50-move draws, while preferring a searched win; the trainer no longer auto-draws every claimable position.
