@@ -86,7 +86,7 @@ for (let openingIndex = 0; openingIndex < OPENINGS.length; openingIndex++) {
       process.stdout.write(JSON.stringify({
         gameNo, opening: game.opening, candidateColor,
         outcome: game.outcome, plies: game.plies, terminal: game.terminal
-      }) + '\\n');
+      }) + '\n');
     }
   }
 }
@@ -112,5 +112,5 @@ const report = {
   note: 'Paired fixed-opening engine-vs-engine result, not an Elo estimate. Increase game count and vary openings before drawing strength conclusions.'
 };
 await fs.mkdir(new URL('./training/', import.meta.url), { recursive: true });
-await fs.writeFile(new URL('./training/latest-head-to-head.json', import.meta.url), JSON.stringify(report, null, 2) + '\\n');
+await fs.writeFile(new URL('./training/latest-head-to-head.json', import.meta.url), JSON.stringify(report, null, 2) + '\n');
 console.log('WGE_HEAD_TO_HEAD_JSON=' + JSON.stringify(report));
