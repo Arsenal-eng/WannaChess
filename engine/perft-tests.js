@@ -1716,7 +1716,7 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
     ['chooses normal knight development over ...f6 when both are available',choice.move==='g8f6'],
     ['plays Nxe5 against ...f6 in an unrestricted White search; result='+JSON.stringify({move:whiteRefutation?.move,score:whiteRefutation?.score,depth:whiteRefutation?.depth,audit:whiteResponseAudit,diagnostics:whiteRefutation?.rootDamianoResponseDiagnostics}),whiteRefutation?.move==='f3e5'],
     ['integrates the verified Damiano refutation bonus into White root search',!!whiteResponseAudit&&whiteResponseAudit.bonusCp>=650],
-    ['PV starts with the actual Damiano refutation selected by WGE',!!whiteRefutation?.move&&whiteRefutation.pv?.[0]===whiteRefutation.move],
+    ['PV starts with the actual Damiano refutation selected by WGE · '+JSON.stringify({move:whiteRefutation?.move,pv:whiteRefutation?.pv?.slice(0,5),score:whiteRefutation?.score,depth:whiteRefutation?.depth}),!!whiteRefutation?.move&&whiteRefutation.pv?.[0]===whiteRefutation.move],
     ['does not mislabel unrelated moves as the Damiano trap',engine.analyzeOpeningTrap(fen,'g8f6')===null]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
