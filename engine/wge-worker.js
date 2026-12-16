@@ -114,13 +114,29 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const isBest=best.move===uci;
   const preliminaryCaptureProof=depth===3&&!isBest&&lossCp>80
     ?directlyPunishedHangingPiece(afterFen,played.pv,newlyHanging):null;
+
+  // Depth 3 is not enough for a normal-confidence verdict, but it is useful
+  // for a clearly large score loss. Use deliberately wider bands and label
+  // the result as shallow so the UI no longer hides every useful signal.
+  // Depth 1-2 remains provisional: those searches are too unstable.
+  let kind;
+  if(depth===3) {
+    if(isBest) kind='best';
+    else if(lossCp<=30) kind='excellent';
+    else if(lossCp<=80) kind='good';
+    else if(lossCp<=150) kind='inaccuracy';
+    else if(lossCp<=350) kind='mistake';
+    else kind='blunder';
+    const shallowDetail='Предварительная классификация (глубина 3, пониженная надёжность). Потеря относительно найденного лучшего хода: '+(lossCp/100).toFixed(2)+' пешки.';
+    const proof=preliminaryCaptureProof
+      ?' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.':'';
+    return {kind,confidence:'shallow',lossCp,...diagnostics,...searchDiagnostics,
+      detail:shallowDetail+' Лучший вариант WGE: '+best.move+'.'+proof+formatTacticalAlerts(newlyHanging)};
+  }
   if(depth<4)
     return {kind:'provisional',lossCp,...diagnostics,...searchDiagnostics,
-      detail:'Предварительная оценка на глубине '+depth+': данных недостаточно для надёжной классификации хода. Потеря относительно найденного лучшего хода: '+(lossCp/100).toFixed(2)+' пешки.'+
-        (preliminaryCaptureProof?' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.':'')+
-        formatTacticalAlerts(newlyHanging)};
+      detail:'Предварительно: глубина '+depth+' недостаточна для классификации. Потеря относительно найденного лучшего хода: '+(lossCp/100).toFixed(2)+' пешки.'+formatTacticalAlerts(newlyHanging)};
 
-  let kind;
   if(isBest) kind='best';
   else if(lossCp<=20) kind='excellent';
   else if(lossCp<=50) kind='good';
