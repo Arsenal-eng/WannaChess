@@ -198,7 +198,7 @@ The autonomous trainer now uses one-factor-at-a-time candidate generation: each 
 ## WGE 0.51 · Tactical Exposure Extension
 
 - Root search now extends lines when a moved knight, bishop, rook or queen can be legally captured for a positive static-exchange gain.
-- Thresholds are piece-sensitive: 180 cp for knights/bishops, 250 cp for rooks and 500 cp for queens. Minor-piece and queen exposures receive two extra plies; rook exposures receive one.
+- Thresholds are piece-sensitive: 180 cp for knights/bishops, 250 cp for rooks and 500 cp for queens. Every qualifying exposure receives at most one extra ply; the search then tests the opponent's legal capture and any continuation within the normal extension budget.
 - This is a search extension, not a prohibition on sacrifices. The continuation still decides whether compensation justifies the material loss.
 - Regression coverage includes a knight moving onto a square controlled by an enemy knight, alongside the existing rook and queen exposure cases.
 - Quiescence now also examines a small bounded set of quiet forcing moves: newly created queen/rook attacks and deflections of sole defenders. This improves coverage of zwischenzug-style ideas without expanding every quiet move.
