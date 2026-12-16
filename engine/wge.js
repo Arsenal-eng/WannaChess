@@ -2860,7 +2860,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null,precomputedChild=null,quiescen
   // Apply a bounded warning to attacks that leave the moving piece en prise.
   // This is enabled in both normal and fast modes; the legal exchange check
   // prevents pinned/illegal defenders from creating false reassurance.
-  const attackSafety=!quiescenceMode&&ply<=2?attackDestinationSafetyPenalty(child,m,p.turn):0;
+  const attackSafety=!quiescenceMode&&ply===0?attackDestinationSafetyPenalty(child,m,p.turn):0;
   // Keep the live search fast: a cheap immediate-exposure scan penalizes
   // newly hanging pieces without running a multi-branch four-ply audit for
   // every root move. The full audit is retained for the selected move report.
@@ -2881,7 +2881,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null,precomputedChild=null,quiescen
   }
   // The opening book is a move-order hint only. It must never lock the root
   // to a single randomly selected move and bypass the engine's comparison.
-  const bookBonus=ctx&&ply===0&&ctx.bookPreferredMove===id?1800:0;
+  const bookBonus=!quiescenceMode&&ctx&&ply===0&&ctx.bookPreferredMove===id?1800:0;
   let openingBonus=0;
   if(!quiescenceMode&&ctx&&ply===0&&!ctx.fastMode&&isOpeningPhase(p)) {
     const planBonus=openingPlanMoveOrderBonus(p,child,p.turn);
