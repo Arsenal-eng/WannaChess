@@ -2,7 +2,7 @@
 
 ## WGE 0.83.0 · Search throughput and bounded quiescence
 
-- Quiescence now searches captures, en-passant captures, promotions and every legal check evasion. Quiet-check expansion, threat expansion, intermezzo scans and defensive-integrity audits were removed from qsearch; forcing ideas are left to the normal alpha-beta search.
+- Quiescence always searches captures, en-passant captures, promotions and every legal check evasion. Only at the first q-ply, it may additionally inspect a tightly bounded set of quiet checks, one forcing threat, one exchange intermezzo and one best defensive retreat; deeper q-plies do not expand quiet moves.
 - Quiescence move ordering uses SEE-based capture ordering and skips root-only safety, opening and tactical-motif audits.
 - Move ordering reuses the already-created child position instead of cloning it a second time for each candidate.
 - Expensive tactical motif ordering is restricted to the root, while deeper plies use cheaper TT, capture, check, killer and history ordering.
