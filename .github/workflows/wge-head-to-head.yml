@@ -1,0 +1,41 @@
+name: WGE Baseline Head-to-Head
+
+on:
+  push:
+    paths:
+      - "engine/head-to-head.js"
+      - ".github/workflows/wge-head-to-head.yml"
+      - "engine/wge.js"
+      - "engine/wge-baseline-00d1d385.js"
+  workflow_dispatch:
+    inputs:
+      depth:
+        description: Fixed search depth for each move
+        required: true
+        default: "3"
+        type: choice
+        options: ["2", "3", "4"]
+      time_ms:
+        description: Per-move time limit in milliseconds
+        required: true
+        default: "300"
+        type: choice
+        options: ["150", "300", "500", "750"]
+jobs:
+  paired-match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run paired v0.5 baseline vs v0.6 candidate games
+        run: node engine/head-to-head.js --depth "${{ inputs.depth || '3' }}" --time-ms "${{ inputs.time_ms || '300' }}" --nodes 30000 --games-per-opening 2 --max-plies 100
+      - name: Upload full match report and move logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: weytzeug-head-to-head-${{ github.run_number }}
+          path: engine/training/latest-head-to-head.json
+          if-no-files-found: error
+          retention-days: 90
