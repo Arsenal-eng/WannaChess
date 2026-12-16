@@ -31,14 +31,15 @@ export function formatTacticalAlerts(pieces=[]) {
 
 export function reviewSearchTiers(options={}) {
   const requestedDepth=Math.max(3,Math.min(6,Number(options.depth)||5));
-  const requestedNodes=Math.max(30000,Math.min(300000,Number(options.maxNodes)||160000));
-  const requestedTime=Math.max(1000,Math.min(8000,Number(options.timeMs)||2800));
+  const requestedNodes=Math.max(100000,Math.min(400000,Number(options.maxNodes)||240000));
+  const requestedTime=Math.max(3000,Math.min(10000,Number(options.timeMs)||6000));
+  // Start with a realistic depth-3 verdict rather than spending the entire
+  // first budget chasing depth 4. A larger second tier still attempts depth 5.
   return [
-    {depth:Math.min(4,requestedDepth),maxDepth:Math.min(4,requestedDepth),
-      maxNodes:requestedNodes,timeMs:requestedTime},
+    {depth:3,maxDepth:3,maxNodes:requestedNodes,timeMs:requestedTime},
     {depth:requestedDepth,maxDepth:requestedDepth,
-      maxNodes:Math.min(480000,Math.round(requestedNodes*1.5)),
-      timeMs:Math.min(12000,Math.round(requestedTime*1.5))}
+      maxNodes:Math.min(600000,Math.round(requestedNodes*1.5)),
+      timeMs:Math.min(15000,Math.round(requestedTime*1.5))}
   ];
 }
 
@@ -127,7 +128,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     else if(lossCp<=150) kind='inaccuracy';
     else if(lossCp<=350) kind='mistake';
     else kind='blunder';
-    const shallowDetail='Предварительная классификация (глубина 3, пониженная надёжность). Потеря относительно найденного лучшего хода: '+(lossCp/100).toFixed(2)+' пешки.';
+    const shallowDetail='Оценка на глубине 3 (пониженная надёжность). Потеря относительно найденного лучшего хода: '+(lossCp/100).toFixed(2)+' пешки.';
     const proof=preliminaryCaptureProof
       ?' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.':'';
     return {kind,confidence:'shallow',lossCp,...diagnostics,...searchDiagnostics,
@@ -166,7 +167,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
     const data=event.data||{};
     if(data.kind==='positionEvaluation') {
       const result=WGE.bestMove(data.fen,{
-        depth:3,maxNodes:35000,timeMs:450,useBook:false,fastMode:true
+        depth:4,maxNodes:90000,timeMs:1200,useBook:false,fastMode:false
       });
       const sideToMove=data.fen.split(' ')[1]==='b'?'b':'w';
       const blackAdvantage=sideToMove==='b'?result.score:-result.score;
