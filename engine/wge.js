@@ -1269,14 +1269,79 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     }
     return best;
   }
-  // Keep quiescence focused on forcing material changes. Quiet checks,
-  // threat expansion, intermezzos and defensive audits belong in the normal
-  // search, where alpha-beta can compare their full continuations. When in
-  // check, every legal evasion is still searched and stand-pat is forbidden.
+  // Keep quiescence compact: captures and promotions are always searched.
+  // At the first q-ply only, retain a tiny tactical exception set for quiet
+  // checks, a defensive retreat from an attacked valuable piece, and one
+  // genuine exchange intermezzo. Deeper q-plies do not expand quiet moves.
   let candidates=allLegal;
   if(!checked) {
-    candidates=allLegal.filter(move=>
-      p.board[move.to]!=='.'||move.flags==='ep'||!!move.promo);
+    const forcing=[],captures=[],defensiveCandidates=[];
+    let intermezzoCount=0,defenseInspections=0,threatMoveCount=0;
+    const potentialThreat=ply===0&&hasPotentialValuableAttack(p,p.turn);
+    const existingThreats=potentialThreat?
+      (analyzeDefensiveIntegrity(p,p.turn)[p.turn==='w'?'white':'black']?.vulnerable||[]):[];
+    if(potentialThreat)ctx.quiescenceDefenseAudits=(ctx.quiescenceDefenseAudits||0)+1;
+    const threatenedSquares=existingThreats.filter(item=>threatSeverity(item.risk)>=2);
+    const hasExistingValuableThreat=threatenedSquares.length>0;
+    const intermezzoSources=ply===0?exchangeIntermezzoSources(p,p.turn):[];
+    const quietMoves=hasExistingValuableThreat?
+      allLegal.filter(move=>p.board[move.to]==='.'&&move.flags!=='ep'&&!move.promo):[];
+    quietMoves.sort((a,b)=>{
+      const aThreatened=threatenedSquares.some(item=>item.square===sqName(a.from))?1:0;
+      const bThreatened=threatenedSquares.some(item=>item.square===sqName(b.from))?1:0;
+      return bThreatened-aThreatened;
+    });
+    if(hasExistingValuableThreat&&ply===0) {
+      for(const move of quietMoves) {
+        if(defenseInspections>=6)break;
+        defenseInspections++;
+        const child=make(p,move);
+        if(inCheck(child,enemy(p.turn)))continue;
+        const improvement=resolvesExistingValuableThreat(p,child,move,p.turn,existingThreats);
+        if(improvement>0)defensiveCandidates.push({move,improvement});
+      }
+      defensiveCandidates.sort((a,b)=>b.improvement-a.improvement||
+        uci(a.move).localeCompare(uci(b.move)));
+      const selectedDefenses=defensiveCandidates.slice(0,1);
+      ctx.quiescenceDefenseMaxInspectionsPerNode=Math.max(ctx.quiescenceDefenseMaxInspectionsPerNode||0,defenseInspections);
+      ctx.quiescenceDefenseMaxMovesPerNode=Math.max(ctx.quiescenceDefenseMaxMovesPerNode||0,selectedDefenses.length);
+      for(const candidate of selectedDefenses) {
+        forcing.push(candidate.move);
+        ctx.quiescenceDefenseMoves=(ctx.quiescenceDefenseMoves||0)+1;
+        if(!ctx.quiescenceDefenseSamples)ctx.quiescenceDefenseSamples=[];
+        if(ctx.quiescenceDefenseSamples.length<24)
+          ctx.quiescenceDefenseSamples.push({move:uci(candidate.move),improvement:candidate.improvement,
+            threats:threatenedSquares.map(item=>({square:item.square,piece:item.piece,risk:item.risk}))});
+      }
+      ctx.quiescenceDefenseInspections=(ctx.quiescenceDefenseInspections||0)+defenseInspections;
+    }
+    for(const move of allLegal) {
+      const capture=p.board[move.to]!=='.'||move.flags==='ep'||!!move.promo;
+      if(capture) { captures.push(move); continue; }
+      if(ply!==0)continue;
+      const child=make(p,move);
+      if(inCheck(child,enemy(p.turn))) { forcing.push(move); continue; }
+      if(defensiveCandidates.some(candidate=>candidate.move.from===move.from&&candidate.move.to===move.to))continue;
+      if(intermezzoCount<1) {
+        const targets=exchangeIntermezzoTargets(p,child,p.turn,intermezzoSources);
+        if(targets.length) {
+          forcing.push(move);
+          intermezzoCount++;
+          ctx.quiescenceIntermezzoMoves=(ctx.quiescenceIntermezzoMoves||0)+1;
+          if(!ctx.quiescenceIntermezzoSamples)ctx.quiescenceIntermezzoSamples=[];
+          if(ctx.quiescenceIntermezzoSamples.length<24)
+            ctx.quiescenceIntermezzoSamples.push({move:uci(move),targets});
+          continue;
+        }
+      }
+      if(threatMoveCount<1&&
+        (createsForcingThreat(p,child,p.turn)||deflectionTargets(p,child,p.turn).length>0)) {
+        forcing.push(move);
+        threatMoveCount++;
+        ctx.quiescenceThreatMoves=(ctx.quiescenceThreatMoves||0)+1;
+      }
+    }
+    candidates=[...captures,...forcing];
   }
   candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
   for(const m of candidates) {
