@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 22
       - name: Run fixed-position benchmark
-        run: node engine/benchmark.js --depth "${{ inputs.depth }}" --time-ms "${{ inputs.time_ms }}"
+        run: node engine/benchmark.js --depth 4 --time-ms 2500 --nodes 400000
       - name: Upload benchmark report
         uses: actions/upload-artifact@v4
         with:
