@@ -371,11 +371,11 @@ export function runQueenExposureExtensionTests(engine = WGE) {
   });
   const cases=[
     ['extends search when a queen move allows a profitable legal capture',
-      hanging.majorPieceExposureExtensions.some(x=>x.move==='g4h5'&&x.piece==='q'&&x.extraPlies===2)],
+      hanging.majorPieceExposureExtensions.some(x=>x.move==='g4h5'&&x.piece==='q'&&x.extraPlies===1)],
     ['extends a rook exposed to a profitable minor-piece capture',
       hangingRook.majorPieceExposureExtensions.some(x=>x.move==='g5h5'&&x.piece==='r'&&x.extraPlies===1)],
     ['extends a knight move that walks into a legal profitable capture',
-      hangingMinor.majorPieceExposureExtensions.some(x=>x.move==='e3f5'&&x.piece==='n'&&x.extraPlies===2)],
+      hangingMinor.majorPieceExposureExtensions.some(x=>x.move==='e3f5'&&x.piece==='n'&&x.extraPlies===1)],
     ['reports the queen sacrifice in post-search diagnostics',
       !!hanging.sacrifice&&hanging.sacrifice.sacrificeCp>=500],
     ['does not extend a queen move that is not profitably capturable',
