@@ -118,6 +118,7 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
     const text=(piece.side===1?"Белые":"Чёрные")+" · "+names[piece.type]+" "+coord(m.from)+(captured?"×":"–")+coord(m.to)+(captured?" (взят "+names[captured.type]+")":"");
     next.notation.push(text);next.turn=-next.turn;
     if(captured?.type==="k"){next.result=(piece.side===1?"Белые":"Чёрные")+" победили: король взят.";gameOver=true;}
+    else if(allMoves(next).length===0){next.result="Ничья: у следующей стороны нет доступных ходов.";gameOver=true;}
     state=next;history.push(clone(state));selected=-1;legalTargets=[];render();
   }
   function render(){
