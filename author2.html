@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WannaChess · Авторский №2</title>
+<style>
+:root{color-scheme:dark;--bg:#151a20;--panel:#202832;--line:#35414e;--text:#edf2f7;--muted:#aab6c3;--accent:#d7ad65;--light:#e8d7b8;--dark:#8c684b;--green:#4da66c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:980px;margin:24px auto;padding:0 16px;display:grid;grid-template-columns:minmax(0,620px) minmax(240px,1fr);gap:20px;align-items:start}
+h1{font-size:26px;margin:0 0 6px}.sub{color:var(--muted);margin:0 0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.status{font-weight:700;margin-bottom:12px;min-height:24px}
+.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;aspect-ratio:1;border:3px solid #5b4635;border-radius:5px;overflow:hidden}
+.square{position:relative;border:0;border-radius:0;padding:0;display:grid;place-items:center;aspect-ratio:1;cursor:pointer;color:#171717;font-size:clamp(25px,6.2vw,56px);line-height:1}
+.square.light{background:var(--light)}.square.dark{background:var(--dark)}
+.square.selected{box-shadow:inset 0 0 0 4px #f4d35e}
+.square.target:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#286d42aa}
+.square.capture:after{content:"";position:absolute;inset:5%;border:4px solid #b43e37;border-radius:50%}
+.piece.white{color:#fffaf0;text-shadow:0 2px 3px #31271d,1px 0 #31271d,-1px 0 #31271d}
+.piece.black{color:#202020;text-shadow:0 1px 1px #fff3}
+.coord{position:absolute;font-size:10px;opacity:.65;left:4px;top:2px;pointer-events:none}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button.action{border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:#303c49;color:var(--text);font:inherit;cursor:pointer}
+button.action:hover{border-color:var(--accent)}button:disabled{opacity:.4;cursor:not-allowed}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.legend div{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}
+.glyph{font-size:27px;color:var(--text);width:32px;text-align:center}
+.rules{color:var(--muted);font-size:14px}.rules b{color:var(--text)}
+.moves{max-height:270px;overflow:auto;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin-top:12px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+@media(max-width:760px){main{grid-template-columns:1fr;margin:12px auto}.panel{padding:10px}.square{font-size:clamp(24px,10vw,48px)}}
+</style>
+</head>
+<body>
+<main>
+<section>
+  <h1>Авторский №2</h1>
+  <p class="sub">Отдельный вариант WannaChess · доска 7×7</p>
+  <div class="panel">
+    <div class="status" id="status" aria-live="polite">Ход белых</div>
+    <div class="board" id="board" aria-label="Шахматная доска 7 на 7"></div>
+    <div class="controls">
+      <button class="action" id="undo">← Назад</button>
+      <button class="action" id="restart">Новая партия</button>
+      <button class="action" id="flip">Перевернуть доску</button>
+      <a class="action" href="index.html">← В WannaChess</a>
+    </div>
+    <div class="note">Пока это локальная партия на одном устройстве: белые и чёрные ходят по очереди. ИИ для этого набора фигур добавим отдельно.</div>
+  </div>
+</section>
+<aside class="panel">
+  <h2 style="margin:0 0 8px;font-size:19px">Правила фигур</h2>
+  <div class="legend">
+    <div><span class="glyph">♟</span><span><b>Боец</b><br>Ход: диагональ вперёд на 1. Взятие: прямо вперёд на 1.</span></div>
+    <div><span class="glyph">♜</span><span><b>Башня</b><br>На 1 или 2 клетки в любом из 8 направлений. Не перепрыгивает.</span></div>
+    <div><span class="glyph">♞</span><span><b>Верблюд</b><br>Прыжок 3+1, как конь с длинным шагом.</span></div>
+    <div><span class="glyph">♝</span><span><b>Эпископ</b><br>Ходит вперёд на 1. Берёт по диагонали на любое расстояние.</span></div>
+    <div><span class="glyph">♚</span><span><b>Король</b><br>Ходит по диагонали на 1. Берёт по вертикали/горизонтали на 1.</span></div>
+  </div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+  <h2 style="margin:0 0 8px;font-size:19px">Ходы</h2>
+  <div class="moves" id="moves">Партия ещё не началась.</div>
+  <p class="rules"><b>Победа:</b> взятие короля противника. Шах и рокировка пока не используются. Если у игрока нет доступных ходов, фиксируется ничья.</p>
+  <p class="note">Расстановка: башни на краях, верблюды на 2-й и 6-й вертикалях, эпископы рядом с королём, король в центре. Перед ними по семь бойцов.</p>
+</aside>
+</main>
+<script>
+(() => {
+  const N=7, glyph={f:{1:"♙",-1:"♟"},t:{1:"♖",-1:"♜"},c:{1:"♘",-1:"♞"},e:{1:"♗",-1:"♝"},k:{1:"♔",-1:"♚"}};
+  const names={f:"боец",t:"башня",c:"верблюд",e:"эпископ",k:"король"};
+  const boardEl=document.getElementById("board"),statusEl=document.getElementById("status"),movesEl=document.getElementById("moves");
+  let state,history,selected=-1,legalTargets=[],flipped=false,gameOver=false;
+  const inside=(x,y)=>x>=0&&x<N&&y>=0&&y<N, at=(x,y)=>y*N+x;
+  function initial(){
+    const b=Array(N*N).fill(null),back=["t","c","e","k","e","c","t"];
+    for(let x=0;x<N;x++){b[at(x,0)]={type:back[x],side:-1};b[at(x,1)]={type:"f",side:-1};b[at(x,5)]={type:"f",side:1};b[at(x,6)]={type:back[x],side:1};}
+    return {b,turn:1,notation:[],result:""};
+  }
+  const clone=s=>({b:s.b.map(p=>p?{...p}:null),turn:s.turn,notation:s.notation.slice(),result:s.result});
+  function add(out,s,from,x,y,kind){
+    if(!inside(x,y))return false;
+    const target=s.b[at(x,y)];
+    if(target&&target.side===s.turn)return false;
+    if(target&&target.side!==s.turn&&kind!=="capture")return false;
+    if(!target&&kind==="capture")return false;
+    out.push({from,to:at(x,y),capture:!!target});
+    return !target;
+  }
+  function movesFor(s,from){
+    const p=s.b[from];if(!p||p.side!==s.turn)return[];
+    const x=from%N,y=Math.floor(from/N),out=[],forward=p.side===1?-1:1;
+    if(p.type==="f"){
+      for(const dx of [-1,1]){const nx=x+dx,ny=y+forward;if(inside(nx,ny)&&!s.b[at(nx,ny)])out.push({from,to:at(nx,ny),capture:false});}
+      const ny=y+forward;if(inside(x,ny)&&s.b[at(x,ny)]?.side===-p.side)out.push({from,to:at(x,ny),capture:true});
+    } else if(p.type==="t"){
+      for(const [dx,dy] of [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]){
+        for(let step=1;step<=2;step++){const nx=x+dx*step,ny=y+dy*step;if(!inside(nx,ny))break;const q=s.b[at(nx,ny)];if(q?.side===p.side)break;out.push({from,to:at(nx,ny),capture:!!q});if(q)break;}
+      }
+    } else if(p.type==="c"){
+      for(const [dx,dy] of [[3,1],[3,-1],[-3,1],[-3,-1],[1,3],[1,-3],[-1,3],[-1,-3]]){const nx=x+dx,ny=y+dy;if(inside(nx,ny)&&s.b[at(nx,ny)]?.side!==p.side)out.push({from,to:at(nx,ny),capture:!!s.b[at(nx,ny)]});}
+    } else if(p.type==="e"){
+      const ny=y+forward;if(inside(x,ny)&&!s.b[at(x,ny)])out.push({from,to:at(x,ny),capture:false});
+      for(const dx of [-1,1])for(const dy of [-1,1]){for(let step=1;step<N;step++){const nx=x+dx*step,yy=y+dy*step;if(!inside(nx,yy))break;const q=s.b[at(nx,yy)];if(q?.side===p.side)break;if(q){out.push({from,to:at(nx,yy),capture:true});break;}}}
+    } else if(p.type==="k"){
+      for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const nx=x+dx,ny=y+dy;if(inside(nx,ny)&&!s.b[at(nx,ny)])out.push({from,to:at(nx,ny),capture:false});}
+      for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){const nx=x+dx,ny=y+dy;if(inside(nx,ny)&&s.b[at(nx,ny)]?.side===-p.side)out.push({from,to:at(nx,ny),capture:true});}
+    }
+    return out;
+  }
+  function allMoves(s){const out=[];for(let i=0;i<s.b.length;i++)if(s.b[i]?.side===s.turn)out.push(...movesFor(s,i));return out;}
+  function coord(i){return "abcdefg"[i%N]+(N-Math.floor(i/N));}
+  function play(m){
+    if(gameOver)return;
+    const next=clone(state),piece=next.b[m.from],captured=next.b[m.to];
+    next.b[m.to]=piece;next.b[m.from]=null;
+    const text=(piece.side===1?"Белые":"Чёрные")+" · "+names[piece.type]+" "+coord(m.from)+(captured?"×":"–")+coord(m.to)+(captured?" (взят "+names[captured.type]+")":"");
+    next.notation.push(text);next.turn=-next.turn;
+    if(captured?.type==="k"){next.result=(piece.side===1?"Белые":"Чёрные")+" победили: король взят.";gameOver=true;}
+    state=next;history.push(clone(state));selected=-1;legalTargets=[];render();
+  }
+  function render(){
+    boardEl.innerHTML="";
+    const targets=new Map(legalTargets.map(m=>[m.to,m]));
+    for(let row=0;row<N;row++)for(let col=0;col<N;col++){
+      const x=flipped?N-1-col:col,y=flipped?N-1-row:row,i=at(x,y),p=state.b[i],btn=document.createElement("button");
+      btn.type="button";btn.className="square "+((x+y)%2?"dark":"light");
+      if(i===selected)btn.classList.add("selected");if(targets.has(i))btn.classList.add(targets.get(i).capture?"capture":"target");
+      btn.setAttribute("aria-label",coord(i)+(p?", "+(p.side===1?"белые ":"чёрные ")+names[p.type]:""));
+      if((!flipped&&x===0)||(flipped&&x===N-1)){const c=document.createElement("span");c.className="coord";c.textContent=N-y;btn.append(c);}
+      if((!flipped&&y===N-1)||(flipped&&y===0)){const c=document.createElement("span");c.className="coord";c.style.left="auto";c.style.right="4px";c.textContent="abcdefg"[x];btn.append(c);}
+      if(p){const span=document.createElement("span");span.className="piece "+(p.side===1?"white":"black");span.textContent=glyph[p.type][p.side];btn.append(span);}
+      btn.addEventListener("click",()=>click(i));boardEl.append(btn);
+    }
+    document.getElementById("undo").disabled=history.length<=1;
+    statusEl.textContent=state.result||(gameOver?"Партия завершена.":(state.turn===1?"Ход белых":"Ход чёрных")+(selected>=0?" · выберите подсвеченную клетку":""));
+    movesEl.textContent=state.notation.length?state.notation.map((m,i)=>(i+1)+". "+m).join("\n"):"Партия ещё не началась.";
+  }
+  function click(i){
+    if(gameOver)return;
+    if(selected>=0){const m=legalTargets.find(x=>x.to===i);if(m){play(m);return;}}
+    const p=state.b[i];if(p?.side===state.turn){selected=i;legalTargets=movesFor(state,i);}else{selected=-1;legalTargets=[];}
+    render();
+  }
+  function restart(){state=initial();history=[clone(state)];selected=-1;legalTargets=[];gameOver=false;render();}
+  document.getElementById("undo").addEventListener("click",()=>{if(history.length<=1)return;history.pop();state=clone(history[history.length-1]);gameOver=!!state.result;selected=-1;legalTargets=[];render();});
+  document.getElementById("restart").addEventListener("click",restart);
+  document.getElementById("flip").addEventListener("click",()=>{flipped=!flipped;render();});
+  restart();
+})();
+</script>
+</body>
+</html>
