@@ -58,6 +58,7 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
     <div><span class="glyph">♞</span><span><b>Верблюд</b><br>Прыжок 3+1, как конь с длинным шагом.</span></div>
     <div><span class="glyph">♝</span><span><b>Эпископ</b><br>Ходит вперёд на 1. Берёт по диагонали на любое расстояние.</span></div>
     <div><span class="glyph">♚</span><span><b>Король</b><br>Ходит по диагонали на 1. Берёт по вертикали/горизонтали на 1.</span></div>
+    <div><span class="glyph">♕</span><span><b>Помощник</b><br>Ходит по вертикали/горизонтали на 1. Берёт по диагонали на 1.</span></div>
   </div>
   <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
   <h2 style="margin:0 0 8px;font-size:19px">Ходы</h2>
@@ -69,12 +70,12 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 <script>
 (() => {
   const N=7, glyph={f:{"1":"♙" ,"-1":"♟"},t:{"1":"♖" ,"-1":"♜"},c:{"1":"♘" ,"-1":"♞"},e:{"1":"♗" ,"-1":"♝"},k:{"1":"♔" ,"-1":"♚"}};
-  const names={f:"боец",t:"башня",c:"верблюд",e:"эпископ",k:"король"};
+  const names={f:"боец",t:"башня",c:"верблюд",e:"эпископ",h:"помощник",k:"король"};
   const boardEl=document.getElementById("board"),statusEl=document.getElementById("status"),movesEl=document.getElementById("moves");
   let state,history,selected=-1,legalTargets=[],flipped=false,gameOver=false;
   const inside=(x,y)=>x>=0&&x<N&&y>=0&&y<N, at=(x,y)=>y*N+x;
   function initial(){
-    const b=Array(N*N).fill(null),back=["t","c","e","k","e","c","t"];
+    const b=Array(N*N).fill(null),back=["h","c","e","k","e","c","t"];
     for(let x=0;x<N;x++){b[at(x,0)]={type:back[x],side:-1};b[at(x,1)]={type:"f",side:-1};b[at(x,5)]={type:"f",side:1};b[at(x,6)]={type:back[x],side:1};}
     return {b,turn:1,notation:[],result:""};
   }
@@ -103,6 +104,9 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
     } else if(p.type==="e"){
       const ny=y+forward;if(inside(x,ny)&&!s.b[at(x,ny)])out.push({from,to:at(x,ny),capture:false});
       for(const dx of [-1,1])for(const dy of [-1,1]){for(let step=1;step<N;step++){const nx=x+dx*step,yy=y+dy*step;if(!inside(nx,yy))break;const q=s.b[at(nx,yy)];if(q?.side===p.side)break;if(q){out.push({from,to:at(nx,yy),capture:true});break;}}}
+    } else if(p.type==="h"){
+      for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){const nx=x+dx,ny=y+dy;if(inside(nx,ny)&&!s.b[at(nx,ny)])out.push({from,to:at(nx,ny),capture:false});}
+      for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const nx=x+dx,ny=y+dy;if(inside(nx,ny)&&s.b[at(nx,ny)]?.side===-p.side)out.push({from,to:at(nx,ny),capture:true});}
     } else if(p.type==="k"){
       for(const [dx,dy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const nx=x+dx,ny=y+dy;if(inside(nx,ny)&&!s.b[at(nx,ny)])out.push({from,to:at(nx,ny),capture:false});}
       for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){const nx=x+dx,ny=y+dy;if(inside(nx,ny)&&s.b[at(nx,ny)]?.side===-p.side)out.push({from,to:at(nx,ny),capture:true});}
