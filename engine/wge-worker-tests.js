@@ -1,4 +1,4 @@
-import { newlyHangingPieces, formatTacticalAlerts, reviewSearchTiers } from './wge-worker.js';
+import { newlyHangingPieces, formatTacticalAlerts, reviewSearchTiers, summarizeSearchHealth } from './wge-worker.js';
 
 function assert(condition,message){
   if(!condition)throw new Error('FAIL: '+message);
@@ -37,13 +37,20 @@ assert(warning.includes('R на a1')&&warning.includes('Тактическое �
 assert(formatTacticalAlerts([])==='',
   'no tactical warning is emitted when no newly hanging pieces exist');
 
-const tiers=reviewSearchTiers({depth:5,maxNodes:240000,timeMs:6000});
-assert(tiers[0].depth===3&&tiers[0].maxDepth===3&&tiers[0].maxNodes===240000&&tiers[0].timeMs===6000,
-  'first review tier targets a useful depth-3 verdict with the supplied budget');
-assert(tiers[1].depth===5&&tiers[1].maxDepth===5&&tiers[1].maxNodes===360000&&tiers[1].timeMs===9000,
+const tiers=reviewSearchTiers({depth:5,maxNodes:500000,timeMs:5000});
+assert(tiers[0].depth===4&&tiers[0].maxDepth===4&&tiers[0].maxNodes===500000&&tiers[0].timeMs===5000,
+  'first review tier gets a meaningful depth-4 search budget');
+assert(tiers[1].depth===5&&tiers[1].maxDepth===5&&tiers[1].maxNodes===750000&&tiers[1].timeMs===7500,
   'second review tier scales the deeper search budget by 1.5');
 const minimumTiers=reviewSearchTiers({depth:2,maxNodes:1000,timeMs:100});
-assert(minimumTiers[0].maxNodes===100000&&minimumTiers[0].timeMs===3000,
+assert(minimumTiers[0].maxNodes===250000&&minimumTiers[0].timeMs===4000,
   'review budgets are clamped to minimum useful values');
+const health=summarizeSearchHealth({depth:2,maxDepth:5,nodes:12345,emergencyFallback:true,
+  partialRootSearch:true,fallbackSource:'partial-root-search',searchLimitReached:true,
+  searchLimitReason:'max-nodes',rootTacticalChainAudits:[{move:'e2e4',truncated:true},{move:'d2d4',truncated:false}]});
+assert(health.emergencyFallback&&health.partialRootSearch&&health.searchLimitReason==='max-nodes',
+  'search health exposes emergency/partial fallback and the exhausted budget');
+assert(health.truncatedTacticalAudits===1&&health.tacticalAuditTruncatedMoves[0]==='e2e4',
+  'search health reports truncated tactical-chain audits without treating them as a global verdict');
 
-console.log(JSON.stringify({passed:true,checks:9,white,black,warning,tiers},null,2));
+console.log(JSON.stringify({passed:true,checks:11,white,black,warning,tiers,health},null,2));
