@@ -30,17 +30,31 @@ export function formatTacticalAlerts(pieces=[]) {
 }
 
 export function reviewSearchTiers(options={}) {
-  const requestedDepth=Math.max(3,Math.min(6,Number(options.depth)||5));
-  const requestedNodes=Math.max(100000,Math.min(400000,Number(options.maxNodes)||240000));
-  const requestedTime=Math.max(3000,Math.min(10000,Number(options.timeMs)||6000));
-  // Start with a realistic depth-3 verdict rather than spending the entire
-  // first budget chasing depth 4. A larger second tier still attempts depth 5.
+  const requestedDepth=Math.max(4,Math.min(7,Number(options.depth)||5));
+  const requestedNodes=Math.max(250000,Math.min(650000,Number(options.maxNodes)||500000));
+  const requestedTime=Math.max(4000,Math.min(10000,Number(options.timeMs)||5000));
+  // Give both the best-move and played-move searches a meaningful budget.
+  // The second tier retries both candidates at a deeper target; no score is
+  // compared unless the completed depths match.
   return [
-    {depth:3,maxDepth:3,maxNodes:requestedNodes,timeMs:requestedTime},
+    {depth:4,maxDepth:4,maxNodes:requestedNodes,timeMs:requestedTime},
     {depth:requestedDepth,maxDepth:requestedDepth,
-      maxNodes:Math.min(600000,Math.round(requestedNodes*1.5)),
+      maxNodes:Math.min(900000,Math.round(requestedNodes*1.5)),
       timeMs:Math.min(15000,Math.round(requestedTime*1.5))}
   ];
+}
+
+export function summarizeSearchHealth(result={}) {
+  const tacticalAudits=Array.isArray(result.rootTacticalChainAudits)?result.rootTacticalChainAudits:[];
+  const truncatedAudits=tacticalAudits.filter(audit=>audit&&audit.truncated);
+  return {
+    depth:Number(result.depth)||0,maxDepth:Number(result.maxDepth)||0,nodes:Number(result.nodes)||0,
+    emergencyFallback:result.emergencyFallback===true,partialRootSearch:result.partialRootSearch===true,
+    fallbackSource:result.fallbackSource||null,searchLimitReached:result.searchLimitReached===true,
+    searchLimitReason:result.searchLimitReason||null,tacticalAuditCount:tacticalAudits.length,
+    truncatedTacticalAudits:truncatedAudits.length,
+    tacticalAuditTruncatedMoves:truncatedAudits.map(audit=>audit.move).filter(Boolean)
+  };
 }
 
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
@@ -101,14 +115,25 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     // If both searches only reached a shallow common depth, try the larger tier.
   }
   if(!best || !played || !best.depth || !played.depth)
-    return provisional('поиск не набрал достаточную глубину для надёжной оценки.');
+    return provisional('поиск не набрал достаточную глубину для надёжной оценки.',{
+      searchHealth:{best:summarizeSearchHealth(best||{}),played:summarizeSearchHealth(played||{})}});
 
   const depth=Math.min(best.depth,played.depth);
+  const bestHealth=summarizeSearchHealth(best),playedHealth=summarizeSearchHealth(played);
   const searchDiagnostics={bestMove:best.move,playedMove:uci,depth,
     depthBefore:best.depth,depthAfter:played.depth,
-    nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed};
-  if(best.depth!==played.depth || depth<2)
-    return provisional('поиск не смог сравнить варианты на одинаковой глубине (лучший ход: '+best.depth+', сыгранный ход: '+played.depth+'). Потеря материала не утверждается.',searchDiagnostics);
+    nodesBefore:best.nodes,nodesAfter:played.nodes,analysisTier:tierUsed,
+    searchHealth:{best:bestHealth,played:playedHealth}};
+  if(best.depth!==played.depth || depth<2) {
+    const reasons=[];
+    if(bestHealth.emergencyFallback||playedHealth.emergencyFallback)reasons.push('сработал аварийный выбор');
+    if(bestHealth.searchLimitReached||playedHealth.searchLimitReached)
+      reasons.push('исчерпан лимит '+[bestHealth.searchLimitReason,playedHealth.searchLimitReason].filter(Boolean).join('/'));
+    if(bestHealth.truncatedTacticalAudits||playedHealth.truncatedTacticalAudits)reasons.push('тактический аудит усечён');
+    return provisional('поиск не смог сравнить варианты на одинаковой глубине (лучший ход: '+best.depth+', сыгранный ход: '+played.depth+'). '+
+      (reasons.length?'Причины/сигналы: '+reasons.join('; ')+'. ':'')+
+      'Потеря материала не утверждается.',searchDiagnostics);
+  }
 
   // Both scores are now from the mover's perspective at the same root.
   const lossCp=Math.max(0,Math.min(30000,best.score-played.score));
