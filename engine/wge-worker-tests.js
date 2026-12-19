@@ -67,5 +67,20 @@ assert(!!earlyQueen&&earlyQueen.penalty>0&&earlyQueen.undevelopedMinors>=3,
 assert(!!repeatedQueen&&repeatedQueen.penalty>earlyQueen.penalty,
   'repeated queen movement pays an additional development-tempo cost');
 
-console.log(JSON.stringify({passed:true,checks:14,white,black,warning,tiers,deeper,
-  pinnedExchange,earlyQueen,repeatedQueen},null,2));
+// A white queen on e2 protects the white pawn on e4 from the black knight f6.
+// The knight may geometrically capture the pawn, but Qxe4 wins the knight;
+// the legal exchange evaluator must therefore report no profitable capture.
+const queenProtectedPawnFen='k7/8/5n2/8/4P3/8/4Q3/K7 b - - 0 1';
+const queenProtectedPawnSafety=WGE.analyzeTacticalSafety(queenProtectedPawnFen,'w').w;
+const protectedPawn=queenProtectedPawnSafety.vulnerable.find(item=>item.square==='e4');
+assert(!!protectedPawn,'tactical safety profile includes attacked pawns');
+assert(protectedPawn.defenders.some(item=>item.square==='e2'&&item.piece==='q'),
+  'queen is retained as a legal defender of the pawn');
+assert(protectedPawn.captureGain===0&&protectedPawn.risk===0,
+  'a pawn protected by a queen is not scored as a profitable capture');
+const pawnStatus=WGE.analyzeTacticalStatus(queenProtectedPawnFen).pressured.find(item=>item.square==='e4');
+assert(!!pawnStatus&&pawnStatus.defenders.some(item=>item.piece==='q'),
+  'tactical status reports pawn attacks and queen defence');
+
+console.log(JSON.stringify({passed:true,checks:18,white,black,warning,tiers,deeper,
+  pinnedExchange,earlyQueen,repeatedQueen,queenProtectedPawnSafety,pawnStatus},null,2));
