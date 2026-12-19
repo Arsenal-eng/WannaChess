@@ -30,15 +30,17 @@ export function formatTacticalAlerts(pieces=[]) {
 }
 
 export function reviewSearchTiers(options={}) {
-  const requestedDepth=Math.max(3,Math.min(6,Number(options.depth)||5));
-  const requestedNodes=Math.max(30000,Math.min(300000,Number(options.maxNodes)||160000));
-  const requestedTime=Math.max(1000,Math.min(8000,Number(options.timeMs)||2800));
+  // A move sticker can stay visible for several plies. The UI requests a
+  // progressively deeper pass each time the previous pass completes.
+  const requestedDepth=Math.max(3,Math.min(20,Number(options.depth)||5));
+  const requestedNodes=Math.max(30000,Math.min(500000,Number(options.maxNodes)||160000));
+  const requestedTime=Math.max(1000,Math.min(10000,Number(options.timeMs)||2800));
   return [
     {depth:Math.min(4,requestedDepth),maxDepth:Math.min(4,requestedDepth),
       maxNodes:requestedNodes,timeMs:requestedTime},
     {depth:requestedDepth,maxDepth:requestedDepth,
-      maxNodes:Math.min(480000,Math.round(requestedNodes*1.5)),
-      timeMs:Math.min(12000,Math.round(requestedTime*1.5))}
+      maxNodes:Math.min(750000,Math.round(requestedNodes*1.5)),
+      timeMs:Math.min(15000,Math.round(requestedTime*1.5))}
   ];
 }
 
