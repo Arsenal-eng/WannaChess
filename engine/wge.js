@@ -3614,7 +3614,7 @@ function bestMove(fen=START_FEN, options={}) {
   if(p.half>=100)ctx.rootClaimableDraws.push('fifty-move-rule');
   if(priorRootOccurrences>=2)ctx.rootClaimableDraws.push('threefold-repetition');
   ctx.pathCounts.set(rootKey,priorRootOccurrences+1);
-  let best=null, score=0, completedDepth=0, previousScore=0,lastRootSearchResult=null,claimDraw=null;
+  let best=null, score=0, completedDepth=0, previousScore=0,lastRootSearchResult=null,claimDraw=null ,searchLimitReached=false,searchLimitReason=null;
   const legalRoot=legal(p), book=options.useBook===false?[]:bookMoves(p);
   if(!legalRoot.length) return {move:null,score:inCheck(p)?-MATE:0,depth:0,nodes:0,fen:toFEN(p)};
   if(insufficientMaterial(p)||p.half>=150)
@@ -3680,6 +3680,8 @@ function bestMove(fen=START_FEN, options={}) {
       if(score>MATE-100)break;
     } catch(error) {
       if(error.message!=='WGE_SEARCH_LIMIT')throw error;
+      searchLimitReached=true;
+      searchLimitReason=ctx.nodes>=ctx.maxNodes?'max-nodes':Date.now()>=ctx.deadline?'time-limit':'search-limit';
       break;
     }
   }
@@ -3806,7 +3808,7 @@ function bestMove(fen=START_FEN, options={}) {
   const mateVerified=mateDistancePlies!==null&&pv.checkmate&&pv.line.length===mateDistancePlies;
   const openingPlan=openingDiagnostics(p,ctx.openingMoveHistory);
   const pieceExposureExtensions=[...ctx.rootMajorPieceExposure.values()];
-  return {move:best?uci(best):null,score,depth:completedDepth,
+  return {move:best?uci(best):null,score,depth:completedDepth,maxDepth,searchLimitReached,searchLimitReason,
     claimDraw,claimableDraws:ctx.rootClaimableDraws.slice(),
     rootSearchDiagnostics:lastRootSearchResult?{
       selectedMove:lastRootSearchResult.move?uci(lastRootSearchResult.move):null,
@@ -4005,7 +4007,9 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.83.0', startFEN
     const history=Array.isArray(options.history)?options.history:[];
     const opponentHistory=[...history,toFEN(pos)];
     const opponent=bestMove(child,{depth:options.depth||6,timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000,useBook:options.useBook!==false,fastMode:options.fastMode===true,history:opponentHistory});
-    if(opponent.depth===0)return {label:'analysis-incomplete',sacrificeCp:0};
+    if(opponent.depth<2||opponent.emergencyFallback)return {label:'analysis-incomplete',sacrificeCp:0,
+      continuationDepth:opponent.depth,nodes:opponent.nodes||0,fallbackSource:opponent.fallbackSource||null,
+      searchLimitReached:opponent.searchLimitReached===true,searchLimitReason:opponent.searchLimitReason||null};
     if(!opponent.move)return {label:'winning-tactic',sacrificeCp:0,compensationCp:null};
     const replyMove=legal(child).find(x=>uci(x)===opponent.move);
     if(!replyMove)return {label:'analysis-incomplete',sacrificeCp:0};
@@ -4023,8 +4027,11 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.83.0', startFEN
     const continuationHistory=[...opponentHistory,toFEN(child)];
     const continuation=bestMove(afterReply,{depth:options.depth||6,
       timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000,useBook:options.useBook!==false,fastMode:options.fastMode===true,history:continuationHistory});
-    if(continuation.depth===0)return {label:'analysis-incomplete',
-      sacrificeCp:loss,opponentCapture:opponent.move};
+    if(continuation.depth<2||continuation.emergencyFallback)return {label:'analysis-incomplete',
+      sacrificeCp:loss,opponentCapture:opponent.move,continuationDepth:continuation.depth,
+      nodes:continuation.nodes||0,fallbackSource:continuation.fallbackSource||null,
+      searchLimitReached:continuation.searchLimitReached===true,
+      searchLimitReason:continuation.searchLimitReason||null};
     return classifySacrifice({gain:loss,piece:'material',reply:opponent.move},
       continuation.score,evaluate(pos),loss);
   } };
