@@ -1384,32 +1384,10 @@ function leastAttacker(board,target,side) {
 // Static Exchange Evaluation: estimates the material balance of a capture
 // by replaying the least-valuable-attacker sequence on the target square.
 function see(p,m) {
-  const moving=p.board[m.from];
-  let victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to];
-  if(victim==='.' && !m.promo) return 0;
-  const board=p.board.slice();
-  const gains=[victim==='.'?0:VALUES[victim.toLowerCase()]];
-  if(m.promo) gains[0]+=VALUES[m.promo]-VALUES.p;
-  board[m.from]='.';
-  if(m.flags==='ep') board[m.to+(p.turn==='w'?16:-16)]='.';
-  board[m.to]=m.promo?(p.turn==='w'?m.promo.toUpperCase():m.promo):moving;
-  let occupant=board[m.to], side=enemy(p.turn), depth=0;
-  while(depth<30) {
-    const from=leastAttacker(board,m.to,side);
-    if(from<0) break;
-    depth++;
-    gains[depth]=VALUES[occupant.toLowerCase()]-gains[depth-1];
-    const attacker=board[from];
-    board[from]='.';
-    board[m.to]=attacker;
-    occupant=attacker;
-    side=enemy(side);
-  }
-  while(depth>0) {
-    gains[depth-1]=-Math.max(-gains[depth-1],gains[depth]);
-    depth--;
-  }
-  return gains[0];
+  // SEE must not count a pinned piece as a legal recapturing attacker.
+  // The old least-attacker swap list was purely geometric and therefore
+  // treated absolutely pinned pieces as if they could leave their king exposed.
+  return legalStaticExchangeGreedy(p,m);
 }
 // Legal-move SEE for selective quiescence pruning. Every recapture is generated
 // legally, so pinned attackers and illegal king captures cannot falsely justify
@@ -2326,6 +2304,43 @@ function tacticalMotifAudit(before,after,move) {
     confidence:forkKinds.length||pinCount>0||overloads.some(x=>x.newlyAttacked)?
       'legal-motif-confirmed':'candidate'};
 }
+function forkCheckEscapePenalty(p,m,child,side) {
+  const moved=child.board[m.to];
+  if(moved==='.'||moved.toLowerCase()==='p'||moved.toLowerCase()==='k')return 0;
+  const foe=enemy(side),targets=[];
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const victim=child.board[sq];
+    if(victim==='.'||colorOf(victim)!==foe||victim.toLowerCase()==='k'||
+       VALUES[victim.toLowerCase()]<300)continue;
+    if(legalAttackersTo(child,sq,side).some(attacker=>attacker.square===m.to))
+      targets.push(sq);
+  }
+  if(!targets.length)return 0;
+  // A fork is not credited until we test the opponent's forcing checks.
+  // If a check can be answered only by allowing the fork piece or one of its
+  // valuable targets to be captured, the apparent fork is tactically unsound.
+  let punished=0,checkedReplies=0;
+  for(const reply of legal(child)) {
+    if(!inCheck(make(child,reply),side))continue;
+    checkedReplies++;
+    const afterCheck=make(child,reply);
+    for(const evasion of legal(afterCheck)) {
+      const afterEvasion=make(afterCheck,evasion);
+      for(const answer of legal(afterEvasion)) {
+        if(answer.to!==m.to&&!targets.includes(answer.to))continue;
+        const gain=legalStaticExchangeGreedy(afterEvasion,answer);
+        if(gain>=Math.max(180,VALUES[afterEvasion.board[answer.to].toLowerCase()]*0.55)) {
+          punished++;
+          break;
+        }
+      }
+      if(punished)break;
+    }
+    if(punished)break;
+  }
+  return punished?Math.min(9000,4200+targets.length*900+checkedReplies*300):0;
+}
 function tacticalMoveOrderBonus(p,m,child) {
   const side=p.turn, foe=enemy(side);
   const moved=child.board[m.to];
@@ -2364,7 +2379,10 @@ function tacticalMoveOrderBonus(p,m,child) {
   // Keep it deliberately modest because pin detection includes relative pins.
   const pins=newlyCreatedPins(p,child,side);
   if(pins)bonus+=Math.min(250,pins*125);
-  return Math.min(2200,bonus);
+  // Do not reward a fork before checking whether the opponent can escape it
+  // with an intermediate check and win the forked piece anyway.
+  bonus-=forkCheckEscapePenalty(p,m,child,side);
+  return Math.max(-9000,Math.min(2200,bonus));
 }
 function checkingPieces(p, color=p.turn) {
   const king=kingSquare(p,color), by=enemy(color), found=[];
@@ -2691,6 +2709,21 @@ function openingPlanMoveOrderBonus(before,after,side) {
   return Math.max(-4200,Math.min(4200,
     Math.round((afterPlan.score-beforePlan.score)*70)));
 }
+function openingQueenTempoAudit(p,m,historyMoves=[]) {
+  const moving=p.board[m.from];
+  if(moving.toLowerCase()!=='q'||!isOpeningPhase(p))
+    return {penalty:0,undevelopedMinors:0,priorQueenMoves:0,reason:null};
+  const profile=openingPlanProfile(p,p.turn);
+  const priorQueenMoves=historyMoves.filter(item=>item.color===p.turn&&item.piece==='q').length;
+  // A queen sortie is not forbidden. It is costly only while development is
+  // incomplete, and repeated queen moves pay an additional tempo cost.
+  let penalty=Math.min(2400,profile.undevelopedMinors*260+420+priorQueenMoves*520);
+  const child=make(p,m);
+  const forcing=inCheck(child,child.turn)||(p.board[m.to]!=='.');
+  if(forcing)penalty=Math.round(penalty*0.45);
+  return {penalty,undevelopedMinors:profile.undevelopedMinors,priorQueenMoves,
+    reason:penalty?'early-queen-development-tempo':null,forcing};
+}
 function samePositionIdentity(a,b) {
   return bookKey(a)===bookKey(b);
 }
@@ -2937,7 +2970,10 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     const planBonus=openingPlanMoveOrderBonus(p,child,p.turn);
     const minorDeploymentBonus=openingMinorDevelopmentBonus(p,child,m);
     const repeat=openingRepeatPenalty(p,m,ctx.openingMoveHistory||[]);
-    openingBonus=planBonus+minorDeploymentBonus-repeat.penalty;
+    const queenTempo=openingQueenTempoAudit(p,m,ctx.openingMoveHistory||[]);
+    openingBonus=planBonus+minorDeploymentBonus-repeat.penalty-queenTempo.penalty;
+    if(ctx.rootQueenTempoDiagnostics&&queenTempo.penalty)
+      ctx.rootQueenTempoDiagnostics.set(id,{move:uci(m),...queenTempo});
     if(ctx.rootMinorDeploymentDiagnostics&&minorDeploymentBonus!==0)
       ctx.rootMinorDeploymentDiagnostics.set(id,{move:uci(m),piece:attacker.toLowerCase(),
         bonus:minorDeploymentBonus,planBonus,repeatPenalty:repeat.penalty});
@@ -3968,7 +4004,14 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
     const candidate=legal(pos).find(item=>uci(item)===move);
     if(!candidate)return null;
     const child=make(pos,candidate);
-    return {move,orderingBonus:tacticalMoveOrderBonus(pos,candidate,child)};
+    return {move,orderingBonus:tacticalMoveOrderBonus(pos,candidate,child),
+      exchangeSee:(pos.board[candidate.to]!=='.'||candidate.promo)?see(pos,candidate):0,
+      forkCheckEscapePenalty:forkCheckEscapePenalty(pos,candidate,child,pos.turn)};
+  },
+  analyzeOpeningQueenTempo:(fen,move,history=[])=>{
+    const pos=typeof fen==='string'?position(fen):clone(fen);
+    const candidate=legal(pos).find(item=>uci(item)===move);
+    return candidate?openingQueenTempoAudit(pos,candidate,history):null;
   },
   analyzeTactics:(fen,move)=>{
     const pos=typeof fen==='string'?position(fen):clone(fen);
