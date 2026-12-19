@@ -32,7 +32,7 @@ h1{margin:0 0 12px;font-size:26px}.board-wrap{width:100%;max-width:620px}
 .analytics-disabled .analysis-panel{display:none}
 @media(max-width:420px){.analysis-panel{padding:5px 6px}.scale-heading{font-size:10px}.scale-tick-label{font-size:8px}.captured-label{font-size:9px}.captured-piece{width:18px;height:21px}}
 
-#board{display:grid;grid-template-columns:repeat(8,1fr);border:8px solid #353d48;border-radius:8px;overflow:hidden;aspect-ratio:1}
+#board{display:grid;grid-template-columns:repeat(8,1fr);position:relative;border:8px solid #353d48;border-radius:8px;overflow:hidden;aspect-ratio:1}\n.wge-bestmoves-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;overflow:visible}\n.wge-bestmoves-overlay line{fill:none;stroke-width:1.15;stroke-linecap:round;opacity:.82}\n.wge-bestmoves-overlay .best-line{stroke:#27d98b}\n.wge-bestmoves-overlay .second-line{stroke:#f3b84b;stroke-dasharray:2.2 1.2}
 .square{border:0;border-radius:0;position:relative;display:grid;place-items:center;aspect-ratio:1;padding:0;cursor:pointer;font-size:clamp(28px,7vw,62px);line-height:1}
 .light{background:#eee3cf;color:#17191d}.dark{background:#8c674b;color:#17191d}
 .square.selected{box-shadow:inset 0 0 0 5px #e6bd4c}
@@ -64,7 +64,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <main>
 <section>
 <h1>Шахматы</h1>
-<div class="variant-picker"><label for="variant">Вариант партии</label><select id="variant" class="control"><option value="classic">Классические шахматы</option><option value="960">Фишер (Chess960)</option><option value="chaturanga">Чатуранга</option><option value="custom7">Авторский вариант (7×7)</option><option value="atomic">Ядерные шахматы</option><option value="duck">Шахматы с уткой</option><option value="threecheck">3-шаха</option><option value="koth">Царь горы</option><option value="crazyhouse">Crazyhouse</option><option value="antichess">Антишахматы</option><option value="kingrace">Гонки королей</option><option value="horde">Орда</option></select><label class="wge-toggle" title="Играть против WannaChess Gambit Engine"><input type="checkbox" id="wgeOn" disabled> WGE on</label><label class="wge-toggle" title="Оценивать каждый ход движком WGE"><input type="checkbox" id="wgeReview" disabled> Анализ по мнению WGE</label><label class="wge-toggle" title="Ходы из дебютной книги помечаются нейтральной теоретической оценкой"><input type="checkbox" id="wgeTheory" disabled> Теоретические ходы (эксперимент)</label><label class="wge-toggle" title="Выбери цвет своих фигур">Я играю: <select id="wgeSide" class="control" disabled><option value="white">белыми</option><option value="black">чёрными</option></select></label></div>
+<div class="variant-picker"><label for="variant">Вариант партии</label><select id="variant" class="control"><option value="classic">Классические шахматы</option><option value="960">Фишер (Chess960)</option><option value="chaturanga">Чатуранга</option><option value="custom7">Авторский вариант (7×7)</option><option value="atomic">Ядерные шахматы</option><option value="duck">Шахматы с уткой</option><option value="threecheck">3-шаха</option><option value="koth">Царь горы</option><option value="crazyhouse">Crazyhouse</option><option value="antichess">Антишахматы</option><option value="kingrace">Гонки королей</option><option value="horde">Орда</option></select><label class="wge-toggle" title="Играть против WannaChess Gambit Engine"><input type="checkbox" id="wgeOn" disabled> WGE on</label><label class="wge-toggle" title="Оценивать каждый ход движком WGE"><input type="checkbox" id="wgeReview" disabled> Анализ по мнению WGE</label><label class="wge-toggle" title="Показывать два лучших хода Weytzeug и обновлять их по мере углубления поиска"><input type="checkbox" id="bestmoveswge" disabled> bestmoveswge</label><label class="wge-toggle" title="Ходы из дебютной книги помечаются нейтральной теоретической оценкой"><input type="checkbox" id="wgeTheory" disabled> Теоретические ходы (эксперимент)</label><label class="wge-toggle" title="Выбери цвет своих фигур">Я играю: <select id="wgeSide" class="control" disabled><option value="white">белыми</option><option value="black">чёрными</option></select></label></div>
 <div id="pockets" class="controls"></div><div class="controls" style="margin:8px 0 4px"><button class="control" id="toggleAnalysis" aria-expanded="false">Анализ</button><span class="note" id="analysisHint">Шкалы и взятые фигуры скрыты</span></div><div class="board-analytics" id="boardAnalytics"><div class="analysis-panel" id="materialPanel"><div class="captured-row" id="capturedByBlack"><span class="captured-label">Чёрные взяли</span><span class="captured-pieces" id="blackCapturedPieces"></span></div><div class="scale-heading">Материальное преимущество · − белые / + чёрные</div><div class="scale-track" id="materialTrack"><div class="scale-tick" style="left:0%"></div><div class="scale-tick-label" style="left:0%">−20</div><div class="scale-tick" style="left:25%"></div><div class="scale-tick-label" style="left:25%">−10</div><div class="scale-tick" style="left:50%"></div><div class="scale-tick-label" style="left:50%">0</div><div class="scale-tick" style="left:75%"></div><div class="scale-tick-label" style="left:75%">+10</div><div class="scale-tick" style="left:100%"></div><div class="scale-tick-label" style="left:100%">+20</div><div class="scale-marker" id="materialMarker"></div></div><div class="scale-meta"><span class="scale-value" id="materialValue">0.0</span><span class="scale-sub" id="materialSub">равно</span></div></div><div class="board-wrap"><div id="board" aria-label="Шахматная доска"></div></div><div class="analysis-panel analysis-panel-hidden" id="positionPanel"><div class="scale-heading">Общая оценка WGE · − белые / + чёрные</div><div class="scale-track" id="positionTrack"><div class="scale-tick" style="left:0%"></div><div class="scale-tick-label" style="left:0%">−20</div><div class="scale-tick" style="left:25%"></div><div class="scale-tick-label" style="left:25%">−10</div><div class="scale-tick" style="left:50%"></div><div class="scale-tick-label" style="left:50%">0</div><div class="scale-tick" style="left:75%"></div><div class="scale-tick-label" style="left:75%">+10</div><div class="scale-tick" style="left:100%"></div><div class="scale-tick-label" style="left:100%">+20</div><div class="scale-marker" id="positionMarker"></div></div><div class="scale-meta"><span class="scale-value" id="positionValue">0.0</span><span class="scale-sub" id="positionSub">равно</span></div></div><div class="captured-row" id="capturedByWhite"><span class="captured-label">Белые взяли</span><span class="captured-pieces" id="whiteCapturedPieces"></span></div></div>
 <p class="note">Выбери фигуру, затем клетку назначения. Подсветка показывает легальные ходы, а не просто геометрически возможные перемещения.</p>
 </section>
@@ -192,7 +192,7 @@ let game,history,selected=null,selectedPocket=null,targets=[],flipped=false,pend
 const autoFlipEl=document.getElementById('invertbymove');
 const wgeOnEl=document.getElementById('wgeOn');
 const wgeSideEl=document.getElementById('wgeSide');
-const wgeReviewEl=document.getElementById('wgeReview');
+const wgeReviewEl=document.getElementById('wgeReview');\nconst bestMovesWgeEl=document.getElementById('bestmoveswge');\nlet bestMovesWorker=null,bestMovesFen='',bestMovesToken=0,bestMovesResult=null;
 const wgeTheoryEl=document.getElementById('wgeTheory');
 let wgeReviewToken=0;
 let wgeReviewJobs=[],wgeReviewRunning=false,wgeReviewWorker=null,wgeReviewActiveJob=null,wgeReviewAbort=null;
@@ -653,8 +653,81 @@ function wgeGameQualitySummary(){
    }
  }
 
- function render(){const claimButton=document.getElementById('claimDraw');if(claimButton){const claimCount=history.filter(p=>poskey(p)===poskey(game)).length;claimButton.hidden=variant()!=='classic'||!!game._claimedDraw||claimCount>=5||game.half>=150||!legal(game).length||insufficient(game)||!(claimCount>=3||game.half>=100);}updateBoardAnalytics();boardEl.innerHTML='';const pocketEl=document.getElementById('pockets');pocketEl.innerHTML='';if(isCrazy()){const names=['q','r','b','n','p'];for(let c=0;c<2;c++){if(c!==(game.t===1?0:1))continue;const label=document.createElement('span');label.className='note';label.textContent=c===0?'Резерв белых: ':'Резерв чёрных: ';pocketEl.appendChild(label);for(const q of names){const count=(game.pockets[c]||[]).filter(x=>x===q).length;if(count){const btn=document.createElement('button');btn.className='control';btn.textContent=q.toUpperCase()+' ×'+count;btn.onclick=()=>{selectedPocket=q;selected=null;targets=legal(game).filter(m=>m[0]===-1&&m[2]===q).map(m=>sq(m[1]));render();};pocketEl.appendChild(btn);}}}}const size=isCustom7()?7:8;boardEl.style.gridTemplateColumns=`repeat(${size},1fr)`;let rows=flipped?(isCustom7()?'1234567':'12345678'):(isCustom7()?'7654321':'87654321'),cols=flipped?(isCustom7()?'gfedcba':'hgfedcba'):(isCustom7()?'abcdefg':'abcdefgh');let last=history.length>1?history[history.length-1]:null,lastMove=last&&last._move;for(let r=0;r<size;r++)for(let c=0;c<size;c++){let s=cols[c]+rows[r],i=idx(s),p=game.b[i],el=document.createElement('button');el.className='square '+((('abcdefgh'.indexOf(s[0])+Number(s[1]))%2===0)?'light':'dark');if(selected===s)el.classList.add('selected');if(lastMove&&(lastMove.from===s||lastMove.to===s))el.classList.add('last');if(targets.includes(s))el.classList.add(p!=='.'?'capture':'target');if(isDuck()&&game.duck===i){let dk=document.createElement('span');dk.className='piece';dk.textContent='🦆';el.appendChild(dk);}if(p!=='.'){let sp=document.createElement('span');sp.className='piece '+(side(p)===1?'white':'black');sp.innerHTML=pieceSvg(p);const review=game._wgePieceReviews&&game._wgePieceReviews[s];if(review&&(review.expiresAtPly==null||history.length-1<=review.expiresAtPly)){const tip=review.label+' · '+review.detail;sp.title=tip;const mark=document.createElement('span');mark.className='piece-review '+review.kind;mark.textContent=review.glyph;mark.setAttribute('aria-label',tip);mark.title=tip;sp.appendChild(mark);}el.appendChild(sp);}if(c===0){let co=document.createElement('span');co.className='coord';co.textContent=rows[r];el.appendChild(co);}if(r===7){let co=document.createElement('span');co.className='coord';co.style.cssText='left:auto;right:4px;top:auto;bottom:2px';co.textContent=cols[c];el.appendChild(co);}el.onclick=()=>click(s);boardEl.appendChild(el);}statusEl.textContent=(wgeThinking?'WGE думает…':status())+(wgeAnalysisText?'\n'+wgeAnalysisText:'')+(wgeReviewEl.checked?wgeGameQualitySummary():'');let sans=history.slice(1).map(x=>x._san);if(!sans.length)movesEl.textContent='Пока ходов нет.';else{let z='';for(let i=0;i<sans.length;i+=2){const whiteState=history[i+1],blackState=history[i+2];const sticker=state=>state&&state._wgeReview?'<span class="wge-sticker '+state._wgeReview.kind+'" title="'+state._wgeReview.detail+'">'+state._wgeReview.label+'</span>':'';z+=(i/2+1)+'. '+sans[i]+sticker(whiteState)+(sans[i+1]?'   '+sans[i+1]+sticker(blackState):'')+'\n';}movesEl.innerHTML=z;movesEl.scrollTop=movesEl.scrollHeight;}document.getElementById('undo').disabled=history.length===1;}
-function cancelWgeReviewQueue(){
+ function render(){const claimButton=document.getElementById('claimDraw');if(claimButton){const claimCount=history.filter(p=>poskey(p)===poskey(game)).length;claimButton.hidden=variant()!=='classic'||!!game._claimedDraw||claimCount>=5||game.half>=150||!legal(game).length||insufficient(game)||!(claimCount>=3||game.half>=100);}updateBoardAnalytics();boardEl.innerHTML='';const pocketEl=document.getElementById('pockets');pocketEl.innerHTML='';if(isCrazy()){const names=['q','r','b','n','p'];for(let c=0;c<2;c++){if(c!==(game.t===1?0:1))continue;const label=document.createElement('span');label.className='note';label.textContent=c===0?'Резерв белых: ':'Резерв чёрных: ';pocketEl.appendChild(label);for(const q of names){const count=(game.pockets[c]||[]).filter(x=>x===q).length;if(count){const btn=document.createElement('button');btn.className='control';btn.textContent=q.toUpperCase()+' ×'+count;btn.onclick=()=>{selectedPocket=q;selected=null;targets=legal(game).filter(m=>m[0]===-1&&m[2]===q).map(m=>sq(m[1]));render();};pocketEl.appendChild(btn);}}}}const size=isCustom7()?7:8;boardEl.style.gridTemplateColumns=`repeat(${size},1fr)`;let rows=flipped?(isCustom7()?'1234567':'12345678'):(isCustom7()?'7654321':'87654321'),cols=flipped?(isCustom7()?'gfedcba':'hgfedcba'):(isCustom7()?'abcdefg':'abcdefgh');let last=history.length>1?history[history.length-1]:null,lastMove=last&&last._move;for(let r=0;r<size;r++)for(let c=0;c<size;c++){let s=cols[c]+rows[r],i=idx(s),p=game.b[i],el=document.createElement('button');el.className='square '+((('abcdefgh'.indexOf(s[0])+Number(s[1]))%2===0)?'light':'dark');if(selected===s)el.classList.add('selected');if(lastMove&&(lastMove.from===s||lastMove.to===s))el.classList.add('last');if(targets.includes(s))el.classList.add(p!=='.'?'capture':'target');if(isDuck()&&game.duck===i){let dk=document.createElement('span');dk.className='piece';dk.textContent='🦆';el.appendChild(dk);}if(p!=='.'){let sp=document.createElement('span');sp.className='piece '+(side(p)===1?'white':'black');sp.innerHTML=pieceSvg(p);const review=game._wgePieceReviews&&game._wgePieceReviews[s];if(review&&(review.expiresAtPly==null||history.length-1<=review.expiresAtPly)){const tip=review.label+' · '+review.detail;sp.title=tip;const mark=document.createElement('span');mark.className='piece-review '+review.kind;mark.textContent=review.glyph;mark.setAttribute('aria-label',tip);mark.title=tip;sp.appendChild(mark);}el.appendChild(sp);}if(c===0){let co=document.createElement('span');co.className='coord';co.textContent=rows[r];el.appendChild(co);}if(r===7){let co=document.createElement('span');co.className='coord';co.style.cssText='left:auto;right:4px;top:auto;bottom:2px';co.textContent=cols[c];el.appendChild(co);}el.onclick=()=>click(s);boardEl.appendChild(el);}renderBestMoveArrows();ensureBestMovesAnalysis();statusEl.textContent=(wgeThinking?'WGE думает…':status())+(wgeAnalysisText?'\n'+wgeAnalysisText:'')+(wgeReviewEl.checked?wgeGameQualitySummary():'');let sans=history.slice(1).map(x=>x._san);if(!sans.length)movesEl.textContent='Пока ходов нет.';else{let z='';for(let i=0;i<sans.length;i+=2){const whiteState=history[i+1],blackState=history[i+2];const sticker=state=>state&&state._wgeReview?'<span class="wge-sticker '+state._wgeReview.kind+'" title="'+state._wgeReview.detail+'">'+state._wgeReview.label+'</span>':'';z+=(i/2+1)+'. '+sans[i]+sticker(whiteState)+(sans[i+1]?'   '+sans[i+1]+sticker(blackState):'')+'\n';}movesEl.innerHTML=z;movesEl.scrollTop=movesEl.scrollHeight;}document.getElementById('undo').disabled=history.length===1;}
+
+function stopBestMovesAnalysis(){
+  bestMovesToken++;
+  if(bestMovesWorker){bestMovesWorker.terminate();bestMovesWorker=null;}
+  bestMovesFen='';bestMovesResult=null;
+  const overlay=boardEl.querySelector('.wge-bestmoves-overlay');
+  if(overlay)overlay.remove();
+}
+function squarePoint(square){
+  if(!square||square.length<2)return null;
+  const file='abcdefgh'.indexOf(square[0]),rank=Number(square[1]);
+  if(file<0||rank<1||rank>8)return null;
+  const x=flipped?7-file:file,y=flipped?rank-1:8-rank;
+  return {x:(x+.5)*12.5,y:(y+.5)*12.5};
+}
+function renderBestMoveArrows(){
+  let svg=boardEl.querySelector('.wge-bestmoves-overlay');
+  if(!bestMovesWgeEl.checked||!bestMovesResult||variant()!=='classic'){
+    if(svg)svg.remove();return;
+  }
+  if(!svg){
+    svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','wge-bestmoves-overlay');svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('preserveAspectRatio','none');
+    boardEl.appendChild(svg);
+  }
+  const ns='http://www.w3.org/2000/svg';
+  svg.innerHTML='<defs><marker id="wgeBestArrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L5,2.5 L0,5 z" fill="#27d98b"/></marker><marker id="wgeSecondArrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L5,2.5 L0,5 z" fill="#f3b84b"/></marker></defs>';
+  for(let i=0;i<Math.min(2,bestMovesResult.moves.length);i++){
+    const uci=bestMovesResult.moves[i].move;
+    if(typeof uci!=='string'||uci.length<4)continue;
+    const from=squarePoint(uci.slice(0,2)),to=squarePoint(uci.slice(2,4));if(!from||!to)continue;
+    const line=document.createElementNS(ns,'line');
+    line.setAttribute('x1',String(from.x));line.setAttribute('y1',String(from.y));
+    line.setAttribute('x2',String(to.x));line.setAttribute('y2',String(to.y));
+    line.setAttribute('class',i===0?'best-line':'second-line');
+    line.setAttribute('marker-end',i===0?'url(#wgeBestArrow)':'url(#wgeSecondArrow)');
+    svg.appendChild(line);
+  }
+  svg.setAttribute('aria-label','Два лучших хода Weytzeug, глубина '+bestMovesResult.depth);
+}
+function ensureBestMovesAnalysis(){
+  if(!bestMovesWgeEl.checked||variant()!=='classic'||gameEnded()||wgeThinking){
+    if(bestMovesWorker)stopBestMovesAnalysis();
+    renderBestMoveArrows();return;
+  }
+  const fen=gameToFEN(game);
+  if(bestMovesWorker&&bestMovesFen===fen)return;
+  if(bestMovesWorker)stopBestMovesAnalysis();
+  bestMovesFen=fen;bestMovesResult=null;
+  const token=++bestMovesToken;
+  const worker=new Worker('./engine/wge-bestmoves-worker.js',{type:'module'});
+  bestMovesWorker=worker;
+  worker.onmessage=event=>{
+    if(token!==bestMovesToken||worker!==bestMovesWorker||gameToFEN(game)!==fen)return;
+    const data=event.data||{};
+    if(data.type==='progress'&&data.result){
+      bestMovesResult=data.result;renderBestMoveArrows();
+      statusEl.textContent='Weytzeug · лучшие ходы: глубина '+data.result.depth+' · '+(data.result.nodes||0).toLocaleString('ru-RU')+' узлов';
+    }else if(data.type==='done'){
+      if(data.result){bestMovesResult=data.result;renderBestMoveArrows();}
+      worker.terminate();if(bestMovesWorker===worker)bestMovesWorker=null;
+    }else if(data.type==='error'){
+      worker.terminate();if(bestMovesWorker===worker)bestMovesWorker=null;
+      statusEl.textContent='bestmoveswge: '+data.message;
+    }
+  };
+  worker.onerror=event=>{
+    if(token!==bestMovesToken)return;
+    worker.terminate();if(bestMovesWorker===worker)bestMovesWorker=null;
+    statusEl.textContent='bestmoveswge: '+(event.message||'ошибка анализа');
+  };
+  worker.postMessage({kind:'start',fen});
+}
+\nfunction cancelWgeReviewQueue(){
   wgeReviewJobs.length=0;
   wgeReviewActiveJob=null;
   if(wgeReviewAbort)wgeReviewAbort();
@@ -743,8 +816,8 @@ document.getElementById('claimDraw').onclick=()=>{if(variant()!=='classic'||game
 document.getElementById('undo').onclick=()=>{if(history.length>1){wgeGameToken++;wgeReviewToken++;cancelWgeReviewQueue();wgeThinking=false;if(wgeWorker){wgeWorker.terminate();wgeWorker=null;}history.pop();while(wgeEligible()&&history.length>1&&history[history.length-1].t!== (wgeSideEl.value==='white'?1:-1))history.pop();game=history[history.length-1];flipped=!!game._flipped;selected=null;targets=[];pending=null;positionEvalData=null;render();requestPositionEvaluation();}};
 document.getElementById('restart').onclick=init;document.getElementById('flip').onclick=()=>{flipped=!flipped;game._flipped=flipped;render();};
 document.getElementById('toggleAnalysis').onclick=()=>{if(!analyticsSupported()){document.getElementById('analysisHint').textContent='Анализ шкал доступен в классических шахматах.';return;}analysisVisible=!analysisVisible;const button=document.getElementById('toggleAnalysis');button.textContent=analysisVisible?'Скрыть анализ':'Анализ';button.setAttribute('aria-expanded',String(analysisVisible));document.getElementById('analysisHint').textContent=analysisVisible?'Оценка WGE считается отдельно, без блокировки доски.':'Шкалы и взятые фигуры скрыты';render();if(analysisVisible)requestPositionEvaluation();else{positionEvalToken++;if(positionEvalWorker){positionEvalWorker.terminate();positionEvalWorker=null;}}};
-document.getElementById('variant').onchange=()=>{wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;if(wgeOnEl.disabled)wgeOnEl.checked=false;if(wgeReviewEl.disabled)wgeReviewEl.checked=false;if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;wgeReviewToken++;init();};
-wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;wgeSideEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgeOnEl.onchange=()=>{wgeGameToken++;wgeThinking=false;wgeSideEl.disabled=!wgeOnEl.checked||variant()!=='classic';init();};wgeReviewEl.onchange=()=>{wgeReviewToken++;cancelWgeReviewQueue();wgeTheoryEl.disabled=!wgeReviewEl.checked||variant()!=='classic';if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;if(!wgeReviewEl.checked){for(const p of history){p._wgeReview=null;p._wgePieceReviews={};}positionEvalToken++;if(positionEvalWorker){positionEvalWorker.terminate();positionEvalWorker=null;}}render();if(wgeReviewEl.checked)requestPositionEvaluation();};wgeTheoryEl.onchange=()=>{render();};wgeSideEl.onchange=()=>{if(wgeEligible())init();};
+document.getElementById('variant').onchange=()=>{wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';bestMovesWgeEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;if(wgeOnEl.disabled)wgeOnEl.checked=false;if(wgeReviewEl.disabled)wgeReviewEl.checked=false;if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;wgeReviewToken++;init();};
+wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';bestMovesWgeEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;wgeSideEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgeOnEl.onchange=()=>{wgeGameToken++;wgeThinking=false;wgeSideEl.disabled=!wgeOnEl.checked||variant()!=='classic';init();};wgeReviewEl.onchange=()=>{wgeReviewToken++;cancelWgeReviewQueue();wgeTheoryEl.disabled=!wgeReviewEl.checked||variant()!=='classic';if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;if(!wgeReviewEl.checked){for(const p of history){p._wgeReview=null;p._wgePieceReviews={};}positionEvalToken++;if(positionEvalWorker){positionEvalWorker.terminate();positionEvalWorker=null;}}render();if(wgeReviewEl.checked)requestPositionEvaluation();};bestMovesWgeEl.onchange=()=>{if(!bestMovesWgeEl.checked)stopBestMovesAnalysis();render();if(bestMovesWgeEl.checked)ensureBestMovesAnalysis();};wgeTheoryEl.onchange=()=>{render();};wgeSideEl.onchange=()=>{if(wgeEligible())init();};
 autoFlipEl.onchange=()=>{game._flipped=flipped;};
 
 // WGE Learning v3: local IndexedDB + authenticated Supabase cloud sync + archive snapshots.
