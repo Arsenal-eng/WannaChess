@@ -79,7 +79,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <label class="note toggle"><input type="checkbox" id="invertbymove"> invertbymove</label>
 </div>
 <h3>Ходы</h3><div id="moves">Пока ходов нет.</div><h3>WGE Arena · движок против движка</h3>
-<label class="note">Чёрные: <select id="arenaOpponent" class="control"><option value="wge">WGE</option><option value="stockfish">Stockfish 19 Lite · WASM</option></select></label>
+<label class="note">Чёрные: <select id="arenaOpponent" class="control"><option value="wge">WGE vs WGE</option><option value="old-new">Weytzeug v0.5 vs v0.6</option><option value="stockfish">WGE vs Stockfish 19 Lite · WASM</option></select></label>
 <div class="controls"><button class="control" id="arenaStart">▶ Начать бой</button><button class="control" id="arenaPause" disabled>Ⅱ Пауза</button><button class="control" id="arenaReset">↻ Сброс</button><button class="control" id="arenaPgn" disabled>Копировать PGN</button></div>
 <div class="note" id="arenaStats">Белые: WGE · чёрные: WGE. Глубина поиска: 4.</div>
 <label class="note">Глубина поиска: <select id="arenaDepth" class="control"><option value="2">2 · быстро</option><option value="3">3</option><option value="4" selected>4 · стандарт</option><option value="5">5 · медленно</option><option value="6">6 · очень медленно</option></select></label>
@@ -312,7 +312,7 @@ function arenaRender(){
  pause.textContent='Ⅱ Пауза';
  document.getElementById('arenaPgn').disabled=!arenaMoves.length;
  document.getElementById('arenaOpponent').disabled=arenaActive||arenaPaused;
- const names=arenaMode==='stockfish'?'WGE vs Stockfish 19 Lite':'WGE vs WGE';
+ const names=arenaMode==='stockfish'?'WGE vs Stockfish 19 Lite':arenaMode==='old-new'?'Weytzeug v0.5 (белые) vs v0.6 (чёрные)':'WGE vs WGE';
  arenaStatsEl.textContent=names+' · ходов: '+arenaPly+' · полуходов: '+arenaMoves.length+' · позиций рассчитано: '+arenaNodes.toLocaleString('ru-RU')+(arenaPaused?' · пауза':arenaActive?' · расчёт':'');
  arenaLogEl.textContent=arenaMoves.length?arenaMoves.map((m,i)=>(i%2===0?((i/2+1)+'. '):'')+m.san).join('  '):'Партия ещё не началась.';
 }
@@ -410,6 +410,7 @@ async function arenaRequest(){
  arenaStopWorker();
  let result=null;
  const useStockfish=arenaMode==='stockfish'&&position.t===-1;
+ const useOldNew=arenaMode==='old-new';
  const claimable=position.half>=100||repetitionCount(position)>=3;
  if(useStockfish){
   try{
@@ -421,13 +422,13 @@ async function arenaRequest(){
  }else{
   let workerError='';
   try{
-   const worker=new Worker('./engine/wge-worker.js',{type:'module'});arenaWorker=worker;
+   const worker=new Worker(useOldNew?'./engine/wge-match-worker.js':'./engine/wge-worker.js',{type:'module'});arenaWorker=worker;
    result=await new Promise((resolve,reject)=>{
     const timeout=setTimeout(()=>reject(new Error('Worker timeout')),12000);
     worker.onmessage=e=>{
      const d=e.data||{};
      if(d.type==='progress'){
-      arenaStatsEl.textContent='WGE vs '+(arenaMode==='stockfish'?'Stockfish 19 Lite':'WGE')+' · '+(position.t===1?'белые':'чёрные')+' думают · глубина '+(d.depth||0)+' · узлов '+(d.nodes||0).toLocaleString('ru-RU');
+      arenaStatsEl.textContent=(useOldNew?'Weytzeug v0.5 vs v0.6':'WGE vs '+(arenaMode==='stockfish'?'Stockfish 19 Lite':'WGE'))+' · '+(position.t===1?'белые':'чёрные')+' думают · глубина '+(d.depth||0)+' · узлов '+(d.nodes||0).toLocaleString('ru-RU');
       return;
      }
      if(d.type==='done'){clearTimeout(timeout);if(d.error)reject(new Error(d.error));else resolve(d.result);}
@@ -515,12 +516,12 @@ document.getElementById('arenaPgn').onclick=()=>{
  const score=result.includes('белые')?'1-0':result.includes('чёрные')?'0-1':result.includes('Ничья')||result.includes('Пат')?'1/2-1/2':'*';
  const date=new Date().toISOString().slice(0,10).replace(/-/g,'.');
  const tags=[
-  '[Event "WannaChess WGE Arena"]',
+  '[Event "WannaChess Engine Match"]',
   '[Site "WannaChess"]',
   '[Date "'+date+'"]',
   '[Round "1"]',
-  '[White "WGE"]',
-  '[Black "'+(arenaMode==='stockfish'?'Stockfish 19 Lite (Stockfish.js 19.0.1)':'WGE')+'"]',
+  '[White "'+(arenaMode==='old-new'?'Weytzeug v0.5':'WGE')+'"]',
+  '[Black "'+(arenaMode==='stockfish'?'Stockfish 19 Lite (Stockfish.js 19.0.1)':arenaMode==='old-new'?'Weytzeug v0.6':'WGE')+'"]',
   '[Result "'+score+'"]'
  ];
  const tokens=[];
@@ -680,7 +681,7 @@ async function drainWgeReviewQueue(){
       worker.onerror=event=>{clearTimeout(timeout);wgeReviewAbort=null;reject(new Error(event.message||'Ошибка анализа'));};
       const historyFens=job.historyFens;
       worker.postMessage({kind:'analyzeMove',beforeFen:job.beforeFen,afterFen:job.afterFen,uci:job.uci,
-        options:{depth:5,maxNodes:160000,timeMs:2800,theoryMode:job.theoryMode,history:historyFens}});
+        options:{depth:5,maxNodes:240000,timeMs:6000,theoryMode:job.theoryMode,history:historyFens}});
     });
     if(job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return;
     const labels={brilliant:'Brilliant?',best:'Best',theory:'Теория',excellent:'Excellent',good:'Good',

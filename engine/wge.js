@@ -32,7 +32,7 @@ const BISHOP = [-17,-15,15,17];
 const ROOK = [-16,-1,1,16];
 const KING = [...BISHOP, ...ROOK];
 const inside = s => (s & 0x88) === 0;
-const colorOf = p => p === '.' ? null : p === p.toUpperCase() ? 'w' : 'b';
+const colorOf = p => p === '.' ? null : (p.charCodeAt(0) & 32) ? 'b' : 'w';
 const enemy = c => c === 'w' ? 'b' : 'w';
 const sqName = s => FILES[s & 7] + (8 - (s >> 4));
 const parseSq = s => (8 - Number(s[1])) * 16 + FILES.indexOf(s[0]);
@@ -52,16 +52,38 @@ function position(fen = START_FEN) {
 }
 function clone(p) { return { board:p.board.slice(), turn:p.turn, castle:p.castle, ep:p.ep, half:p.half, full:p.full }; }
 function attacked(p, sq, by) {
-  const b = p.board;
-  const pawnSource = by === 'w' ? 16 : -16;
-  for (const d of [-1,1]) { const s=sq+pawnSource+d; if (inside(s) && b[s] === (by==='w'?'P':'p')) return true; }
-  for (const d of KNIGHT) { const s=sq+d; if (inside(s) && b[s] === (by==='w'?'N':'n')) return true; }
-  for (const [dirs, chars] of [[BISHOP,'bq'],[ROOK,'rq']]) for (const d of dirs) {
-    for (let s=sq+d; inside(s); s+=d) {
-      const pc=b[s]; if (pc!=='.') { if (colorOf(pc)===by && chars.includes(pc.toLowerCase())) return true; break; }
+  const b=p.board, white=by==='w';
+  const pawn=white?'P':'p', knight=white?'N':'n', king=white?'K':'k';
+  const bishop=white?'B':'b', rook=white?'R':'r', queen=white?'Q':'q';
+  const pawnSource=white?16:-16;
+  if((inside(sq+pawnSource-1)&&b[sq+pawnSource-1]===pawn)||
+     (inside(sq+pawnSource+1)&&b[sq+pawnSource+1]===pawn))return true;
+  for(let i=0;i<KNIGHT.length;i++) {
+    const from=sq+KNIGHT[i];
+    if(inside(from)&&b[from]===knight)return true;
+  }
+  for(let i=0;i<BISHOP.length;i++) {
+    const step=BISHOP[i];
+    for(let from=sq+step;inside(from);from+=step) {
+      const pc=b[from];
+      if(pc==='.')continue;
+      if(pc===bishop||pc===queen)return true;
+      break;
     }
   }
-  for (const d of KING) { const s=sq+d; if (inside(s) && b[s] === (by==='w'?'K':'k')) return true; }
+  for(let i=0;i<ROOK.length;i++) {
+    const step=ROOK[i];
+    for(let from=sq+step;inside(from);from+=step) {
+      const pc=b[from];
+      if(pc==='.')continue;
+      if(pc===rook||pc===queen)return true;
+      break;
+    }
+  }
+  for(let i=0;i<KING.length;i++) {
+    const from=sq+KING[i];
+    if(inside(from)&&b[from]===king)return true;
+  }
   return false;
 }
 function attackersTo(p,sq,by) {
@@ -1247,35 +1269,31 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     }
     return best;
   }
-  // Quiescence includes captures/promotions, checks and a tightly bounded
-  // set of quiet forcing moves. A zwischenzug that attacks a queen/rook or
-  // deflects its sole defender must not disappear merely because it is quiet.
+  // Keep quiescence compact: captures and promotions are always searched.
+  // At the first q-ply only, retain a tiny tactical exception set for quiet
+  // checks, a defensive retreat from an attacked valuable piece, and one
+  // genuine exchange intermezzo. Deeper q-plies do not expand quiet moves.
   let candidates=allLegal;
   if(!checked) {
     const forcing=[],captures=[],defensiveCandidates=[];
-    let intermezzoCount=0,defenseInspections=0;
-    const potentialThreat=ply<3&&hasPotentialValuableAttack(p,p.turn);
+    let intermezzoCount=0,defenseInspections=0,threatMoveCount=0;
+    const potentialThreat=ply===0&&hasPotentialValuableAttack(p,p.turn);
     const existingThreats=potentialThreat?
       (analyzeDefensiveIntegrity(p,p.turn)[p.turn==='w'?'white':'black']?.vulnerable||[]):[];
     if(potentialThreat)ctx.quiescenceDefenseAudits=(ctx.quiescenceDefenseAudits||0)+1;
     const threatenedSquares=existingThreats.filter(item=>threatSeverity(item.risk)>=2);
     const hasExistingValuableThreat=threatenedSquares.length>0;
-    // The threatened-piece/attacker relationships are position-wide and do
-    // not change between candidate moves. Build them once per q-node.
-    const intermezzoSources=exchangeIntermezzoSources(p,p.turn);
+    const intermezzoSources=ply===0?exchangeIntermezzoSources(p,p.turn):[];
     const quietMoves=hasExistingValuableThreat?
       allLegal.filter(move=>p.board[move.to]==='.'&&move.flags!=='ep'&&!move.promo):[];
-    // Inspect a bounded, threat-aware sample. Moving the threatened piece is
-    // considered first; the best three improvements are retained, not merely
-    // the first three legal moves encountered.
     quietMoves.sort((a,b)=>{
       const aThreatened=threatenedSquares.some(item=>item.square===sqName(a.from))?1:0;
       const bThreatened=threatenedSquares.some(item=>item.square===sqName(b.from))?1:0;
       return bThreatened-aThreatened;
     });
-    if(hasExistingValuableThreat&&ply<3) {
+    if(hasExistingValuableThreat&&ply===0) {
       for(const move of quietMoves) {
-        if(defenseInspections>=16)break;
+        if(defenseInspections>=6)break;
         defenseInspections++;
         const child=make(p,move);
         if(inCheck(child,enemy(p.turn)))continue;
@@ -1284,7 +1302,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
       }
       defensiveCandidates.sort((a,b)=>b.improvement-a.improvement||
         uci(a.move).localeCompare(uci(b.move)));
-      const selectedDefenses=defensiveCandidates.slice(0,3);
+      const selectedDefenses=defensiveCandidates.slice(0,1);
       ctx.quiescenceDefenseMaxInspectionsPerNode=Math.max(ctx.quiescenceDefenseMaxInspectionsPerNode||0,defenseInspections);
       ctx.quiescenceDefenseMaxMovesPerNode=Math.max(ctx.quiescenceDefenseMaxMovesPerNode||0,selectedDefenses.length);
       for(const candidate of selectedDefenses) {
@@ -1300,14 +1318,11 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     for(const move of allLegal) {
       const capture=p.board[move.to]!=='.'||move.flags==='ep'||!!move.promo;
       if(capture) { captures.push(move); continue; }
-      if(ply>=3)continue;
+      if(ply!==0)continue;
       const child=make(p,move);
       if(inCheck(child,enemy(p.turn))) { forcing.push(move); continue; }
       if(defensiveCandidates.some(candidate=>candidate.move.from===move.from&&candidate.move.to===move.to))continue;
-      // Quiet intermezzos can attack the very pawn/minor/major piece that
-      // currently threatens one of our valuable pieces. Search must be allowed
-      // to test this tempo before resuming the exchange sequence.
-      if(intermezzoCount<2) {
+      if(intermezzoCount<1) {
         const targets=exchangeIntermezzoTargets(p,child,p.turn,intermezzoSources);
         if(targets.length) {
           forcing.push(move);
@@ -1319,11 +1334,10 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
           continue;
         }
       }
-      // Keep other quiet threat expansion bounded: full search decides
-      // whether these tactical ideas work.
-      if(forcing.length<4 &&
+      if(threatMoveCount<1&&
         (createsForcingThreat(p,child,p.turn)||deflectionTargets(p,child,p.turn).length>0)) {
         forcing.push(move);
+        threatMoveCount++;
         ctx.quiescenceThreatMoves=(ctx.quiescenceThreatMoves||0)+1;
       }
     }
@@ -2898,24 +2912,24 @@ function attackDestinationSafetyPenalty(child,move,side) {
   const base=Math.round(Math.min(value*0.34,attackerAdvantage*0.28));
   return Math.min(900,base+imbalance*120);
 }
-function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
+function moveOrder(p,m,ctx=null,ply=0,ttMove=null,precomputedChild=null,quiescenceMode=false) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
-  const child=make(p,m);
+  const child=precomputedChild||make(p,m);
   // Expensive motif and counter-threat scans are most valuable near the root.
   // At deeper plies, captures/checks/TT/killer/history ordering is cheaper and
   // lets alpha-beta spend its budget on actual continuations.
-  const deepTactics=!!(ctx&&!ctx.fastMode&&ply<=2);
+  const deepTactics=!quiescenceMode&&!!(ctx&&!ctx.fastMode&&ply===0);
   const tactical=deepTactics?tacticalMoveOrderBonus(p,m,child):0;
   // Apply a bounded warning to attacks that leave the moving piece en prise.
   // This is enabled in both normal and fast modes; the legal exchange check
   // prevents pinned/illegal defenders from creating false reassurance.
-  const attackSafety=ply<=2?attackDestinationSafetyPenalty(child,m,p.turn):0;
+  const attackSafety=!quiescenceMode&&ply===0?attackDestinationSafetyPenalty(child,m,p.turn):0;
   // Keep the live search fast: a cheap immediate-exposure scan penalizes
   // newly hanging pieces without running a multi-branch four-ply audit for
   // every root move. The full audit is retained for the selected move report.
   let safety=0,motifBonus=0;
-  if(ctx&&ply===0) {
+  if(!quiescenceMode&&ctx&&ply===0) {
     // Root safety is mandatory in both normal and fast search modes. Fast mode
     // may simplify deeper ordering, but it must not ignore a queen already en prise.
     if(!ctx.rootQuickSafetyCache)ctx.rootQuickSafetyCache=new Map();
@@ -2931,9 +2945,9 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   }
   // The opening book is a move-order hint only. It must never lock the root
   // to a single randomly selected move and bypass the engine's comparison.
-  const bookBonus=ctx&&ply===0&&ctx.bookPreferredMove===id?1800:0;
+  const bookBonus=!quiescenceMode&&ctx&&ply===0&&ctx.bookPreferredMove===id?1800:0;
   let openingBonus=0;
-  if(ctx&&ply===0&&!ctx.fastMode&&isOpeningPhase(p)) {
+  if(!quiescenceMode&&ctx&&ply===0&&!ctx.fastMode&&isOpeningPhase(p)) {
     const planBonus=openingPlanMoveOrderBonus(p,child,p.turn);
     const minorDeploymentBonus=openingMinorDevelopmentBonus(p,child,m);
     const repeat=openingRepeatPenalty(p,m,ctx.openingMoveHistory||[]);
@@ -2947,9 +2961,12 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   if(isTTMove)return 2000000000-safety-attackSafety+openingBonus+motifBonus;
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
+    const base=1000000+exchange*100+
+      (victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()];
+    if(quiescenceMode)return base;
     const mas=exchangeStrategy(p,m,exchange);
     const positional=positionalExchangeIntel(p,m,exchange);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+    return base+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+motifBonus-safety-attackSafety;
   }
   // A check is not automatically a good move. Keep routine checks ahead of
   // quiet moves without letting easily parried checks dominate ordering.
@@ -2970,8 +2987,7 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
     const child=make(p,move);
     const capture=p.board[move.to]!=='.'||move.flags==='ep'||move.promo;
     const evasionBonus=checked?checkEvasionOrderBonus(p,move,child,checkers):0;
-    const exchangeOrder=quiescenceMode&&capture?Math.max(-1200,Math.min(1200,see(p,move)))*2:0;
-    const score=moveOrder(p,move,ctx,ply,ttMove)+evasionBonus+exchangeOrder+
+    const score=moveOrder(p,move,ctx,ply,ttMove,child,quiescenceMode)+evasionBonus+
       (quiescenceMode?(inCheck(child,child.turn)?25000:0)+(capture?0:100):0);
     return {move,index,score};
   }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
@@ -3257,7 +3273,7 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
       }
       const threshold=movedType==='q'?500:movedType==='r'?250:180;
       if(bestCaptureGain>=threshold) {
-        const extraPlies=movedType==='q'||movedType==='n'||movedType==='b'?2:1;
+        const extraPlies=1;
         candidateDepth+=extraPlies;
         if(!ctx.rootMajorPieceExposure)ctx.rootMajorPieceExposure=new Map();
         ctx.rootMajorPieceExposure.set(uci(m),{
@@ -3267,8 +3283,8 @@ function rootSearch(p,depth,alpha,beta,tt,ctx,allowedMoves) {
     }
     const quickSafetyAudit=ctx.rootQuickSafetyCache?.get(uci(m))||null;
     const safetyExtra=rootQuickSafetyExtension(quickSafetyAudit,depth);
-    if(safetyExtra&&candidateDepth<depth+2) {
-      candidateDepth+=safetyExtra;
+    if(safetyExtra&&candidateDepth<depth) {
+      candidateDepth=Math.min(depth,candidateDepth+safetyExtra);
       ctx.rootSafetyExtensionDiagnostics.set(uci(m),{
         move:uci(m),extraPlies:safetyExtra,
         newlyExposed:(quickSafetyAudit.newlyExposedAfterMove||[]).map(item=>({
@@ -3814,7 +3830,7 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
-export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN:START_FEN,
+export const WGE = { name:'WannaChess Gambit Engine', version:'0.83.0', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,

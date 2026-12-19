@@ -371,11 +371,11 @@ export function runQueenExposureExtensionTests(engine = WGE) {
   });
   const cases=[
     ['extends search when a queen move allows a profitable legal capture',
-      hanging.majorPieceExposureExtensions.some(x=>x.move==='g4h5'&&x.piece==='q'&&x.extraPlies===2)],
+      hanging.majorPieceExposureExtensions.some(x=>x.move==='g4h5'&&x.piece==='q'&&x.extraPlies===1)],
     ['extends a rook exposed to a profitable minor-piece capture',
       hangingRook.majorPieceExposureExtensions.some(x=>x.move==='g5h5'&&x.piece==='r'&&x.extraPlies===1)],
     ['extends a knight move that walks into a legal profitable capture',
-      hangingMinor.majorPieceExposureExtensions.some(x=>x.move==='e3f5'&&x.piece==='n'&&x.extraPlies===2)],
+      hangingMinor.majorPieceExposureExtensions.some(x=>x.move==='e3f5'&&x.piece==='n'&&x.extraPlies===1)],
     ['reports the queen sacrifice in post-search diagnostics',
       !!hanging.sacrifice&&hanging.sacrifice.sacrificeCp>=500],
     ['does not extend a queen move that is not profitably capturable',
@@ -1716,7 +1716,7 @@ export function runDamianoDefenseTrapTests(engine=WGE) {
     ['chooses normal knight development over ...f6 when both are available',choice.move==='g8f6'],
     ['plays Nxe5 against ...f6 in an unrestricted White search; result='+JSON.stringify({move:whiteRefutation?.move,score:whiteRefutation?.score,depth:whiteRefutation?.depth,audit:whiteResponseAudit,diagnostics:whiteRefutation?.rootDamianoResponseDiagnostics}),whiteRefutation?.move==='f3e5'],
     ['integrates the verified Damiano refutation bonus into White root search',!!whiteResponseAudit&&whiteResponseAudit.bonusCp>=650],
-    ['PV starts with the actual Damiano refutation selected by WGE',!!whiteRefutation?.move&&whiteRefutation.pv?.[0]===whiteRefutation.move],
+    ['PV starts with the actual Damiano refutation selected by WGE · '+JSON.stringify({move:whiteRefutation?.move,pv:whiteRefutation?.pv?.slice(0,5),score:whiteRefutation?.score,depth:whiteRefutation?.depth}),!!whiteRefutation?.move&&whiteRefutation.pv?.[0]===whiteRefutation.move],
     ['does not mislabel unrelated moves as the Damiano trap',engine.analyzeOpeningTrap(fen,'g8f6')===null]
   ];
   for(const [name,passed] of cases)requireTest(passed,name);
