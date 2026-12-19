@@ -730,7 +730,7 @@ function legalTacticalSafetyProfile(p,side,pinMaps=null) {
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=p.board[sq];
-    if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='p'||pc.toLowerCase()==='k')continue;
+    if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='k')continue;
     const pseudoAttackers=attackersTo(p,sq,foe);
     if(!pseudoAttackers.length)continue;
     const attackers=legalAttackersFromCandidates(p,sq,foe,pseudoAttackers,enemyPins);
@@ -740,15 +740,16 @@ function legalTacticalSafetyProfile(p,side,pinMaps=null) {
     const value=VALUES[pc.toLowerCase()];
     const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
     const leastDefender=defenders.length?Math.min(...defenders.map(item=>VALUES[item.piece]||0)):Infinity;
-    let pieceRisk=0;
-    if(!defenders.length)pieceRisk=leastAttacker<=value?value*0.30:value*0.12;
-    else if(attackers.length>=defenders.length&&leastAttacker<value)
-      pieceRisk=leastAttacker<=leastDefender?value*0.20:value*0.14;
-    else if(leastAttacker<value)pieceRisk=value*0.06;
-    pieceRisk=Math.min(340,Math.round(pieceRisk));
+    // Count-based attacker/defender balance is not enough: a defended
+    // pawn may be protected by a queen and a nominal recapture may be illegal
+    // because the defender is pinned. Use legal SEE to measure the actual
+    // material gain available to the opponent before assigning tactical risk.
+    const captureGain=legalCaptureGainOnSquareDeep(p,sq,foe);
+    const pieceRisk=captureGain>0?
+      Math.min(340,Math.round(Math.min(value*0.34,captureGain*0.45))):0;
     risk+=pieceRisk;
     const item={square:sqName(sq),piece:pc.toLowerCase(),value,attackers,defenders,
-      leastAttacker,leastDefender,risk:pieceRisk};
+      leastAttacker,leastDefender,captureGain,risk:pieceRisk};
     vulnerable.push(item);
     for(const defender of defenders) {
       if(!defenderLoads.has(defender.square))
@@ -2154,7 +2155,7 @@ function analyzeTacticalStatus(fen) {
   for(let target=0;target<128;target++) {
     if(!inside(target)){target+=7;continue;}
     const pc=p.board[target];
-    if(pc==='.'||pc.toLowerCase()==='p'||pc.toLowerCase()==='k')continue;
+    if(pc==='.'||pc.toLowerCase()==='k')continue;
     const side=colorOf(pc), foe=enemy(side);
     const attackers=legalAttackersTo(p,target,foe);
     if(!attackers.length)continue;
@@ -2915,21 +2916,16 @@ function openingMinorDevelopmentBonus(before,after,move) {
 // approve a sound sacrifice with concrete compensation.
 function attackDestinationSafetyPenalty(child,move,side) {
   const piece=child.board[move.to];
-  if(piece==='.'||piece.toLowerCase()==='p'||piece.toLowerCase()==='k')return 0;
+  if(piece==='.'||piece.toLowerCase()==='k')return 0;
   const foe=enemy(side),value=VALUES[piece.toLowerCase()]||0;
   const attackers=legalAttackersTo(child,move.to,foe);
   if(!attackers.length)return 0;
-  const defenders=legalDefendersOf(child,move.to,side);
-  const leastAttacker=Math.min(...attackers.map(item=>VALUES[item.piece]||0));
-  if(leastAttacker>=value)return 0;
-  // A raw attacker/defender count is insufficient, but it is a useful cheap
-  // warning when a cheaper enemy piece can take our attacker and recaptures
-  // do not outnumber the legal captures.
-  if(defenders.length>attackers.length)return 0;
-  const imbalance=Math.max(0,attackers.length-defenders.length);
-  const attackerAdvantage=Math.max(0,value-leastAttacker);
-  const base=Math.round(Math.min(value*0.34,attackerAdvantage*0.28));
-  return Math.min(900,base+imbalance*120);
+  // Evaluate the actual capture sequence, not merely the number of defenders.
+  // This includes pawns and correctly credits a queen recapturing a minor
+  // piece, while rejecting pinned or otherwise illegal recapturers.
+  const captureGain=legalCaptureGainOnSquareDeep(child,move.to,foe);
+  if(captureGain<=0)return 0;
+  return Math.min(900,Math.round(Math.min(value*0.34,captureGain*0.70)));
 }
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
