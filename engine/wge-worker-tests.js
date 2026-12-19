@@ -1,4 +1,5 @@
 import { newlyHangingPieces, formatTacticalAlerts, reviewSearchTiers } from './wge-worker.js';
+import { WGE } from './wge.js';
 
 function assert(condition,message){
   if(!condition)throw new Error('FAIL: '+message);
@@ -50,4 +51,36 @@ assert(deeper[0].maxNodes===500000&&deeper[1].maxNodes===750000,
 assert(deeper[0].timeMs===10000&&deeper[1].timeMs===15000,
   'deep review passes cap per-search time');
 
-console.log(JSON.stringify({passed:true,checks:11,white,black,warning,tiers,deeper},null,2));
+
+const pinnedExchangeFen='5k2/8/5n2/3p4/8/8/8/K2R1R2 w - - 0 1';
+const pinnedExchange=WGE.analyzeTacticalOrder(pinnedExchangeFen,'d1d5');
+assert(!!pinnedExchange&&pinnedExchange.exchangeSee>=90,
+  'SEE must not count the absolutely pinned knight on f6 as a legal recapturer of the rook on d5');
+
+const queenTempoFen='rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+const earlyQueen=WGE.analyzeOpeningQueenTempo(queenTempoFen,'d1h5',[]);
+const repeatedQueen=WGE.analyzeOpeningQueenTempo(queenTempoFen,'d1h5',[
+  {color:'w',piece:'q',move:'d1d2'}
+]);
+assert(!!earlyQueen&&earlyQueen.penalty>0&&earlyQueen.undevelopedMinors>=3,
+  'early queen sortie is penalized while most minor pieces remain undeveloped');
+assert(!!repeatedQueen&&repeatedQueen.penalty>earlyQueen.penalty,
+  'repeated queen movement pays an additional development-tempo cost');
+
+// A white queen on e2 protects the white pawn on e4 from the black knight f6.
+// The knight may geometrically capture the pawn, but Qxe4 wins the knight;
+// the legal exchange evaluator must therefore report no profitable capture.
+const queenProtectedPawnFen='k7/8/5n2/8/4P3/8/4Q3/K7 b - - 0 1';
+const queenProtectedPawnSafety=WGE.analyzeTacticalSafety(queenProtectedPawnFen,'w').w;
+const protectedPawn=queenProtectedPawnSafety.vulnerable.find(item=>item.square==='e4');
+assert(!!protectedPawn,'tactical safety profile includes attacked pawns');
+assert(protectedPawn.defenders.some(item=>item.square==='e2'&&item.piece==='q'),
+  'queen is retained as a legal defender of the pawn');
+assert(protectedPawn.captureGain===0&&protectedPawn.risk===0,
+  'a pawn protected by a queen is not scored as a profitable capture');
+const pawnStatus=WGE.analyzeTacticalStatus(queenProtectedPawnFen).pressured.find(item=>item.square==='e4');
+assert(!!pawnStatus&&pawnStatus.defenders.some(item=>item.piece==='q'),
+  'tactical status reports pawn attacks and queen defence');
+
+console.log(JSON.stringify({passed:true,checks:18,white,black,warning,tiers,deeper,
+  pinnedExchange,earlyQueen,repeatedQueen,queenProtectedPawnSafety,pawnStatus},null,2));
