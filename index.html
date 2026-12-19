@@ -757,7 +757,7 @@ async function drainWgeReviewQueue(){
       worker.onerror=event=>{clearTimeout(timeout);wgeReviewAbort=null;reject(new Error(event.message||'Ошибка анализа'));};
       const historyFens=job.historyFens;
       worker.postMessage({kind:'analyzeMove',beforeFen:job.beforeFen,afterFen:job.afterFen,uci:job.uci,
-        options:{depth:5,maxNodes:240000,timeMs:6000,theoryMode:job.theoryMode,history:historyFens}});
+        options:{depth:5,maxNodes:500000,timeMs:5000,theoryMode:job.theoryMode,history:historyFens}});
     });
     if(job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return;
     const labels={brilliant:'Brilliant?',best:'Best',theory:'Теория',excellent:'Excellent',good:'Good',
