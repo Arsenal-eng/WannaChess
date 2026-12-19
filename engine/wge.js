@@ -2939,7 +2939,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // At deeper plies, captures/checks/TT/killer/history ordering is cheaper and
   // lets alpha-beta spend its budget on actual continuations.
   const deepTactics=!!(ctx&&!ctx.fastMode&&ply<=2);
-  const tactical=deepTactics?tacticalMoveOrderBonus(p,m,child):0;
+  const tactical=(deepTactics||!!(ctx&&ply===0))?tacticalMoveOrderBonus(p,m,child):0;
   // Apply a bounded warning to attacks that leave the moving piece en prise.
   // This is enabled in both normal and fast modes; the legal exchange check
   // prevents pinned/illegal defenders from creating false reassurance.
