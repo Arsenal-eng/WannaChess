@@ -200,7 +200,7 @@ const wgeReviewEl=document.getElementById('wgeReview');
 const bestMovesWgeEl=document.getElementById('bestmoveswge');
 let bestMovesWorker=null,bestMovesFen='',bestMovesToken=0,bestMovesResult=null;
 const wgeTheoryEl=document.getElementById('wgeTheory');
-let wgeReviewToken=0;
+let wgeReviewToken=0,wgeReviewJobId=0;
 let wgeReviewJobs=[],wgeReviewRunning=false,wgeReviewWorker=null,wgeReviewActiveJob=null,wgeReviewAbort=null;
 let wgeWorker=null,wgeThinking=false,wgeGameToken=0,wgeAnalysisText='',wgeErrorMessage='';
 // Identical WGE search budget for human games and WGE self-play at arena depth 4.
@@ -754,7 +754,7 @@ async function drainWgeReviewQueue(){
     queueMicrotask(drainWgeReviewQueue);return;
   }
   wgeReviewRunning=true;
-  let worker=null;
+  let worker=null,reviewPassCompleted=false;
   try{
     worker=new Worker('./engine/wge-worker.js',{type:'module'});
     wgeReviewWorker=worker;
@@ -768,6 +768,7 @@ async function drainWgeReviewQueue(){
         options:{depth:job.depth||5,maxNodes:160000,timeMs:2800,theoryMode:job.theoryMode,history:historyFens}});
     });
     if(job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return;
+    reviewPassCompleted=true;
     const labels={brilliant:'Brilliant?',best:'Best',theory:'Теория',excellent:'Excellent',good:'Good',
       inaccuracy:'Inaccuracy',mistake:'Mistake',blunder:'Blunder',provisional:'Предварительно'};
     const detail=result.detail||'Оценка WGE · потеря '+(result.lossCp/100).toFixed(2)+' пешки';
@@ -800,7 +801,7 @@ async function drainWgeReviewQueue(){
     wgeReviewAbort=null;
     wgeReviewRunning=false;
     if(job.token===wgeReviewToken)render();
-    if(wgeReviewStickerActive(job)){
+    if(reviewPassCompleted&&wgeReviewStickerActive(job)){
       job.depth=Math.min(20,(job.depth||5)+1);
       wgeReviewJobs.push(job);
     }
