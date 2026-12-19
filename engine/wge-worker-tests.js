@@ -1,4 +1,5 @@
 import { newlyHangingPieces, formatTacticalAlerts, reviewSearchTiers } from './wge-worker.js';
+import { WGE } from './wge.js';
 
 function assert(condition,message){
   if(!condition)throw new Error('FAIL: '+message);
@@ -50,4 +51,21 @@ assert(deeper[0].maxNodes===500000&&deeper[1].maxNodes===750000,
 assert(deeper[0].timeMs===10000&&deeper[1].timeMs===15000,
   'deep review passes cap per-search time');
 
-console.log(JSON.stringify({passed:true,checks:11,white,black,warning,tiers,deeper},null,2));
+
+const pinnedExchangeFen='5k2/8/5n2/3p4/8/8/8/K2R1R2 w - - 0 1';
+const pinnedExchange=WGE.analyzeTacticalOrder(pinnedExchangeFen,'d1d5');
+assert(!!pinnedExchange&&pinnedExchange.exchangeSee>=90,
+  'SEE must not count the absolutely pinned knight on f6 as a legal recapturer of the rook on d5');
+
+const queenTempoFen='rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+const earlyQueen=WGE.analyzeOpeningQueenTempo(queenTempoFen,'d1h5',[]);
+const repeatedQueen=WGE.analyzeOpeningQueenTempo(queenTempoFen,'d1h5',[
+  {color:'w',piece:'q',move:'d1d2'}
+]);
+assert(!!earlyQueen&&earlyQueen.penalty>0&&earlyQueen.undevelopedMinors>=3,
+  'early queen sortie is penalized while most minor pieces remain undeveloped');
+assert(!!repeatedQueen&&repeatedQueen.penalty>earlyQueen.penalty,
+  'repeated queen movement pays an additional development-tempo cost');
+
+console.log(JSON.stringify({passed:true,checks:14,white,black,warning,tiers,deeper,
+  pinnedExchange,earlyQueen,repeatedQueen},null,2));
