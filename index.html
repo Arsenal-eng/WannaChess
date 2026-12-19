@@ -32,7 +32,8 @@ h1{margin:0 0 12px;font-size:26px}.board-wrap{width:100%;max-width:620px}
 .analytics-disabled .analysis-panel{display:none}
 @media(max-width:420px){.analysis-panel{padding:5px 6px}.scale-heading{font-size:10px}.scale-tick-label{font-size:8px}.captured-label{font-size:9px}.captured-piece{width:18px;height:21px}}
 
-#board{display:grid;grid-template-columns:repeat(8,1fr);position:relative;border:8px solid #353d48;border-radius:8px;overflow:hidden;aspect-ratio:1}\n.wge-bestmoves-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;overflow:visible}\n.wge-bestmoves-overlay line{fill:none;stroke-width:1.15;stroke-linecap:round;opacity:.82}\n.wge-bestmoves-overlay .best-line{stroke:#27d98b}\n.wge-bestmoves-overlay .second-line{stroke:#f3b84b;stroke-dasharray:2.2 1.2}
+#board{display:grid;grid-template-columns:repeat(8,1fr);position:relative;border:8px solid #353d48;border-radius:8px;overflow:hidden;aspect-ratio:1}
+.wge-bestmoves-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;overflow:visible}\n.wge-bestmoves-overlay line{fill:none;stroke-width:1.15;stroke-linecap:round;opacity:.82}\n.wge-bestmoves-overlay .best-line{stroke:#27d98b}\n.wge-bestmoves-overlay .second-line{stroke:#f3b84b;stroke-dasharray:2.2 1.2}
 .square{border:0;border-radius:0;position:relative;display:grid;place-items:center;aspect-ratio:1;padding:0;cursor:pointer;font-size:clamp(28px,7vw,62px);line-height:1}
 .light{background:#eee3cf;color:#17191d}.dark{background:#8c674b;color:#17191d}
 .square.selected{box-shadow:inset 0 0 0 5px #e6bd4c}
@@ -192,7 +193,9 @@ let game,history,selected=null,selectedPocket=null,targets=[],flipped=false,pend
 const autoFlipEl=document.getElementById('invertbymove');
 const wgeOnEl=document.getElementById('wgeOn');
 const wgeSideEl=document.getElementById('wgeSide');
-const wgeReviewEl=document.getElementById('wgeReview');\nconst bestMovesWgeEl=document.getElementById('bestmoveswge');\nlet bestMovesWorker=null,bestMovesFen='',bestMovesToken=0,bestMovesResult=null;
+const wgeReviewEl=document.getElementById('wgeReview');
+const bestMovesWgeEl=document.getElementById('bestmoveswge');
+let bestMovesWorker=null,bestMovesFen='',bestMovesToken=0,bestMovesResult=null;
 const wgeTheoryEl=document.getElementById('wgeTheory');
 let wgeReviewToken=0;
 let wgeReviewJobs=[],wgeReviewRunning=false,wgeReviewWorker=null,wgeReviewActiveJob=null,wgeReviewAbort=null;
@@ -700,7 +703,7 @@ function ensureBestMovesAnalysis(){
     renderBestMoveArrows();return;
   }
   const fen=gameToFEN(game);
-  if(bestMovesWorker&&bestMovesFen===fen)return;
+  if(bestMovesFen===fen&&(bestMovesWorker||bestMovesResult))return;
   if(bestMovesWorker)stopBestMovesAnalysis();
   bestMovesFen=fen;bestMovesResult=null;
   const token=++bestMovesToken;
