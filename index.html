@@ -738,12 +738,18 @@ function cancelWgeReviewQueue(){
   if(wgeReviewAbort)wgeReviewAbort();
   else if(wgeReviewWorker){wgeReviewWorker.terminate();wgeReviewWorker=null;}
 }
+function wgeReviewStickerActive(job){
+  if(!job||job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return false;
+  const currentPly=history.indexOf(game);
+  if(currentPly>job.expiresAtPly)return false;
+  return Object.values(game._wgePieceReviews||{}).some(annotation=>annotation&&annotation._reviewId===job.id);
+}
 async function drainWgeReviewQueue(){
   if(wgeReviewRunning||wgeThinking||!wgeReviewEl.checked)return;
   const job=wgeReviewJobs.shift();
   if(!job){requestPositionEvaluation();return;}
   wgeReviewActiveJob=job;
-  if(job.token!==wgeReviewToken||!history.includes(job.state)){
+  if(!wgeReviewStickerActive(job)){
     if(wgeReviewActiveJob===job)wgeReviewActiveJob=null;
     queueMicrotask(drainWgeReviewQueue);return;
   }
@@ -759,7 +765,7 @@ async function drainWgeReviewQueue(){
       worker.onerror=event=>{clearTimeout(timeout);wgeReviewAbort=null;reject(new Error(event.message||'Ошибка анализа'));};
       const historyFens=job.historyFens;
       worker.postMessage({kind:'analyzeMove',beforeFen:job.beforeFen,afterFen:job.afterFen,uci:job.uci,
-        options:{depth:5,maxNodes:160000,timeMs:2800,theoryMode:job.theoryMode,history:historyFens}});
+        options:{depth:job.depth||5,maxNodes:160000,timeMs:2800,theoryMode:job.theoryMode,history:historyFens}});
     });
     if(job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return;
     const labels={brilliant:'Brilliant?',best:'Best',theory:'Теория',excellent:'Excellent',good:'Good',
@@ -774,7 +780,7 @@ async function drainWgeReviewQueue(){
     if(markedSquare){
       const stateIndex=history.indexOf(job.state);
       const annotation={kind:result.kind,label:labels[result.kind]||'Предварительно',
-        glyph:glyphs[result.kind]||'≈',detail,expiresAtPly:stateIndex+2};
+        glyph:glyphs[result.kind]||'≈',detail,expiresAtPly:stateIndex+2,_reviewId:job.id};
       job.state._wgePieceReviews[markedSquare]=annotation;
       let tracked=markedSquare;
       for(let i=stateIndex+1;i<history.length&&i<=stateIndex+2;i++){
@@ -794,6 +800,10 @@ async function drainWgeReviewQueue(){
     wgeReviewAbort=null;
     wgeReviewRunning=false;
     if(job.token===wgeReviewToken)render();
+    if(wgeReviewStickerActive(job)){
+      job.depth=Math.min(20,(job.depth||5)+1);
+      wgeReviewJobs.push(job);
+    }
     queueMicrotask(drainWgeReviewQueue);
   }
 }
@@ -803,14 +813,15 @@ function analyzePlayedMove(beforeFen,afterFen,uci,state){
   state._wgePieceReviews={...(state._wgePieceReviews||{})};
   const pendingSquare=state._move&&state._move.to;
   const expiresAtPly=history.indexOf(state)+2;
+  const id=++wgeReviewJobId;
   if(pendingSquare)state._wgePieceReviews[pendingSquare]={kind:'pending',label:'В очереди',glyph:'…',
-    detail:'WGE ожидает очередь анализа',expiresAtPly};
+    detail:'WGE ожидает очередь анализа',expiresAtPly,_reviewId:id};
   // Position evaluation and move review used to run concurrently with each
   // other and with the live engine. Cancel the cheap position worker and let
   // the review queue run only when the playing engine is idle.
   if(positionEvalWorker){positionEvalToken++;positionEvalWorker.terminate();positionEvalWorker=null;}
   const historyFens=history.slice(0,-2).map(gameToFEN);
-  wgeReviewJobs.push({token,beforeFen,afterFen,uci,state,theoryMode:wgeTheoryEl.checked,historyFens});
+  wgeReviewJobs.push({id,token,beforeFen,afterFen,uci,state,theoryMode:wgeTheoryEl.checked,historyFens,expiresAtPly,depth:5});
   render();
   queueMicrotask(drainWgeReviewQueue);
 }
