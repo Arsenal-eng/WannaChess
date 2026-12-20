@@ -257,3 +257,33 @@ grant execute on function public.mp_queue_leave(uuid) to service_role;
 grant execute on function public.mp_get_state(uuid,uuid) to service_role;
 grant execute on function public.mp_apply_move(uuid,uuid,text,integer,text,text,text,text,text) to service_role;
 grant execute on function public.mp_resign(uuid,uuid) to service_role;
+
+create or replace function public.mp_check_timeout(p_match_id uuid)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare v public.mp_matches%rowtype; v_elapsed integer; v_left integer; v_result text;
+begin
+  select * into v from public.mp_matches where id=p_match_id for update;
+  if not found then raise exception 'Партия не найдена'; end if;
+  if v.status<>'active' or v.turn_started_at is null then
+    return jsonb_build_object('status',v.status,'result',v.result);
+  end if;
+  v_elapsed:=greatest(0,floor(extract(epoch from (now()-v.turn_started_at))*1000)::integer);
+  v_left:=case when v.ply%2=0 then v.white_time_ms-v_elapsed else v.black_time_ms-v_elapsed end;
+  if v_left>0 then return jsonb_build_object('status','active','remaining_ms',v_left); end if;
+  v_result:=case when v.ply%2=0 then '0-1' else '1-0' end;
+  update public.mp_matches set status='finished',result=v_result,finish_reason='timeout',
+    white_time_ms=case when v.ply%2=0 then 0 else v.white_time_ms end,
+    black_time_ms=case when v.ply%2=1 then 0 else v.black_time_ms end,
+    turn_started_at=null,updated_at=now() where id=v.id;
+  if v_result='1-0' then
+    update public.mp_profiles set rating=least(4000,rating+10),updated_at=now() where user_id=v.white_user_id;
+    update public.mp_profiles set rating=greatest(100,rating-15),updated_at=now() where user_id=v.black_user_id;
+  else
+    update public.mp_profiles set rating=least(4000,rating+10),updated_at=now() where user_id=v.black_user_id;
+    update public.mp_profiles set rating=greatest(100,rating-15),updated_at=now() where user_id=v.white_user_id;
+  end if;
+  return jsonb_build_object('status','finished','result',v_result,'reason','timeout');
+end;
+$$;
+revoke all on function public.mp_check_timeout(uuid) from public,anon,authenticated;
+grant execute on function public.mp_check_timeout(uuid) to service_role;
