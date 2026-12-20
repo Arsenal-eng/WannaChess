@@ -117,7 +117,14 @@ Deno.serve(async (req: Request) => {
       if (typeof body.uci !== "string" || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(body.uci)) {
         throw new Error("Некорректный формат хода");
       }
-      const chess = new Chess(match.fen);
+      // Rebuild the full move history so threefold repetition is evaluated
+      // correctly instead of losing repetition state on every HTTP request.
+      const chess = new Chess();
+      for (const previous of (state.moves ?? [])) {
+        const replayed = chess.move(previous.san);
+        if (!replayed) throw new Error("История партии повреждена");
+      }
+      if (chess.fen() !== match.fen) throw new Error("Состояние партии не совпадает с историей");
       const uci = body.uci;
       const played = chess.move({
         from: uci.slice(0, 2),
