@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15191f">
+<title>WannaChess · Онлайн 1v1</title>
+<style>
+:root{color-scheme:dark;--bg:#15191f;--panel:#202731;--text:#f2f4f8;--muted:#aab4c0;--accent:#d7a84b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,Segoe UI,sans-serif}
+main{max-width:1080px;margin:22px auto;padding:16px;display:grid;grid-template-columns:minmax(280px,620px) minmax(260px,1fr);gap:20px}
+h1{margin:0 0 8px;font-size:26px}h2{font-size:18px;margin:0 0 10px}.muted,.note{color:var(--muted);font-size:13px;line-height:1.5}
+a{color:#e6c16c}.panel{background:var(--panel);padding:16px;border-radius:12px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button,select,input{font:inherit}button,.control,select,input{background:#394452;color:var(--text);border:1px solid #536171;border-radius:8px;padding:9px 12px}
+button{cursor:pointer}button.primary{background:#806326;border-color:#b28b3c;color:#fff4d2}button:disabled{opacity:.45;cursor:not-allowed}
+input{min-width:0}#board{display:grid;grid-template-columns:repeat(8,1fr);border:8px solid #353d48;border-radius:9px;overflow:hidden;aspect-ratio:1;max-width:620px;width:100%;margin:auto}
+.square{position:relative;display:grid;place-items:center;aspect-ratio:1;border:0;border-radius:0;padding:0;font-size:clamp(28px,7vw,62px);line-height:1}
+.light{background:#eee3cf;color:#17191d}.dark{background:#8c674b;color:#17191d}
+.square.selected{box-shadow:inset 0 0 0 4px #e6bd4c}.square.target:after{content:"";position:absolute;width:22%;height:22%;border-radius:50%;background:#17251c88}.square.capture:after{content:"";position:absolute;inset:8%;border:4px solid #17251c88;border-radius:50%}
+.square .coord{position:absolute;left:4px;top:2px;font-size:10px;font-weight:800;opacity:.65}
+.piece{z-index:1;filter:drop-shadow(0 2px 2px #0005);pointer-events:none}
+.player{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;background:#171d25;border:1px solid #394452;border-radius:9px;margin:8px 0}
+.player strong{display:block}.clock{font:800 22px ui-monospace,monospace;padding:5px 10px;border-radius:7px;background:#0e1217;min-width:86px;text-align:center}.clock.active{color:#ffe09a;outline:1px solid #b88d3e}
+#status{min-height:44px;font-weight:700;line-height:1.4}#moves{white-space:pre-wrap;max-height:180px;overflow:auto;background:#151b22;padding:10px;border-radius:8px;font:13px ui-monospace,monospace}
+#inviteLink{width:100%;margin-top:8px}#toast{min-height:22px;color:#e8c66f;font-size:13px}
+.hidden{display:none!important}.rating{color:#e8c66f;font-weight:800}.tag{font-size:11px;color:#b9d8ff}
+@media(max-width:760px){main{grid-template-columns:1fr;margin:6px auto;padding:10px}.panel{padding:12px}#board{border-width:5px}}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>WannaChess · Онлайн 1v1</h1>
+<p class="muted">Классические шахматы. Без регистрации: гостевой профиль создаётся автоматически. Ссылка на комнату работает с любого устройства.</p>
+<div class="player" id="blackPlayer"><div><strong id="blackName">Ожидание соперника</strong><span class="tag" id="blackRating">—</span></div><div class="clock" id="blackClock">—:—</div></div>
+<div id="board" aria-label="Шахматная доска"></div>
+<div class="player" id="whitePlayer"><div><strong id="whiteName">Ты</strong><span class="tag" id="whiteRating">500 · Конь</span></div><div class="clock" id="whiteClock">—:—</div></div>
+<div id="status" role="status">Подключаем гостевой профиль…</div>
+<div class="controls"><button id="resign" disabled>Сдаться</button><button id="copyPgn" disabled>Скопировать PGN</button><a href="./index.html">← Назад к WannaChess</a></div>
+<h2>История ходов</h2><div id="moves">Партия ещё не началась.</div>
+</section>
+<aside class="panel">
+<h2>Новая онлайн-партия</h2>
+<label class="note" for="timeControl">Контроль времени</label>
+<select id="timeControl" class="control" style="width:100%;margin-top:5px">
+<option>1+3</option><option>1+0</option><option selected>3+5</option><option>3+0</option><option>10+5</option><option>10+0</option><option>20+10</option><option>20+0</option>
+</select>
+<div class="controls"><button class="primary" id="createRoom" disabled>Создать комнату</button><button class="primary" id="randomMatch" disabled>🎲 Случайный соперник</button></div>
+<div class="note">Случайный подбор не учитывает рейтинг вообще. Совпадать должен только контроль времени.</div>
+<hr style="border:0;border-top:1px solid #394452;margin:16px 0">
+<h2>Подключиться по ссылке</h2>
+<div class="controls"><input id="roomCode" placeholder="Код комнаты" maxlength="10" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="joinRoom" disabled>Войти</button></div>
+<div id="inviteArea" class="hidden"><div class="note">Пригласи второго игрока по этой ссылке:</div><input id="inviteLink" readonly><div class="controls"><button id="copyInvite">Копировать ссылку</button></div></div>
+<div class="controls"><button id="cancelSearch" disabled>Отменить поиск</button><button id="newGame" disabled>В меню</button></div>
+<div id="connection" class="note">Соединяемся с WannaChess…</div>
+<div id="toast" aria-live="polite"></div>
+<hr style="border:0;border-top:1px solid #394452;margin:16px 0">
+<h2>Рейтинг</h2>
+<div class="note">Старт: 500 Elo. Победа: <b>+10</b>, поражение: <b>−15</b>, ничья: <b>0</b>. Границы: 100–4000. Рейтинг не влияет на случайный подбор.</div>
+<div id="myRating" class="rating" style="margin-top:8px">Гость · 500 Elo · Конь</div>
+<div class="note" style="margin-top:10px">Новичок 100–200 · Пешка 201–350 · Конь 351–500 · Слон 501–650 · Ладья 651–850 · Ферзь 851–1000 · WM 1001–1400 · BM 1401–1600 · AM 1601–1800 · CM 1801–2000.</div>
+</aside>
+</main>
+<script type="module" src="./multiplayer.js"></script>
+</body>
+</html>
