@@ -2811,8 +2811,8 @@ function quickPositionSafetyProfile(p,side) {
   return {risk,items};
 }
 function fastRootExistingThreatAudit(before,after,side,ctx) {
-  const foe=enemy(side), unresolvedExistingExposure=[];
-  let unresolvedExistingRisk=0;
+  const foe=enemy(side), unresolvedExistingExposure=[],newlyExposedAfterMove=[];
+  let unresolvedExistingRisk=0,newlyExposedRisk=0;
   // Compute the small set of already-pressured major pieces once per root,
   // not once for every legal candidate and every iterative-deepening pass.
   if(!ctx.rootFastExistingThreats) {
@@ -2840,13 +2840,37 @@ function fastRootExistingThreatAudit(before,after,side,ctx) {
       value,risk,attackers,defenders,leastAttacker});
     unresolvedExistingRisk+=risk;
   }
-  const unresolvedExposurePenaltyCp=Math.min(1800,Math.round(unresolvedExistingRisk*1.35));
-  return {beforeRisk:unresolvedExistingRisk,afterRisk:unresolvedExistingRisk,
-    newlyExposedAfterMove:[],addedRisk:0,unresolvedExistingExposure,
+  // Fast mode previously audited only threats that existed before the move.
+  // A bishop/knight/queen newly placed en prise could therefore escape the
+  // root safety check entirely. Scan newly attacked squares and use legal SEE
+  // so pawn attacks, pinned recapturers and queen defenders are handled.
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=after.board[sq];
+    if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='k')continue;
+    const oldPiece=before.board[sq];
+    const wasSamePiece=oldPiece===pc;
+    const wasAlreadyAttacked=wasSamePiece&&legalAttackersTo(before,sq,foe).length>0;
+    if(wasAlreadyAttacked)continue;
+    const attackers=legalAttackersTo(after,sq,foe);
+    if(!attackers.length)continue;
+    const captureGain=legalCaptureGainOnSquareDeep(after,sq,foe);
+    if(captureGain<=0)continue;
+    const value=VALUES[pc.toLowerCase()]||0;
+    const defenders=legalDefendersOf(after,sq,side);
+    const risk=Math.min(value,captureGain);
+    newlyExposedAfterMove.push({square:sqName(sq),piece:pc.toLowerCase(),
+      value,risk,attackers,defenders,captureGain});
+    newlyExposedRisk+=risk;
+  }
+  const totalRisk=unresolvedExistingRisk+newlyExposedRisk;
+  const unresolvedExposurePenaltyCp=Math.min(1800,Math.round(totalRisk*1.35));
+  return {beforeRisk:unresolvedExistingRisk,afterRisk:totalRisk,
+    newlyExposedAfterMove,addedRisk:newlyExposedRisk,unresolvedExistingExposure,
     unresolvedExistingRisk,unresolvedExposurePenaltyCp,newlyOverloadedDefenders:[],
-    dependencyPenaltyCp:0,exposurePenaltyCp:0,
+    dependencyPenaltyCp:0,exposurePenaltyCp:Math.min(1800,Math.round(newlyExposedRisk*1.35)),
     penaltyCp:unresolvedExposurePenaltyCp,
-    penalty:Math.min(90000,unresolvedExistingRisk*48)};
+    penalty:Math.min(90000,totalRisk*48)};
 }
 function quickRootSafetyAudit(p,child,side,ctx) {
   const before=ctx.rootQuickSafetyBaseline||
