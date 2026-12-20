@@ -45,17 +45,23 @@ Deno.serve(async (req: Request) => {
     };
     const broadcast = async (matchId: string, payload: unknown) => {
       const channel = admin.channel(`match:${matchId}`);
-      await new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error("Realtime subscribe timeout")), 4000);
-        channel.subscribe((status: string) => {
-          if (status === "SUBSCRIBED") { clearTimeout(timeout); resolve(); }
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-            clearTimeout(timeout); reject(new Error("Realtime channel unavailable"));
-          }
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("Realtime subscribe timeout")), 4000);
+          channel.subscribe((status: string) => {
+            if (status === "SUBSCRIBED") { clearTimeout(timeout); resolve(); }
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+              clearTimeout(timeout); reject(new Error("Realtime channel unavailable"));
+            }
+          });
         });
-      });
-      await channel.send({ type: "broadcast", event: "match_update", payload });
-      await admin.removeChannel(channel);
+        await channel.send({ type: "broadcast", event: "match_update", payload });
+      } catch {
+        // The database commit is authoritative; a transient Realtime failure
+        // must never make a committed move or room creation look unsuccessful.
+      } finally {
+        try { await admin.removeChannel(channel); } catch { /* best effort cleanup */ }
+      }
     };
 
     if (action === "create_room") {
