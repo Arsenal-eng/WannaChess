@@ -29,6 +29,7 @@ h1{margin:0 0 12px;font-size:26px}.board-wrap{width:100%;max-width:620px}
 .scale-meta{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px}
 .scale-value{font-size:10px;line-height:1.2;font-weight:800;color:#e8edf4;overflow-wrap:anywhere}
 .scale-sub{font-size:9px;color:var(--muted);text-align:right;line-height:1.1}
+#build-tag{position:fixed;top:7px;left:7px;z-index:1000;padding:4px 7px;border:1px solid #536171;border-radius:6px;background:#151b22ef;color:#d7a84b;font:800 10px/1 ui-monospace,monospace;letter-spacing:1.2px;box-shadow:0 2px 8px #0006;pointer-events:none}
 .analytics-disabled .analysis-panel{display:none}
 @media(max-width:420px){.analysis-panel{padding:5px 6px}.scale-heading{font-size:10px}.scale-tick-label{font-size:8px}.captured-label{font-size:9px}.captured-piece{width:18px;height:21px}}
 
@@ -65,6 +66,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <!-- Fog-of-war cleanup: renderer has no fog dependencies. -->
 </head>
 <body>
+<div id="build-tag" aria-label="Код обновления">KZRA</div>
 <main>
 <section>
 <h1>Шахматы</h1>
@@ -738,18 +740,17 @@ function cancelWgeReviewQueue(){
   if(wgeReviewAbort)wgeReviewAbort();
   else if(wgeReviewWorker){wgeReviewWorker.terminate();wgeReviewWorker=null;}
 }
-function wgeReviewStickerActive(job){
-  if(!job||job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return false;
-  const currentPly=history.indexOf(game);
-  if(currentPly>job.expiresAtPly)return false;
-  return Object.values(game._wgePieceReviews||{}).some(annotation=>annotation&&annotation._reviewId===job.id);
+function wgeReviewJobRelevant(job){
+  // A move's analysis belongs to the game history, not to the short-lived
+  // piece sticker. Keep reviewing it after the sticker has disappeared.
+  return !!job&&job.token===wgeReviewToken&&wgeReviewEl.checked&&history.includes(job.state);
 }
 async function drainWgeReviewQueue(){
   if(wgeReviewRunning||wgeThinking||!wgeReviewEl.checked)return;
   const job=wgeReviewJobs.shift();
   if(!job){requestPositionEvaluation();return;}
   wgeReviewActiveJob=job;
-  if(!wgeReviewStickerActive(job)){
+  if(!wgeReviewJobRelevant(job)){
     if(wgeReviewActiveJob===job)wgeReviewActiveJob=null;
     queueMicrotask(drainWgeReviewQueue);return;
   }
@@ -765,7 +766,7 @@ async function drainWgeReviewQueue(){
       worker.onerror=event=>{clearTimeout(timeout);wgeReviewAbort=null;reject(new Error(event.message||'Ошибка анализа'));};
       const historyFens=job.historyFens;
       worker.postMessage({kind:'analyzeMove',beforeFen:job.beforeFen,afterFen:job.afterFen,uci:job.uci,
-        options:{depth:job.depth||5,maxNodes:160000,timeMs:2800,theoryMode:job.theoryMode,history:historyFens}});
+        options:{depth:job.depth||5,maxNodes:job.maxNodes||160000,timeMs:job.timeMs||2800,theoryMode:job.theoryMode,history:historyFens}});
     });
     if(job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return;
     reviewPassCompleted=true;
@@ -801,8 +802,13 @@ async function drainWgeReviewQueue(){
     wgeReviewAbort=null;
     wgeReviewRunning=false;
     if(job.token===wgeReviewToken)render();
-    if(reviewPassCompleted&&wgeReviewStickerActive(job)){
+    // A completed verdict is terminal. Only genuinely provisional results
+    // get another pass, with a larger search budget. Sticker expiry is irrelevant.
+    if(reviewPassCompleted&&result&&result.kind==='provisional'&&wgeReviewJobRelevant(job)&&
+       (job.depth||5)<20&&((job.maxNodes||160000)<500000||(job.timeMs||2800)<10000)){
       job.depth=Math.min(20,(job.depth||5)+1);
+      job.maxNodes=Math.min(500000,Math.round((job.maxNodes||160000)*1.5));
+      job.timeMs=Math.min(10000,Math.round((job.timeMs||2800)*1.5));
       wgeReviewJobs.push(job);
     }
     queueMicrotask(drainWgeReviewQueue);
@@ -822,7 +828,7 @@ function analyzePlayedMove(beforeFen,afterFen,uci,state){
   // the review queue run only when the playing engine is idle.
   if(positionEvalWorker){positionEvalToken++;positionEvalWorker.terminate();positionEvalWorker=null;}
   const historyFens=history.slice(0,-2).map(gameToFEN);
-  wgeReviewJobs.push({id,token,beforeFen,afterFen,uci,state,theoryMode:wgeTheoryEl.checked,historyFens,expiresAtPly,depth:5});
+  wgeReviewJobs.push({id,token,beforeFen,afterFen,uci,state,theoryMode:wgeTheoryEl.checked,historyFens,expiresAtPly,depth:5,maxNodes:160000,timeMs:2800});
   render();
   queueMicrotask(drainWgeReviewQueue);
 }
