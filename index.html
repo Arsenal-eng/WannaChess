@@ -755,11 +755,11 @@ async function drainWgeReviewQueue(){
     queueMicrotask(drainWgeReviewQueue);return;
   }
   wgeReviewRunning=true;
-  let worker=null,reviewPassCompleted=false;
+  let worker=null,reviewPassCompleted=false,reviewResult=null;
   try{
     worker=new Worker('./engine/wge-worker.js',{type:'module'});
     wgeReviewWorker=worker;
-    const result=await new Promise((resolve,reject)=>{
+    reviewResult=await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Тайм-аут анализа'));},60000);
       wgeReviewAbort=()=>{clearTimeout(timeout);worker.terminate();reject(new Error('Анализ приостановлен ради хода WGE'));};
       worker.onmessage=event=>{const data=event.data||{};clearTimeout(timeout);wgeReviewAbort=null;if(data.error)reject(new Error(data.error));else resolve(data.result);};
@@ -768,6 +768,7 @@ async function drainWgeReviewQueue(){
       worker.postMessage({kind:'analyzeMove',beforeFen:job.beforeFen,afterFen:job.afterFen,uci:job.uci,
         options:{depth:job.depth||5,maxNodes:job.maxNodes||160000,timeMs:job.timeMs||2800,theoryMode:job.theoryMode,history:historyFens}});
     });
+    const result=reviewResult;
     if(job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return;
     reviewPassCompleted=true;
     const labels={brilliant:'Brilliant?',best:'Best',theory:'Теория',excellent:'Excellent',good:'Good',
@@ -804,7 +805,7 @@ async function drainWgeReviewQueue(){
     if(job.token===wgeReviewToken)render();
     // A completed verdict is terminal. Only genuinely provisional results
     // get another pass, with a larger search budget. Sticker expiry is irrelevant.
-    if(reviewPassCompleted&&result&&result.kind==='provisional'&&wgeReviewJobRelevant(job)&&
+    if(reviewPassCompleted&&reviewResult&&reviewResult.kind==='provisional'&&wgeReviewJobRelevant(job)&&
        (job.depth||5)<20&&((job.maxNodes||160000)<500000||(job.timeMs||2800)<10000)){
       job.depth=Math.min(20,(job.depth||5)+1);
       job.maxNodes=Math.min(500000,Math.round((job.maxNodes||160000)*1.5));
