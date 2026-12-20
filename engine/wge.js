@@ -2850,17 +2850,18 @@ function fastRootExistingThreatAudit(before,after,side,ctx) {
     if(pc==='.'||colorOf(pc)!==side||pc.toLowerCase()==='k')continue;
     const oldPiece=before.board[sq];
     const wasSamePiece=oldPiece===pc;
-    const wasAlreadyAttacked=wasSamePiece&&legalAttackersTo(before,sq,foe).length>0;
-    if(wasAlreadyAttacked)continue;
+    const oldCaptureGain=wasSamePiece?
+      legalCaptureGainOnSquareDeep(before,sq,foe):0;
     const attackers=legalAttackersTo(after,sq,foe);
     if(!attackers.length)continue;
     const captureGain=legalCaptureGainOnSquareDeep(after,sq,foe);
-    if(captureGain<=0)continue;
+    const addedCaptureGain=Math.max(0,captureGain-oldCaptureGain);
+    if(addedCaptureGain<=0)continue;
     const value=VALUES[pc.toLowerCase()]||0;
     const defenders=legalDefendersOf(after,sq,side);
-    const risk=Math.min(value,captureGain);
+    const risk=Math.min(value,addedCaptureGain);
     newlyExposedAfterMove.push({square:sqName(sq),piece:pc.toLowerCase(),
-      value,risk,attackers,defenders,captureGain});
+      value,risk,attackers,defenders,captureGain,oldCaptureGain});
     newlyExposedRisk+=risk;
   }
   const totalRisk=unresolvedExistingRisk+newlyExposedRisk;
