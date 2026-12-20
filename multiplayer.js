@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 const pieces = { w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"}, b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"} };
 const controls = new Set(["1+3","1+0","3+5","3+0","10+5","10+0","20+10","20+0"]);
 const rank = n => n<=200?"Новичок":n<=350?"Пешка":n<=500?"Конь":n<=650?"Слон":n<=850?"Ладья":n<=1000?"Ферзь":n<=1400?"WM · WannaMaster":n<=1600?"BM · BetaMaster":n<=1800?"AM · AlphaMaster":n<=2000?"CM · CentaurMaster":"Мастер";
-let user=null, matchState=null, matchChannel=null, selected=null, legalTargets=[], busy=false, queueActive=false, queueTimer=null, clockTimer=null, boardGame=null, onlineOpponent=false, timeoutCheckPending=false, lastTimeoutCheck=0;
+let user=null, matchState=null, matchChannel=null, selected=null, legalTargets=[], busy=false, queueActive=false, queueTimer=null, clockTimer=null, boardGame=null, onlineOpponent=false, timeoutCheckPending=false, lastTimeoutCheck=0, lastStateRefresh=0;
 
 function toast(message){$("toast").textContent=message||"";}
 function setStatus(message){$("status").textContent=message;}
@@ -262,6 +262,10 @@ setInterval(async()=>{
   if(!matchState)return;
   renderClocks();
   const m=matchState.match;
+  if(Date.now()-lastStateRefresh>3000){
+    lastStateRefresh=Date.now();
+    try{await loadState(m.id,true);}catch(error){toast(error.message);}
+  }
   const activeColor=m.ply%2===0?"white":"black";
   if(m.status==="active"&&displayClock(activeColor)==="0:00"&&!timeoutCheckPending&&Date.now()-lastTimeoutCheck>1800){
     timeoutCheckPending=true;lastTimeoutCheck=Date.now();
