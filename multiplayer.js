@@ -87,7 +87,7 @@ function renderStatus(){
     setStatus(isMyTurn()?"Твой ход.":"Ход соперника. "+(onlineOpponent?"Соперник в сети.":"Соперник не в сети, ждём его возвращения."));
   }
   $("resign").disabled=m.status!=="active";
-  $("copyPgn").disabled=!moves.length;
+  $("copyPgn").disabled=!(matchState.moves||[]).length;
   $("newGame").disabled=false;
 }
 function render(){
