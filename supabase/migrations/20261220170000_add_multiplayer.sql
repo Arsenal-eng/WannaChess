@@ -127,10 +127,11 @@ begin
   insert into public.mp_profiles(user_id,display_name,rating)
   values(p_user_id,'Игрок-'||upper(substr(replace(p_user_id::text,'-',''),1,6)),500)
   on conflict(user_id) do nothing;
+  delete from public.mp_queue where joined_at < now() - interval '30 seconds';
   delete from public.mp_queue where user_id=p_user_id;
   select user_id into v_opponent
   from public.mp_queue
-  where time_control=p_time_control and user_id<>p_user_id
+  where time_control=p_time_control and user_id<>p_user_id and joined_at > now() - interval '30 seconds'
   order by random()
   limit 1 for update skip locked;
   if v_opponent is null then
