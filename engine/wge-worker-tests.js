@@ -82,5 +82,19 @@ const pawnStatus=WGE.analyzeTacticalStatus(queenProtectedPawnFen).pressured.find
 assert(!!pawnStatus&&pawnStatus.defenders.some(item=>item.piece==='q'),
   'tactical status reports pawn attacks and queen defence');
 
-console.log(JSON.stringify({passed:true,checks:18,white,black,warning,tiers,deeper,
-  pinnedExchange,earlyQueen,repeatedQueen,queenProtectedPawnSafety,pawnStatus},null,2));
+// Fast mode must still detect a newly exposed minor piece. A black c6-pawn
+// can take the bishop after Bc4-b5, and there is no profitable recapture.
+const fastSacrificeFen='k7/8/2p5/8/2B5/8/8/7K w - - 0 1';
+const fastSacrificeAudit=WGE.bestMove(fastSacrificeFen,{
+  depth:1,maxDepth:1,timeMs:2000,maxNodes:10000,useBook:false,
+  fastMode:true,searchMoves:['c4b5']
+});
+const fastSacrificeRisk=fastSacrificeAudit.rootQuickSafetyDiagnostics
+  .find(item=>item.move==='c4b5');
+assert(!!fastSacrificeRisk&&fastSacrificeRisk.newlyExposedAfterMove
+  .some(item=>item.square==='b5'&&item.piece==='b'&&item.captureGain>=300),
+  'fast mode detects a bishop newly exposed to a pawn capture');
+
+console.log(JSON.stringify({passed:true,checks:19,white,black,warning,tiers,deeper,
+  pinnedExchange,earlyQueen,repeatedQueen,queenProtectedPawnSafety,pawnStatus,
+  fastSacrificeAudit},null,2));
