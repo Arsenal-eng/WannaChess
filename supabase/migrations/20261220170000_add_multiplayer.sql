@@ -127,6 +127,12 @@ begin
   insert into public.mp_profiles(user_id,display_name,rating)
   values(p_user_id,'Игрок-'||upper(substr(replace(p_user_id::text,'-',''),1,6)),500)
   on conflict(user_id) do nothing;
+  select id,invite_code into v_id,v_code from public.mp_matches
+  where status='active' and (white_user_id=p_user_id or black_user_id=p_user_id)
+  order by updated_at desc limit 1;
+  if v_id is not null then
+    return jsonb_build_object('matched',true,'match_id',v_id,'invite_code',v_code,'status','active');
+  end if;
   delete from public.mp_queue where joined_at < now() - interval '30 seconds';
   delete from public.mp_queue where user_id=p_user_id;
   select user_id into v_opponent
