@@ -94,6 +94,14 @@ Deno.serve(async (req: Request) => {
       return json(result);
     }
 
+    if (action === "check_timeout") {
+      const result = await call("mp_check_timeout", { p_match_id: body.match_id });
+      if (result?.status === "finished") {
+        await broadcast(String(body.match_id), { kind: "finished", reason: "timeout" });
+      }
+      return json(result);
+    }
+
     if (action === "move") {
       const state = await call("mp_get_state", {
         p_user_id: userId, p_match_id: body.match_id,
