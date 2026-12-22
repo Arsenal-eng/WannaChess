@@ -2676,12 +2676,13 @@ function strategicPhaseProfile(p) {
     else uncastledKings++;
   }
   const occupiedCentralFiles=((centralFilesOccupied&8)?1:0)+((centralFilesOccupied&16)?1:0);
-  const developmentCompletion=developedMinors/8;
+  const remainingMinors=developedMinors+undevelopedMinors;
+  const developmentCompletion=remainingMinors?developedMinors/remainingMinors:1;
   const centralTransition=1-Math.min(1,centralPawns/4);
   const kingSafetyCompletion=castledKings/2;
   const openingPressure=
     (1-developmentCompletion)*0.45+
-    (1-centralTransition)*0.25+
+    centralTransition*0.25+
     (1-kingSafetyCompletion)*0.30;
   let phase='middlegame';
   if(material.phase<=8)phase='endgame';
