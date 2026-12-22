@@ -2772,15 +2772,12 @@ function strategicGoalSignals(p,color,phase) {
   }
   if(phase==='middlegame') {
     const plan=middlegamePlanProfile(p,color);
-    const endgame=endgamePlanProfile(p,color);
     return {
       outpostCount:plan.pieces.filter(piece=>piece.outpost).length,
       rookCount:plan.rooks,
       openRookFiles:plan.openRookFiles,
       centerControl:plan.centerControl,
-      space:plan.space,
-      passedPawns:endgame.passedPawns.length,
-      kingActivity:endgame.kingActivity
+      space:plan.space
     };
   }
   const plan=endgamePlanProfile(p,color);
@@ -3074,42 +3071,65 @@ function attackDestinationSafetyPenalty(child,move,side) {
 function strategicGoalMoveOrderBonus(before,move,after,ctx) {
   const goalContext=ctx?.strategicGoalContext;
   if(!goalContext)return 0;
+  const id=uci(move);
+  if(ctx.strategicGoalBonusCache?.has(id))return ctx.strategicGoalBonusCache.get(id);
   const goals=[goalContext.primary,...(goalContext.secondary||[])].filter(goal=>goal&&goal.side===before.turn);
   if(!goals.length)return 0;
-  const plan=strategicPlanMoveAudit(before,after,move,ctx.openingMoveHistory||[]).plan;
-  const piece=before.board[move.from].toLowerCase();
+  const side=before.turn,piece=before.board[move.from].toLowerCase();
+  const fromRow=move.from>>4,fromFile=move.from&7,toRow=move.to>>4,toFile=move.to&7;
+  const central=toFile>=2&&toFile<=5&&toRow>=2&&toRow<=5;
   const matches=[];
-  for(const goal of goals) {
-    let matched=false;
-    if(goal.type==='develop-minors')matched=plan==='minor-development';
-    else if(goal.type==='contest-center'||goal.type==='improve-center-control')
-      matched=plan==='central-control'||plan==='central-pawn-break';
-    else if(goal.type==='castle-king')matched=plan==='king-safety';
-    else if(goal.type==='occupy-outpost')matched=plan==='outpost-occupation';
-    else if(goal.type==='activate-rooks')matched=plan==='rook-activity'||plan==='rook-maneuver';
-    else if(goal.type==='gain-space')matched=plan==='space-expansion';
-    else if(goal.type==='advance-passed-pawn'&&piece==='p') {
-      const afterPlan=endgamePlanProfile(after,before.turn);
-      matched=afterPlan.passedPawns.includes(sqName(move.to));
-    } else if(goal.type==='activate-king'&&piece==='k') {
-      const fromDistance=Math.abs((move.from&7)-3.5)+Math.abs((move.from>>4)-3.5);
-      const toDistance=Math.abs((move.to&7)-3.5)+Math.abs((move.to>>4)-3.5);
-      matched=toDistance<fromDistance;
-    } else if(goal.type==='create-passer'&&piece==='p') {
-      const beforeCount=endgamePlanProfile(before,before.turn).passedPawns.length;
-      const afterCount=endgamePlanProfile(after,before.turn).passedPawns.length;
-      matched=afterCount>beforeCount;
-    } else if(goal.type==='queen-retreat-tempo'&&piece==='q') {
-      matches.push({id:goal.id,bonus:-90,reason:'avoid-extra-queen-tempo'});
-      continue;
+  const home=side==='w'?{n:[113,118],b:[114,117]}:{n:[1,6],b:[2,5]};
+  const isPassedPawn=(pos,square)=>{
+    const row=square>>4,file=square&7,foe=side==='w'?'p':'P';
+    for(let sq=0;sq<128;sq++) {
+      if(!inside(sq)){sq+=7;continue;}
+      if(pos.board[sq]!==foe)continue;
+      if(Math.abs((sq&7)-file)<=1&&
+        (side==='w'?(sq>>4)<=row:(sq>>4)>=row))return false;
     }
-    if(matched)matches.push({id:goal.id,bonus:Math.min(360,Math.round(80+goal.priority*2.2)),reason:plan});
+    return true;
+  };
+  for(const goal of goals) {
+    let matched=false,penalty=false;
+    if(goal.type==='develop-minors')
+      matched=(piece==='n'||piece==='b')&&home[piece].includes(move.from)&&!home[piece].includes(move.to);
+    else if(goal.type==='contest-center'||goal.type==='improve-center-control')
+      matched=central||(piece==='p'&&toFile>=2&&toFile<=5&&fromFile>=2&&fromFile<=5);
+    else if(goal.type==='castle-king')
+      matched=move.flags==='castleK'||move.flags==='castleQ';
+    else if(goal.type==='occupy-outpost'&&(piece==='n'||piece==='b'))
+      matched=(toFile>=2&&toFile<=5&&(side==='w'?toRow<=4:toRow>=3))&&
+        middlegamePlanProfile(after,side).pieces.some(item=>item.square===sqName(move.to)&&item.outpost);
+    else if(goal.type==='activate-rooks'&&piece==='r') {
+      let ownPawnOnFile=false,enemyPawnOnFile=false;
+      for(let row=0;row<8;row++) {
+        const pc=before.board[row*16+toFile];
+        if(pc===(side==='w'?'P':'p'))ownPawnOnFile=true;
+        if(pc===(side==='w'?'p':'P'))enemyPawnOnFile=true;
+      }
+      matched=!ownPawnOnFile&&(!enemyPawnOnFile||enemyPawnOnFile);
+    } else if(goal.type==='gain-space')
+      matched=(piece==='p'&&(side==='w'?toRow<=3:toRow>=4))||
+        ((piece==='n'||piece==='b')&&(side==='w'?toRow<fromRow:toRow>fromRow)&&central);
+    else if(goal.type==='advance-passed-pawn'&&piece==='p')
+      matched=(side==='w'?toRow<fromRow:toRow>fromRow)&&isPassedPawn(after,move.to);
+    else if(goal.type==='activate-king'&&piece==='k') {
+      const fromDistance=Math.abs(fromFile-3.5)+Math.abs(fromRow-3.5);
+      const toDistance=Math.abs(toFile-3.5)+Math.abs(toRow-3.5);
+      matched=toDistance<fromDistance;
+    } else if(goal.type==='create-passer'&&piece==='p')
+      matched=isPassedPawn(after,move.to)&&!isPassedPawn(before,move.from);
+    else if(goal.type==='queen-retreat-tempo'&&piece==='q')penalty=true;
+    if(matched||penalty)matches.push({id:goal.id,
+      bonus:penalty?-90:Math.min(360,Math.round(80+goal.priority*2.2)),
+      reason:penalty?'avoid-extra-queen-tempo':goal.type});
   }
-  if(!matches.length)return 0;
   const selected=matches.sort((a,b)=>b.bonus-a.bonus)[0];
-  const bonus=selected.bonus;
-  if(ctx.strategicGoalDiagnostics)ctx.strategicGoalDiagnostics.set(uci(move),{
-    move:uci(move),bonus,matchedGoals:matches.map(item=>item.id),plan
+  const bonus=selected?selected.bonus:0;
+  if(ctx.strategicGoalBonusCache)ctx.strategicGoalBonusCache.set(id,bonus);
+  if(selected&&ctx.strategicGoalDiagnostics)ctx.strategicGoalDiagnostics.set(id,{
+    move:id,bonus,matchedGoals:matches.filter(item=>item.bonus>0).map(item=>item.id),reason:selected.reason
   });
   return bonus;
 }
@@ -3801,6 +3821,7 @@ function bestMove(fen=START_FEN, options={}) {
   const goalAnalysis=analyzeStrategicGoals(p,null,options.strategicGoals||[],options.goalUpdateIndex||0);
   ctx.strategicGoalContext=goalAnalysis.bySide[p.turn].searchContext;
   ctx.strategicGoalDiagnostics=new Map();
+  ctx.strategicGoalBonusCache=new Map();
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
   // scored as a draw during search, not only after the move is played.
