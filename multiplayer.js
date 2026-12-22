@@ -125,7 +125,7 @@ async function invoke(action,extra={}){
 }
 async function loadState(id,quiet=false){
   const state=await invoke("state",{match_id:id});
-  const last=(state.moves||[]).at(-1);if(last){const uci=last.uci||last.move_uci;const from=last.from||(uci&&uci.slice(0,2)),to=last.to||(uci&&uci.slice(2,4));const source=from&&$("board").querySelector('[data-square="'+from+'"] .piece');if(source&&to)boardAnimation={rect:source.getBoundingClientRect(),to};}
+  const oldPly=matchState?.match?.ply??-1;const last=(state.moves||[]).at(-1);if(state.match.ply>oldPly&&last){const uci=last.uci||last.move_uci;const from=last.from||(uci&&uci.slice(0,2)),to=last.to||(uci&&uci.slice(2,4));const source=from&&$("board").querySelector('[data-square="'+from+'"] .piece');if(source&&to)boardAnimation={rect:source.getBoundingClientRect(),to};}
   matchState=state;sessionStorage.setItem("wannaChessMatchId",id);
   render();
   if(!matchChannel)subscribeMatch(id);
@@ -162,12 +162,13 @@ async function enterMatch(id,code){
   toast(code?"Комната готова. Ссылка скопируется по кнопке.":"Соперник найден!");
 }
 async function sendMove(move){
-  const source=$("board").querySelector('[data-square="'+move.from+'"] .piece');if(source)boardAnimation={rect:source.getBoundingClientRect(),to:move.to};
+  const source=$("board").querySelector('[data-square="'+move.from+'"] .piece');
+  const animation=source?{rect:source.getBoundingClientRect(),to:move.to}:null;
   busy=true;renderBoard();
   try{
     const uci=move.from+move.to+(move.promotion||"");
     const fresh=await invoke("move",{match_id:matchState.match.id,uci});
-    matchState=fresh;selected=null;legalTargets=[];render();toast("");
+    boardAnimation=animation;matchState=fresh;selected=null;legalTargets=[];render();toast("");
   }catch(e){toast(e.message);try{await loadState(matchState.match.id,true);}catch{}}
   finally{busy=false;renderBoard();}
 }
