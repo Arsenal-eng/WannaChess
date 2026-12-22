@@ -53,6 +53,11 @@ for(const goal of repeated) {
   assert.ok(goal.progress>=prior.progress,'goal progress must not regress during ordinary refresh');
 }
 
+const phaseRebuilt=reconcileStrategicGoalMemory(first,endgame,{updateIndex:2});
+assert.ok(phaseRebuilt.length>0);
+assert.ok(phaseRebuilt.every(goal=>goal.phase==='endgame'),
+  'phase transition should discard stale goals from the previous phase');
+
 const stale=reconcileStrategicGoalMemory(first,[],{updateIndex:2,maxStaleUpdates:2});
 assert.ok(stale.every(goal=>goal.status==='dormant'));
 const expired=reconcileStrategicGoalMemory(stale,[],{updateIndex:3,maxStaleUpdates:1});
