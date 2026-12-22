@@ -44,6 +44,8 @@ const searched=WGE.bestMove(WGE.startFEN,{
 assert.ok(searched.strategicGoalContext,'root search should receive an immutable SGE context');
 assert.ok(Array.isArray(searched.strategicGoalMemory),'search should return per-game goal memory for the next turn');
 assert.ok(Array.isArray(searched.strategicGoalDiagnostics),'search should expose root goal-ordering diagnostics');
+assert.ok(searched.strategicGoalDiagnostics.some(item=>item.bonus>0),
+  'at least one root move should receive a bounded bonus for supporting an active goal');
 
 const first=initial.bySide.w.goals;
 const repeated=reconcileStrategicGoalMemory(first,first.map(goal=>({...goal,progress:Math.max(0,(goal.progress||0)-0.25)})),{updateIndex:1});
