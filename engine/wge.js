@@ -2685,7 +2685,7 @@ function strategicPhaseProfile(p) {
     (1-kingSafetyCompletion)*0.30;
   let phase='middlegame';
   if(material.phase<=8)phase='endgame';
-  else if(material.phase>=16&&openingPressure>=0.30)phase='opening';
+  else if(material.phase>=16&&openingPressure>=0.40)phase='opening';
   return {
     phase,materialPhase:material.phase,queens:material.queens,rooks:material.rooks,
     minors:material.minors,undevelopedMinors,developedMinors,centralPawns,
