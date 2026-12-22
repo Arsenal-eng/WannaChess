@@ -1,4 +1,5 @@
 import { BLACK_OPENING_LINES } from './black-openings.js';
+import { generateStrategicGoalCandidates, reconcileStrategicGoalMemory, createStrategicSearchContext } from './strategic-goals.js';
 import { WGE_TRAINED_PARAMS } from './wge-trained-params.js';
 /*
  * WannaChess Gambit Engine (WGE) - independent classical chess core
@@ -2721,6 +2722,64 @@ function strategicPhaseProfile(p) {
   STRATEGIC_PHASE_CACHE.set(p,profile);
   return profile;
 }
+function strategicGoalSignals(p,color,phase) {
+  if(phase==='opening') {
+    const plan=openingPlanProfile(p,color);
+    return {
+      undevelopedMinors:plan.undevelopedMinors,
+      centralPawns:plan.centralPawns,
+      kingCastled:plan.kingCastled,
+      castlingRights:plan.castlingRights,
+      queenMovedEarly:plan.earlyQueenPenalty>0
+    };
+  }
+  if(phase==='middlegame') {
+    const plan=middlegamePlanProfile(p,color);
+    const endgame=endgamePlanProfile(p,color);
+    return {
+      outpostCount:plan.pieces.filter(piece=>piece.outpost).length,
+      rookCount:plan.rooks,
+      openRookFiles:plan.openRookFiles,
+      centerControl:plan.centerControl,
+      space:plan.space,
+      passedPawns:endgame.passedPawns.length,
+      kingActivity:endgame.kingActivity
+    };
+  }
+  const plan=endgamePlanProfile(p,color);
+  const own=color==='w'?'P':'p',foe=color==='w'?'p':'P';
+  let ownPawns=0,enemyPawns=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    if(p.board[sq]===own)ownPawns++;
+    else if(p.board[sq]===foe)enemyPawns++;
+  }
+  const passed=plan.passedPawns;
+  const advances=passed.map(square=>color==='w'?Number(square[1])-1:8-Number(square[1]));
+  const progress=advances.length?advances.reduce((sum,value)=>sum+value,0)/(advances.length*6):0;
+  return {
+    passedPawns:passed.length,
+    passedPawnProgress:progress,
+    kingActivity:plan.kingActivity,
+    pawnMajority:Math.max(0,ownPawns-enemyPawns)
+  };
+}
+function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const phase=strategicPhaseProfile(p).phase;
+  const sides=color?[color]:['w','b'];
+  const output={phase,sideToMove:p.turn,bySide:{}};
+  for(const side of sides) {
+    const candidates=generateStrategicGoalCandidates({
+      phase,side,signals:strategicGoalSignals(p,side,phase),
+      emergency:side===p.turn&&inCheck(p,side)
+    });
+    const previous=Array.isArray(previousGoals)?previousGoals.filter(goal=>goal.side===side):[];
+    const goals=reconcileStrategicGoalMemory(previous,candidates,{updateIndex});
+    output.bySide[side]={candidates,goals,searchContext:createStrategicSearchContext(goals,{updateIndex})};
+  }
+  return output;
+}
 function isOpeningPhase(p) {
   return strategicPhaseProfile(p).phase==='opening';
 }
@@ -3922,6 +3981,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
   },
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   analyzeStrategicPhase:fen=>strategicPhaseProfile(typeof fen==='string'?position(fen):clone(fen)),
+  analyzeStrategicGoals:(fen,color=null,previousGoals=[],updateIndex=0)=>analyzeStrategicGoals(fen,color,previousGoals,updateIndex),
   analyzeOpeningPlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {active:isOpeningPhase(p),white:openingPlanProfile(p,'w'),black:openingPlanProfile(p,'b')};},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
