@@ -43,7 +43,7 @@ assert(tiers[0].depth===4&&tiers[0].maxNodes===160000&&tiers[0].timeMs===2800,
 assert(tiers[1].depth===5&&tiers[1].maxNodes===240000&&tiers[1].timeMs===4200,
   'second review tier scales the caller-supplied budget by 1.5');
 
-const deeper=reviewSearchTiers({depth:14,maxNodes:900000,timeMs:20000});
+const deeper=reviewSearchTiers({depth:14,maxNodes:3000000,timeMs:50000});
 assert(deeper[1].depth===14,'review tiers accept progressively deeper searches');
 assert(deeper[0].maxNodes===1750000&&deeper[1].maxNodes===2625000,
   'deep review passes cap node budgets to protect browser responsiveness');
