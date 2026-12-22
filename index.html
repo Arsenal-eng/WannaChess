@@ -683,7 +683,7 @@ function renderBestMoveArrows(){
   svg.setAttribute('aria-label','Два лучших хода Weytzeug, глубина '+bestMovesResult.depth);
 }
 function ensureBestMovesAnalysis(){
-  if(!bestMovesWgeEl.checked||variant()!=='classic'||gameEnded()||wgeThinking){
+  if(!bestMovesWgeEl.checked||variant()!=='classic'||gameEnded()){
     if(bestMovesWorker)stopBestMovesAnalysis();
     renderBestMoveArrows();return;
   }
