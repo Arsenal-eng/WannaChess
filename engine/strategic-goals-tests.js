@@ -46,6 +46,15 @@ assert.ok(Array.isArray(searched.strategicGoalMemory),'search should return per-
 assert.ok(Array.isArray(searched.strategicGoalDiagnostics),'search should expose root goal-ordering diagnostics');
 assert.ok(searched.strategicGoalDiagnostics.some(item=>item.bonus>0),
   'at least one root move should receive a bounded bonus for supporting an active goal');
+const developedPosition=WGE.play(WGE.startFEN,'g1f3');
+assert.ok(developedPosition,'development fixture move should be legal');
+const neutralEvaluation=WGE.evaluate(developedPosition);
+const goalConditionedEvaluation=WGE.evaluate(developedPosition,{
+  w:initial.bySide.w.searchContext,
+  b:WGE.analyzeStrategicGoals(WGE.startFEN,'b').bySide.b.searchContext
+});
+assert.ok(goalConditionedEvaluation<neutralEvaluation,
+  'goal-conditioned evaluation should reward progress for the root side without changing tactical rules');
 
 const first=initial.bySide.w.goals;
 const repeated=reconcileStrategicGoalMemory(first,first.map(goal=>({...goal,progress:Math.max(0,(goal.progress||0)-0.25)})),{updateIndex:1});
