@@ -633,9 +633,20 @@ function inferOpeningFamilyFromHistory(current,history=[]) {
     const move=legal(from).find(candidate=>bookKey(make(from,candidate))===target);
     if(move)moves.push(uci(move));
   }
-  if(moves[0]==='e2e4'&&moves[1]==='g8f6')return 'Alekhine Defense';
-  if(moves[0]==='e2e4'&&moves[1]==='c7c5')return 'Sicilian Defense';
-  return 'other';
+  if(moves.length<2)return 'unknown';
+  let best=null,bestLength=0;
+  for(const line of OPENING_LINES) {
+    const lineMoves=line.moves||[];
+    const shared=Math.min(moves.length,lineMoves.length);
+    let matched=0;
+    while(matched<shared&&moves[matched]===lineMoves[matched])matched++;
+    // A named line is useful only when the complete shorter sequence matches.
+    if(matched!==shared||shared<2||shared<bestLength)continue;
+    if(shared>bestLength){best=line;bestLength=shared;}
+    else if(shared===bestLength&&best&&line.priority<best.priority)best=line;
+  }
+  if(!best)return 'other';
+  return best.family||best.name||'other';
 }
 function analyzeKnightDeployment(fen,color=null,history=[]) {
   const original=typeof fen==='string'?position(fen):clone(fen);
@@ -3516,7 +3527,7 @@ function bookKey(p) {
   return toFEN(p).split(' ').slice(0,4).join(' ');
 }
 // Import 2,357 named black repertoire lines from the CC0 Lichess opening dataset.
-OPENING_LINES.push(...BLACK_OPENING_LINES.map(line=>({priority:line.family==='Sicilian'?0:2,name:line.name,moves:line.moves,trusted:true})));
+OPENING_LINES.push(...BLACK_OPENING_LINES.map(line=>({priority:line.family==='Sicilian'?0:2,family:line.family,name:line.name,moves:line.moves,trusted:true})));
 const OPENING_BOOK = new Map();
 for(const line of OPENING_LINES) {
   let p=position(START_FEN);
