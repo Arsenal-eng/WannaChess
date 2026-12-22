@@ -642,7 +642,7 @@ function wgeGameQualitySummary(){
        const data=event.data||{};
        if(data.type==='positionEvaluation'&&data.result){
          positionEvalData={fen,blackAdvantage:data.result.blackAdvantage,depth:data.result.depth||0};
-         worker.terminate();positionEvalWorker=null;render();
+         render();
        }else if(data.error){
          positionEvalData={fen,blackAdvantage:0,depth:0,error:data.error};
          worker.terminate();positionEvalWorker=null;render();
@@ -653,7 +653,7 @@ function wgeGameQualitySummary(){
        positionEvalData={fen,blackAdvantage:0,depth:0,error:'ошибка анализа'};
        worker.terminate();positionEvalWorker=null;render();
      };
-     worker.postMessage({kind:'positionEvaluation',fen});
+     worker.postMessage({kind:'positionEvaluation',fen,depth:3});
    }catch(error){
      positionEvalData={fen,blackAdvantage:0,depth:0,error:error.message||'ошибка анализа'};render();
    }
@@ -742,7 +742,10 @@ function cancelWgeReviewQueue(){
 function wgeReviewStickerActive(job){
   if(!job||job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return false;
   const currentPly=history.indexOf(game);
-  if(currentPly>job.expiresAtPly)return false;
+  const reviewedPly=history.indexOf(job.state);
+  // A move review belongs to the position immediately after that move.
+  // Stop spending CPU as soon as the opponent makes the next half-move.
+  if(reviewedPly<0||currentPly>reviewedPly)return false;
   return Object.values(game._wgePieceReviews||{}).some(annotation=>annotation&&annotation._reviewId===job.id);
 }
 async function drainWgeReviewQueue(){
@@ -760,13 +763,13 @@ async function drainWgeReviewQueue(){
     worker=new Worker('./engine/wge-worker.js',{type:'module'});
     wgeReviewWorker=worker;
     const result=await new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Тайм-аут анализа'));},210000);
-      wgeReviewAbort=()=>{clearTimeout(timeout);worker.terminate();reject(new Error('Анализ приостановлен ради хода WGE'));};
-      worker.onmessage=event=>{const data=event.data||{};clearTimeout(timeout);wgeReviewAbort=null;if(data.error)reject(new Error(data.error));else resolve(data.result);};
-      worker.onerror=event=>{clearTimeout(timeout);wgeReviewAbort=null;reject(new Error(event.message||'Ошибка анализа'));};
+      wgeReviewAbort=()=>{worker.terminate();reject(new Error('Анализ остановлен: наступил следующий полуход'));};
+      worker.onmessage=event=>{const data=event.data||{};if(data.error)reject(new Error(data.error));else resolve(data.result);};
+      worker.onerror=event=>{wgeReviewAbort=null;reject(new Error(event.message||'Ошибка анализа'));};
       const historyFens=job.historyFens;
       worker.postMessage({kind:'analyzeMove',beforeFen:job.beforeFen,afterFen:job.afterFen,uci:job.uci,
-        options:{depth:job.depth||5,maxNodes:560000,timeMs:9800,theoryMode:job.theoryMode,history:historyFens}});
+        options:{depth:job.depth||5,maxDepth:job.depth||5,maxNodes:Infinity,timeMs:Infinity,
+          theoryMode:job.theoryMode,history:historyFens}});
     });
     if(job.token!==wgeReviewToken||!wgeReviewEl.checked||!history.includes(job.state))return;
     reviewPassCompleted=true;
@@ -803,7 +806,7 @@ async function drainWgeReviewQueue(){
     wgeReviewRunning=false;
     if(job.token===wgeReviewToken)render();
     if(reviewPassCompleted&&wgeReviewStickerActive(job)){
-      job.depth=Math.min(20,(job.depth||5)+1);
+      job.depth=(job.depth||5)+1;
       wgeReviewJobs.push(job);
     }
     queueMicrotask(drainWgeReviewQueue);
