@@ -50,8 +50,8 @@ const developedPosition=WGE.play(WGE.startFEN,'g1f3');
 assert.ok(developedPosition,'development fixture move should be legal');
 const neutralEvaluation=WGE.evaluate(developedPosition);
 const goalConditionedEvaluation=WGE.evaluate(developedPosition,{
-  w:initial.bySide.w.searchContext,
-  b:WGE.analyzeStrategicGoals(WGE.startFEN,'b').bySide.b.searchContext
+  w:initial.bySide.w.evaluationTargets,
+  b:WGE.analyzeStrategicGoals(WGE.startFEN,'b').bySide.b.evaluationTargets
 });
 assert.ok(goalConditionedEvaluation<neutralEvaluation,
   'goal-conditioned evaluation should reward progress for the root side without changing tactical rules');
