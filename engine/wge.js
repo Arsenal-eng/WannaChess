@@ -2655,7 +2655,10 @@ function checkingQueenTempoAudit(p,m) {
   return {penalty:forcedTempo?11500:17500,checkingQueen:sqName(queenSq),pawnChases,
     safeQueenEscapes:Math.max(...pawnChases.map(x=>x.safeQueenEscapes))};
 }
+const STRATEGIC_PHASE_CACHE = new WeakMap();
 function strategicPhaseProfile(p) {
+  const cached=STRATEGIC_PHASE_CACHE.get(p);
+  if(cached)return cached;
   const material=gamePhase(p);
   const home={
     w:{n:[113,118],b:[114,117],king:116,rooks:[112,119]},
@@ -2698,7 +2701,7 @@ function strategicPhaseProfile(p) {
   let phase='middlegame';
   if(material.phase<=8)phase='endgame';
   else if(material.phase>=16&&openingPressure>=0.40)phase='opening';
-  return {
+  const profile={
     phase,materialPhase:material.phase,queens:material.queens,rooks:material.rooks,
     minors:material.minors,undevelopedMinors,developedMinors,centralPawns,
     occupiedCentralFiles,activeRooks,castledKings,uncastledKings,
@@ -2707,6 +2710,8 @@ function strategicPhaseProfile(p) {
     kingSafetyCompletion:Math.round(kingSafetyCompletion*1000)/1000,
     openingPressure:Math.round(openingPressure*1000)/1000
   };
+  STRATEGIC_PHASE_CACHE.set(p,profile);
+  return profile;
 }
 function isOpeningPhase(p) {
   return strategicPhaseProfile(p).phase==='opening';
