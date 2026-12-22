@@ -223,14 +223,8 @@ function gameToFEN(s){
 function wgeEligible(){return variant()==='classic'&&wgeOnEl.checked;}
 async function playWGE(){
   if(!wgeEligible()||game.t!==wgeEngineSide()||wgeThinking)return;
-  if(positionEvalWorker){positionEvalToken++;positionEvalWorker.terminate();positionEvalWorker=null;}
-  // Live play has priority. Pause the current review and retry it after the
-  // engine turn instead of letting two expensive searches fight for the CPU.
-  if(wgeReviewActiveJob&&wgeReviewWorker){
-    wgeReviewJobs.unshift(wgeReviewActiveJob);
-    if(wgeReviewAbort)wgeReviewAbort();
-    else wgeReviewWorker.terminate();
-  }
+  // Evaluation workers are independent and are cancelled by the next
+  // half-move, not by the fact that the engine is currently thinking.
   const token=++wgeGameToken,position=game;
   wgeThinking=true;wgeErrorMessage='';render();statusEl.textContent='WGE думает…';
   let worker=null;
@@ -810,10 +804,8 @@ function analyzePlayedMove(beforeFen,afterFen,uci,state){
   const id=++wgeReviewJobId;
   if(pendingSquare)state._wgePieceReviews[pendingSquare]={kind:'pending',label:'В очереди',glyph:'…',
     detail:'WGE ожидает очередь анализа',expiresAtPly,_reviewId:id};
-  // Position evaluation and move review used to run concurrently with each
-  // other and with the live engine. Cancel the cheap position worker and let
-  // the review queue run only when the playing engine is idle.
-  if(positionEvalWorker){positionEvalToken++;positionEvalWorker.terminate();positionEvalWorker=null;}
+  // Position evaluation and move review intentionally run independently.
+  // Both workers are cancelled when the next half-move changes their root.
   // A new half-move invalidates the previous review immediately. Do not
   // let an unlimited-depth worker finish searching a stale position.
   if(wgeReviewActiveJob&&wgeReviewWorker&&wgeReviewActiveJob.state!==state){
@@ -826,7 +818,7 @@ function analyzePlayedMove(beforeFen,afterFen,uci,state){
   queueMicrotask(drainWgeReviewQueue);
 }
 function click(s){if(gameEnded()||pending||wgeThinking||wgeTurn())return;if(isCrazy()&&selectedPocket){const m=legal(game).find(m=>m[0]===-1&&m[1]===idx(s)&&m[2]===selectedPocket);if(m){selectedPocket=null;move(m);return;}}if(isDuck()&&game.duckPhase){let q=idx(s);if(game.b[q]==='.'&&q!==game.duck){game.duck=q;game.duckPhase=false;game.t=-duckBase.t;game._san=(game._san||'')+' · утка '+s;game._flipped=flipped;history.push(game);duckBase=null;render();}return;}let p=game.b[idx(s)];if(selected){let opts=legal(game).filter(m=>m[0]===idx(selected)&&m[1]===idx(s));if(opts.length){if(opts.length>1&&opts[0][2]){pending={opts,from:selected,to:s};document.getElementById('promotion').style.display='grid';return;}move(opts[0]);return;}}if(p!=='.'&&side(p)===game.t){selected=s;targets=legal(game).filter(m=>m[0]===idx(s)).map(m=>sq(m[1]));}else{selected=null;targets=[];}render();}
-let duckBase=null;function move(m){if(gameEnded())return;const reviewBefore=wgeReviewEl.checked&&variant()==='classic'?gameToFEN(game):null;const reviewUci=reviewBefore?(m[0]<0?'':sq(m[0])+sq(m[1])+(m[2]||'')):'';let sanText=san(game,m),next=apply(game,m);if(isThree()&&check(next)){next.checks=(game.checks||[0,0]).slice();next.checks[game.t===1?0:1]++;}if(isHill()&&game.b[m[0]].toLowerCase()==='k'&&[51,52,67,68].includes(m[1]))next._hillWinner=game.t;if(isDuck()){duckBase=game;next.t=game.t;next.duckPhase=true;next.duck=game.duck??-1;}if(autoFlipEl.checked)flipped=!flipped;next._flipped=flipped;next._move={from:sq(m[0]),to:sq(m[1])};next._san=sanText;const nextPly=history.length;next._wgePieceReviews=Object.fromEntries(Object.entries(game._wgePieceReviews||{}).filter(([,annotation])=>annotation.expiresAtPly==null||annotation.expiresAtPly>=nextPly));if(m[0]>=0){const fromSquare=sq(m[0]),toSquare=sq(m[1]),carried=next._wgePieceReviews[fromSquare];delete next._wgePieceReviews[fromSquare];delete next._wgePieceReviews[toSquare];if(carried)next._wgePieceReviews[toSquare]=carried;}game=next;if(!isDuck())history.push(game);selected=null;targets=[];pending=null;document.getElementById('promotion').style.display='none';render();if(reviewBefore&&reviewUci)analyzePlayedMove(reviewBefore,gameToFEN(game),reviewUci,game);else requestPositionEvaluation();if(wgeTurn())playWGE();}
+let duckBase=null;function move(m){if(gameEnded())return;const reviewBefore=wgeReviewEl.checked&&variant()==='classic'?gameToFEN(game):null;const reviewUci=reviewBefore?(m[0]<0?'':sq(m[0])+sq(m[1])+(m[2]||'')):'';let sanText=san(game,m),next=apply(game,m);if(isThree()&&check(next)){next.checks=(game.checks||[0,0]).slice();next.checks[game.t===1?0:1]++;}if(isHill()&&game.b[m[0]].toLowerCase()==='k'&&[51,52,67,68].includes(m[1]))next._hillWinner=game.t;if(isDuck()){duckBase=game;next.t=game.t;next.duckPhase=true;next.duck=game.duck??-1;}if(autoFlipEl.checked)flipped=!flipped;next._flipped=flipped;next._move={from:sq(m[0]),to:sq(m[1])};next._san=sanText;const nextPly=history.length;next._wgePieceReviews=Object.fromEntries(Object.entries(game._wgePieceReviews||{}).filter(([,annotation])=>annotation.expiresAtPly==null||annotation.expiresAtPly>=nextPly));if(m[0]>=0){const fromSquare=sq(m[0]),toSquare=sq(m[1]),carried=next._wgePieceReviews[fromSquare];delete next._wgePieceReviews[fromSquare];delete next._wgePieceReviews[toSquare];if(carried)next._wgePieceReviews[toSquare]=carried;}game=next;if(!isDuck())history.push(game);selected=null;targets=[];pending=null;document.getElementById('promotion').style.display='none';render();requestPositionEvaluation();if(reviewBefore&&reviewUci)analyzePlayedMove(reviewBefore,gameToFEN(game),reviewUci,game);if(wgeTurn())playWGE();}
 document.querySelectorAll('.promo').forEach(b=>b.onclick=()=>{if(!pending)return;let m=pending.opts.find(x=>x[2]===b.dataset.piece);if(m)move(m);});
 document.getElementById('claimDraw').onclick=()=>{if(variant()!=='classic'||game._claimedDraw||game.half>=150||!legal(game).length||insufficient(game))return;const count=history.filter(p=>poskey(p)===poskey(game)).length;if(count>=5)return;const reasons=[];if(count>=3)reasons.push('трёхкратное повторение');if(game.half>=100)reasons.push('правило 50 ходов');if(reasons.length){game._claimedDraw=reasons.join(' и ');wgeGameToken++;wgeThinking=false;if(wgeWorker){wgeWorker.terminate();wgeWorker=null;}render();}};
 document.getElementById('undo').onclick=()=>{if(history.length>1){wgeGameToken++;wgeReviewToken++;cancelWgeReviewQueue();wgeThinking=false;if(wgeWorker){wgeWorker.terminate();wgeWorker=null;}history.pop();while(wgeEligible()&&history.length>1&&history[history.length-1].t!== (wgeSideEl.value==='white'?1:-1))history.pop();game=history[history.length-1];flipped=!!game._flipped;selected=null;targets=[];pending=null;positionEvalData=null;render();requestPositionEvaluation();}};
