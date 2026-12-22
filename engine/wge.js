@@ -661,7 +661,9 @@ function inferOpeningRecordFromHistory(current,history=[]) {
     positionConsistent:true,alternatives:[]
   };
   matches.sort((a,b)=>(a.priority??99)-(b.priority??99)||
-    (b.moves?.length||0)-(a.moves?.length||0)||
+    // Prefer the least-specific line that fully explains the observed prefix.
+    // With only 1.e4 Nf6, do not claim a later Alekhine variation's ECO code.
+    (a.moves?.length||0)-(b.moves?.length||0)||
     String(a.name||'').localeCompare(String(b.name||'')));
   const best=matches[0];
   const families=[...new Set(matches.map(line=>line.family||line.name||'other'))];
