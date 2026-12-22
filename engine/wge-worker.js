@@ -33,14 +33,14 @@ export function reviewSearchTiers(options={}) {
   // A move sticker can stay visible for several plies. The UI requests a
   // progressively deeper pass each time the previous pass completes.
   const requestedDepth=Math.max(3,Math.min(20,Number(options.depth)||5));
-  const requestedNodes=Math.max(30000,Math.min(500000,Number(options.maxNodes)||160000));
-  const requestedTime=Math.max(1000,Math.min(10000,Number(options.timeMs)||2800));
+  const requestedNodes=Math.max(30000,Math.min(1750000,Number(options.maxNodes)||560000));
+  const requestedTime=Math.max(1000,Math.min(35000,Number(options.timeMs)||9800));
   return [
     {depth:Math.min(4,requestedDepth),maxDepth:Math.min(4,requestedDepth),
       maxNodes:requestedNodes,timeMs:requestedTime},
     {depth:requestedDepth,maxDepth:requestedDepth,
-      maxNodes:Math.min(750000,Math.round(requestedNodes*1.5)),
-      timeMs:Math.min(15000,Math.round(requestedTime*1.5))}
+      maxNodes:Math.min(2625000,Math.round(requestedNodes*1.5)),
+      timeMs:Math.min(52500,Math.round(requestedTime*1.5))}
   ];
 }
 
@@ -136,7 +136,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   detail+=' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
-      {depth:4,timeMs:Math.min(tiers[0].timeMs,2500),maxNodes:Math.min(tiers[0].maxNodes,90000),useBook:false,fastMode:false,history});
+      {depth:4,timeMs:Math.min(tiers[0].timeMs,8750),maxNodes:Math.min(tiers[0].maxNodes,315000),useBook:false,fastMode:false,history});
     if(sacrifice && sacrifice.label==='brilliant-candidate' &&
        sacrifice.materialLossCp>=300 && sacrifice.sacrificeCp>=300 &&
        sacrifice.searchVsBaselineCp>=-20) {
@@ -152,7 +152,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
     const data=event.data||{};
     if(data.kind==='positionEvaluation') {
       const result=WGE.bestMove(data.fen,{
-        depth:3,maxNodes:35000,timeMs:450,useBook:false,fastMode:true
+        depth:3,maxNodes:122500,timeMs:1575,useBook:false,fastMode:true
       });
       const sideToMove=data.fen.split(' ')[1]==='b'?'b':'w';
       const blackAdvantage=sideToMove==='b'?result.score:-result.score;
