@@ -29,7 +29,11 @@ The WGE API is `WGE.analyzeStrategicGoals(fen, color, previousGoals, updateIndex
 
 ## Search integration boundary
 
-At the root, `bestMove` creates one goal snapshot for the side to move. The snapshot is immutable for that search. Root move ordering may add a small, bounded preference when a move directly supports one of the active goals.
+At the root, `bestMove` creates immutable goal snapshots for both sides. During search:
+
+- Leaf evaluation applies a small, bounded progress delta against the root snapshot. It reuses phase/evaluation profiles already calculated by WGE.
+- Root move ordering may add a small, bounded preference when a move directly supports one of the active goals.
+- The same snapshots are used throughout the search; hypothetical branches never regenerate or mutate real goal memory.
 
 This is deliberately not a strategic override:
 - captures, checks, transposition-table moves, and tactical safety retain stronger ordering signals;
