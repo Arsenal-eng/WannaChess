@@ -646,7 +646,15 @@ function inferOpeningFamilyFromHistory(current,history=[]) {
     else if(shared===bestLength&&best&&line.priority<best.priority)best=line;
   }
   if(!best)return 'other';
-  return best.family||best.name||'other';
+  const family=best.family||best.name||'other';
+  // Dataset family labels are compact taxonomy names; expose stable chess names to callers.
+  if(family==='Alekhine')return 'Alekhine Defense';
+  if(family==='Sicilian')return 'Sicilian Defense';
+  if(family==='Scandinavian')return 'Scandinavian Defense';
+  if(family==='Dutch')return 'Dutch Defense';
+  if(family==='French')return 'French Defense';
+  if(family==='Caro-Kann')return 'Caro-Kann Defense';
+  return family;
 }
 function analyzeKnightDeployment(fen,color=null,history=[]) {
   const original=typeof fen==='string'?position(fen):clone(fen);
