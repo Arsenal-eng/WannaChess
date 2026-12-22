@@ -3102,12 +3102,9 @@ function strategicGoalMoveOrderBonus(before,move,after,ctx) {
       matched=(toFile>=2&&toFile<=5&&(side==='w'?toRow<=4:toRow>=3))&&
         middlegamePlanProfile(after,side).pieces.some(item=>item.square===sqName(move.to)&&item.outpost);
     else if(goal.type==='activate-rooks'&&piece==='r') {
-      let ownPawnOnFile=false,enemyPawnOnFile=false;
-      for(let row=0;row<8;row++) {
-        const pc=before.board[row*16+toFile];
-        if(pc===(side==='w'?'P':'p'))ownPawnOnFile=true;
-        if(pc===(side==='w'?'p':'P'))enemyPawnOnFile=true;
-      }
+      let ownPawnOnFile=false;
+      for(let row=0;row<8;row++)
+        if(before.board[row*16+toFile]===(side==='w'?'P':'p'))ownPawnOnFile=true;
       matched=!ownPawnOnFile;
     } else if(goal.type==='gain-space')
       matched=(piece==='p'&&(side==='w'?toRow<=3:toRow>=4))||
