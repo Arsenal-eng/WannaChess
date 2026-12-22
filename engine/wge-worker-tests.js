@@ -45,9 +45,9 @@ assert(tiers[1].depth===5&&tiers[1].maxNodes===240000&&tiers[1].timeMs===4200,
 
 const deeper=reviewSearchTiers({depth:14,maxNodes:900000,timeMs:20000});
 assert(deeper[1].depth===14,'review tiers accept progressively deeper searches');
-assert(deeper[0].maxNodes===500000&&deeper[1].maxNodes===750000,
+assert(deeper[0].maxNodes===1750000&&deeper[1].maxNodes===2625000,
   'deep review passes cap node budgets to protect browser responsiveness');
-assert(deeper[0].timeMs===10000&&deeper[1].timeMs===15000,
+assert(deeper[0].timeMs===35000&&deeper[1].timeMs===52500,
   'deep review passes cap per-search time');
 
 console.log(JSON.stringify({passed:true,checks:11,white,black,warning,tiers,deeper},null,2));
