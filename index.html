@@ -875,6 +875,46 @@ function analyzePlayedMove(beforeFen,afterFen,uci,state){
   render();
   queueMicrotask(drainWgeReviewQueue);
 }
+let boardDrag=null, suppressBoardClick=false;
+function boardSquareAt(x,y){
+ const el=document.elementFromPoint(x,y);
+ const square=el&&el.closest?el.closest('.square'):null;
+ return square&&boardEl.contains(square)?square.dataset.square:null;
+}
+boardEl.addEventListener('pointerdown',event=>{
+ if(event.pointerType!=='mouse'||planModeEl.checked||event.button!==0||gameEnded()||pending||wgeThinking||wgeTurn())return;
+ const square=event.target.closest&&event.target.closest('.square');
+ if(!square)return;
+ const from=square.dataset.square,piece=game.b[idx(from)];
+ if(!piece||piece==='.'||side(piece)!==game.t)return;
+ boardDrag={pointerId:event.pointerId,from,startX:event.clientX,startY:event.clientY,dragging:false};
+});
+boardEl.addEventListener('pointermove',event=>{
+ if(!boardDrag||event.pointerId!==boardDrag.pointerId)return;
+ if(Math.hypot(event.clientX-boardDrag.startX,event.clientY-boardDrag.startY)>6)boardDrag.dragging=true;
+});
+boardEl.addEventListener('pointerup',event=>{
+ if(!boardDrag||event.pointerId!==boardDrag.pointerId)return;
+ const drag=boardDrag;boardDrag=null;
+ if(!drag.dragging)return;
+ suppressBoardClick=true;
+ const to=boardSquareAt(event.clientX,event.clientY);
+ if(!to||to===drag.from)return;
+ const options=legal(game).filter(m=>m[0]===idx(drag.from)&&m[1]===idx(to));
+ if(!options.length)return;
+ if(options.length>1&&options[0][2]){
+  pending={opts:options,from:drag.from,to};
+  document.getElementById('promotion').style.display='grid';
+  return;
+ }
+ move(options[0]);
+});
+boardEl.addEventListener('pointercancel',()=>{boardDrag=null;});
+boardEl.addEventListener('click',event=>{
+ if(!suppressBoardClick)return;
+ suppressBoardClick=false;
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+},true);
 function click(s){if(gameEnded()||pending||wgeThinking||wgeTurn())return;if(isCrazy()&&selectedPocket){const m=legal(game).find(m=>m[0]===-1&&m[1]===idx(s)&&m[2]===selectedPocket);if(m){selectedPocket=null;move(m);return;}}if(isDuck()&&game.duckPhase){let q=idx(s);if(game.b[q]==='.'&&q!==game.duck){game.duck=q;game.duckPhase=false;game.t=-duckBase.t;game._san=(game._san||'')+' · утка '+s;game._flipped=flipped;history.push(game);duckBase=null;render();}return;}let p=game.b[idx(s)];if(selected){let opts=legal(game).filter(m=>m[0]===idx(selected)&&m[1]===idx(s));if(opts.length){if(opts.length>1&&opts[0][2]){pending={opts,from:selected,to:s};document.getElementById('promotion').style.display='grid';return;}move(opts[0]);return;}}if(p!=='.'&&side(p)===game.t){selected=s;targets=legal(game).filter(m=>m[0]===idx(s)).map(m=>sq(m[1]));}else{selected=null;targets=[];}render();}
 let duckBase=null;function move(m){if(gameEnded())return;const reviewBefore=wgeReviewEl.checked&&variant()==='classic'?gameToFEN(game):null;const reviewUci=reviewBefore?(m[0]<0?'':sq(m[0])+sq(m[1])+(m[2]||'')):'';let sanText=san(game,m),next=apply(game,m);if(isThree()&&check(next)){next.checks=(game.checks||[0,0]).slice();next.checks[game.t===1?0:1]++;}if(isHill()&&game.b[m[0]].toLowerCase()==='k'&&[51,52,67,68].includes(m[1]))next._hillWinner=game.t;if(isDuck()){duckBase=game;next.t=game.t;next.duckPhase=true;next.duck=game.duck??-1;}if(autoFlipEl.checked)flipped=!flipped;next._flipped=flipped;next._move={from:sq(m[0]),to:sq(m[1])};next._san=sanText;const nextPly=history.length;next._wgePieceReviews=Object.fromEntries(Object.entries(game._wgePieceReviews||{}).filter(([,annotation])=>annotation.expiresAtPly==null||annotation.expiresAtPly>=nextPly));if(m[0]>=0){const fromSquare=sq(m[0]),toSquare=sq(m[1]),carried=next._wgePieceReviews[fromSquare];delete next._wgePieceReviews[fromSquare];delete next._wgePieceReviews[toSquare];if(carried)next._wgePieceReviews[toSquare]=carried;}game=next;if(!isDuck())history.push(game);selected=null;targets=[];pending=null;document.getElementById('promotion').style.display='none';render();requestPositionEvaluation();if(reviewBefore&&reviewUci)analyzePlayedMove(reviewBefore,gameToFEN(game),reviewUci,game);if(wgeTurn())playWGE();}
 document.querySelectorAll('.promo').forEach(b=>b.onclick=()=>{if(!pending)return;let m=pending.opts.find(x=>x[2]===b.dataset.piece);if(m)move(m);});
