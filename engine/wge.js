@@ -623,39 +623,74 @@ function analyzeMinorPieceComparison(fen) {
       whiteKnightVsBishop: white.knightScore-white.bishopScore,
       blackKnightVsBishop:black.knightScore-black.bishopScore}};
 }
-function inferOpeningFamilyFromHistory(current,history=[]) {
-  if(!Array.isArray(history)||history.length<2)return 'unknown';
+function inferOpeningRecordFromHistory(current,history=[]) {
+  if(!Array.isArray(history)||history.length<2)return {
+    eco:null,family:'unknown',name:null,matchedPlies:0,confidence:0,
+    source:'insufficient-history',positionPhase:strategicPhaseProfile(current).phase,
+    positionConsistent:false,alternatives:[]
+  };
   const positions=[];
   for(const item of history){try{positions.push(typeof item==='string'?position(item):clone(item));}catch{}}
   if(!positions.length||!samePositionIdentity(positions[positions.length-1],current))positions.push(clone(current));
   const moves=[];
   for(let i=0;i<positions.length-1;i++){
     const from=positions[i],to=positions[i+1],target=bookKey(to);
+    if(from.turn===to.turn)continue;
     const move=legal(from).find(candidate=>bookKey(make(from,candidate))===target);
     if(move)moves.push(uci(move));
   }
-  if(moves.length<2)return 'unknown';
-  let best=null,bestLength=0;
+  if(moves.length<2)return {
+    eco:null,family:'unknown',name:null,matchedPlies:moves.length,confidence:0,
+    source:'insufficient-legal-history',positionPhase:strategicPhaseProfile(current).phase,
+    positionConsistent:false,alternatives:[]
+  };
+  let bestLength=0;
+  const matches=[];
   for(const line of OPENING_LINES) {
     const lineMoves=line.moves||[];
     const shared=Math.min(moves.length,lineMoves.length);
     let matched=0;
     while(matched<shared&&moves[matched]===lineMoves[matched])matched++;
-    // A named line is useful only when the complete shorter sequence matches.
     if(matched!==shared||shared<2||shared<bestLength)continue;
-    if(shared>bestLength){best=line;bestLength=shared;}
-    else if(shared===bestLength&&best&&line.priority<best.priority)best=line;
+    if(shared>bestLength){bestLength=shared;matches.length=0;}
+    matches.push(line);
   }
-  if(!best)return 'other';
+  if(!matches.length)return {
+    eco:null,family:'other',name:null,matchedPlies:0,confidence:0.15,
+    source:'legal-history-no-catalog-match',positionPhase:strategicPhaseProfile(current).phase,
+    positionConsistent:true,alternatives:[]
+  };
+  matches.sort((a,b)=>(a.priority??99)-(b.priority??99)||
+    (b.moves?.length||0)-(a.moves?.length||0)||
+    String(a.name||'').localeCompare(String(b.name||'')));
+  const best=matches[0];
+  const families=[...new Set(matches.map(line=>line.family||line.name||'other'))];
   const family=best.family||best.name||'other';
-  // Dataset family labels are compact taxonomy names; expose stable chess names to callers.
-  if(family==='Alekhine')return 'Alekhine Defense';
-  if(family==='Sicilian')return 'Sicilian Defense';
-  if(family==='Scandinavian')return 'Scandinavian Defense';
-  if(family==='Dutch')return 'Dutch Defense';
-  if(family==='French')return 'French Defense';
-  if(family==='Caro-Kann')return 'Caro-Kann Defense';
-  return family;
+  const positionPhase=strategicPhaseProfile(current).phase;
+  const exactLine=moves.length===best.moves.length;
+  const depthConfidence=bestLength>=8?0.98:bestLength>=6?0.93:bestLength>=4?0.86:0.76;
+  const ambiguityPenalty=families.length>1?Math.min(0.25,(families.length-1)*0.04):0;
+  const phaseAdjustment=positionPhase==='opening'?0.02:positionPhase==='endgame'?-0.08:0;
+  const confidence=Math.max(0.35,Math.min(0.99,depthConfidence+(exactLine?0.01:0)+phaseAdjustment-ambiguityPenalty));
+  return {
+    eco:best.eco||null,
+    family:family==='Alekhine'?'Alekhine Defense':
+      family==='Sicilian'?'Sicilian Defense':
+      family==='Scandinavian'?'Scandinavian Defense':
+      family==='Dutch'?'Dutch Defense':
+      family==='French'?'French Defense':
+      family==='Caro-Kann'?'Caro-Kann Defense':family,
+    name:best.name||family,
+    matchedPlies:bestLength,
+    confidence:Math.round(confidence*1000)/1000,
+    source:best.eco?'eco+uci-history+position':'uci-history+position',
+    positionPhase,positionConsistent:true,
+    alternatives:matches.slice(0,8).map(line=>({eco:line.eco||null,
+      family:line.family||line.name||'other',name:line.name||null}))
+  };
+}
+function inferOpeningFamilyFromHistory(current,history=[]) {
+  return inferOpeningRecordFromHistory(current,history).family;
 }
 function analyzeKnightDeployment(fen,color=null,history=[]) {
   const original=typeof fen==='string'?position(fen):clone(fen);
@@ -3599,7 +3634,7 @@ function bookKey(p) {
   return toFEN(p).split(' ').slice(0,4).join(' ');
 }
 // Import 2,357 named black repertoire lines from the CC0 Lichess opening dataset.
-OPENING_LINES.push(...BLACK_OPENING_LINES.map(line=>({priority:line.family==='Sicilian'?0:2,family:line.family,name:line.name,moves:line.moves,trusted:true})));
+OPENING_LINES.push(...BLACK_OPENING_LINES.map(line=>({priority:line.family==='Sicilian'?0:2,eco:line.eco,family:line.family,name:line.name,moves:line.moves,trusted:true})));
 const OPENING_BOOK = new Map();
 for(const line of OPENING_LINES) {
   let p=position(START_FEN);
@@ -3981,6 +4016,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
   },
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   analyzeStrategicPhase:fen=>strategicPhaseProfile(typeof fen==='string'?position(fen):clone(fen)),
+  analyzeOpeningRecognition:(fen,history=[])=>inferOpeningRecordFromHistory(typeof fen==='string'?position(fen):clone(fen),history),
   analyzeStrategicGoals:(fen,color=null,previousGoals=[],updateIndex=0)=>analyzeStrategicGoals(fen,color,previousGoals,updateIndex),
   analyzeOpeningPlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {active:isOpeningPhase(p),white:openingPlanProfile(p,'w'),black:openingPlanProfile(p,'b')};},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
