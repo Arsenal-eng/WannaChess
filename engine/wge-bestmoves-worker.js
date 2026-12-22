@@ -19,11 +19,11 @@ self.onmessage=async event=>{
     const legal=WGE.legalMoves(fen).map(item=>item.uci).filter(Boolean);
     if(!legal.length){self.postMessage({type:'done',result:null});return;}
     let latest=null;
-    for(let depth=1;depth<=12;depth++){
+    for(let depth=1;;depth++){
       if(token!==activeToken)return;
-      const maxNodes=Math.min(700000,Math.max(30000,depth*depth*4500));
-      const timeMs=Math.min(6000,Math.max(350,depth*420));
-      const options={depth,maxDepth:depth,maxNodes,timeMs,useBook:false,fastMode:false};
+      // This position owns the worker until the UI terminates it on the next ply.
+      const options={depth,maxDepth:depth,maxNodes:Infinity,timeMs:Infinity,
+        useBook:false,fastMode:false};
       const best=WGE.bestMove(fen,options);
       if(token!==activeToken)return;
       let second=null;
