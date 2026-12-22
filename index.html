@@ -291,7 +291,7 @@ async function playWGE(){
   }
 }
 
-let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaSfWorker=null,arenaSfReady=false,arenaSfReadyPromise=null,arenaSfWaiters=[],arenaSfLastNodes=0,arenaSfLastLine='',arenaSfLastScoreCp=null,arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0,arenaMode='wge';
+let arenaActive=false,arenaPaused=false,arenaWorker=null,arenaSfWorker=null,arenaSfReady=false,arenaSfReadyPromise=null,arenaSfWaiters=[],arenaSfLastNodes=0,arenaSfLastLine='',arenaSfLastScoreCp=null,arenaMoves=[],arenaNodes=0,arenaPly=0,arenaToken=0,arenaMode='wge',arenaStrategicGoalMemory=[];
 const arenaStatsEl=document.getElementById('arenaStats'),arenaLogEl=document.getElementById('arenaLog');
 function arenaResult(){
  const ms=legal(game);
@@ -430,7 +430,7 @@ async function arenaRequest(){
     };
     worker.onerror=e=>reject(new Error(e.message||'Ошибка Worker'));
     const options=wgeFullDepthOptions(document.getElementById('arenaDepth').value,
-      arenaMoves.map(item=>item.fen));
+      arenaMoves.map(item=>item.fen),arenaStrategicGoalMemory);
     worker.postMessage({fen:gameToFEN(position),options});
    });
    worker.terminate();if(arenaWorker===worker)arenaWorker=null;
@@ -443,6 +443,7 @@ async function arenaRequest(){
   }
  }
  if(token!==arenaToken||!arenaActive||game!==position)return;
+ if(!useStockfish&&Array.isArray(result?.strategicGoalMemory))arenaStrategicGoalMemory=result.strategicGoalMemory;
  if(useStockfish&&claimable&&Number.isFinite(result?.scoreCp)&&result.scoreCp<=0){arenaFinish('Stockfish заявила ничью по доступному правилу.');return;}
  if(!useStockfish&&result?.claimDraw?.length){arenaFinish('WGE заявила ничью: '+result.claimDraw.join(', ')+'.');return;}
  if(!result||!result.move){arenaFinish((useStockfish?'Stockfish':'WGE')+' не вернул ход.');return;}
@@ -460,7 +461,7 @@ document.getElementById('arenaStart').onclick=()=>{
  if(arenaPaused){arenaPaused=false;arenaActive=true;arenaToken++;arenaRender();arenaRequest();return;}
  if(variant()!=='classic'){document.getElementById('variant').value='classic';wgeOnEl.checked=false;wgeOnEl.disabled=false;wgeSideEl.disabled=true;}
  if(wgeOnEl.checked){wgeOnEl.checked=false;wgeSideEl.disabled=true;}
- arenaToken++;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaPaused=false;arenaActive=true;arenaMode=document.getElementById('arenaOpponent').value;
+ arenaToken++;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaStrategicGoalMemory=[];arenaPaused=false;arenaActive=true;arenaMode=document.getElementById('arenaOpponent').value;
  init();arenaRender();arenaRequest();
 };
 document.getElementById('arenaOpponent').onchange=()=>{if(!arenaMoves.length&&!arenaActive&&!arenaPaused){arenaMode=document.getElementById('arenaOpponent').value;arenaRender();}};
@@ -469,7 +470,7 @@ document.getElementById('arenaPause').onclick=()=>{
  arenaPaused=true;arenaActive=false;arenaToken++;arenaStopAllWorkers();arenaRender();
 };
 document.getElementById('arenaReset').onclick=()=>{
- arenaToken++;arenaActive=false;arenaPaused=false;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaMode=document.getElementById('arenaOpponent').value;document.getElementById('arenaOpponent').disabled=false;init();arenaRender();
+ arenaToken++;arenaActive=false;arenaPaused=false;arenaStopAllWorkers();arenaMoves=[];arenaNodes=0;arenaPly=0;arenaStrategicGoalMemory=[];arenaMode=document.getElementById('arenaOpponent').value;document.getElementById('arenaOpponent').disabled=false;init();arenaRender();
 };
 document.getElementById('arenaPgn').onclick=()=>{
  // Never export an unchecked move list. Replay every stored UCI from the initial
