@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { WGE } from './wge.js';
+import {
+  generateStrategicGoalCandidates,
+  reconcileStrategicGoalMemory,
+  createStrategicSearchContext
+} from './strategic-goals.js';
+
+const opening=generateStrategicGoalCandidates({
+  phase:'opening',side:'w',
+  signals:{undevelopedMinors:4,centralPawns:0,kingCastled:false,castlingRights:true}
+});
+assert.ok(opening.length>=3,'opening profile should produce several useful goals');
+assert.ok(opening.some(goal=>goal.type==='develop-minors'));
+assert.ok(opening.some(goal=>goal.type==='contest-center'));
+assert.ok(opening.some(goal=>goal.type==='castle-king'));
+
+const endgame=generateStrategicGoalCandidates({
+  phase:'endgame',side:'w',
+  signals:{passedPawns:1,passedPawnProgress:0.5,kingActivity:4,pawnMajority:2}
+});
+assert.ok(endgame.some(goal=>goal.type==='advance-passed-pawn'));
+assert.ok(endgame.some(goal=>goal.type==='activate-king'));
+assert.ok(endgame.some(goal=>goal.type==='create-passer'));
+
+const emergency=generateStrategicGoalCandidates({
+  phase:'endgame',side:'w',emergency:true,
+  signals:{passedPawns:1,kingActivity:0}
+});
+assert.equal(emergency[0].type,'king-in-check');
+assert.equal(emergency[0].priority,100);
+
+const initial=WGE.analyzeStrategicGoals(WGE.startFEN,'w');
+assert.equal(initial.phase,'opening');
+assert.ok(initial.bySide.w.candidates.length>0);
+assert.ok(initial.bySide.w.searchContext.primary);
+assert.ok(initial.bySide.w.searchContext.secondary.length<=3);
+assert.ok(Object.isFrozen(initial.bySide.w.searchContext));
+assert.ok(Object.isFrozen(initial.bySide.w.searchContext.secondary));
+
+const first=initial.bySide.w.goals;
+const repeated=reconcileStrategicGoalMemory(first,first.map(goal=>({...goal,progress:Math.max(0,(goal.progress||0)-0.25)})),{updateIndex:1});
+assert.deepEqual(repeated.map(goal=>goal.id).sort(),first.map(goal=>goal.id).sort());
+for(const goal of repeated) {
+  const prior=first.find(item=>item.id===goal.id);
+  assert.ok(goal.progress>=prior.progress,'goal progress must not regress during ordinary refresh');
+}
+
+const stale=reconcileStrategicGoalMemory(first,[],{updateIndex:2,maxStaleUpdates:2});
+assert.ok(stale.every(goal=>goal.status==='dormant'));
+const expired=reconcileStrategicGoalMemory(stale,[],{updateIndex:3,maxStaleUpdates:1});
+assert.equal(expired.length,0,'stale goals should expire after the configured grace period');
+
+const context=createStrategicSearchContext(emergency,{updateIndex:7});
+assert.equal(context.primary.type,'king-in-check');
+assert.ok(Object.isFrozen(context.primary));
+assert.throws(()=>{context.primary.priority=1;},TypeError);
+
+console.log('SGE foundation tests passed:',{
+  openingGoals:opening.length,
+  endgameGoals:endgame.length,
+  emergencyPriority:context.primary.priority,
+  integratedOpeningGoals:initial.bySide.w.candidates.length
+});
