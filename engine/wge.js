@@ -821,7 +821,7 @@ function legalTacticalSafetyProfile(p,side,pinMaps=null) {
   return {side,risk,vulnerable,overloadedDefenders,pseudoOnlyAttacks};
 }
 
-function evaluate(p) {
+function evaluate(p,strategicGoalContexts=null) {
   if(insufficientMaterial(p))return 0;
   let score=0;
   const phaseInfo=gamePhase(p), phase=phaseInfo.phase, endgameWeight=(24-phase)/24;
@@ -1048,8 +1048,9 @@ function evaluate(p) {
   // passers, escort distance and king blockades. Scaled out in middlegames.
   // Endgame planning is expensive and has no influence in a full-material
   // opening. Skip the profile entirely until its phase-scaled weight matters.
+  let endgamePlans=null;
   if(phase<=18) {
-    const endgamePlans={w:endgamePlanProfile(p,'w'),b:endgamePlanProfile(p,'b')};
+    endgamePlans={w:endgamePlanProfile(p,'w'),b:endgamePlanProfile(p,'b')};
     for(const c of ['w','b']) score+=(c==='w'?1:-1)*endgamePlans[c].score*endgameWeight*0.8;
   }
   // Rooks and queens gain value from files cleared of friendly pawns.
@@ -1110,6 +1111,41 @@ function evaluate(p) {
     let pressure=0;
     for(const m of pseudo(p,true)) if(Math.abs((m.to&7)-(k&7))<=2 && Math.abs((m.to>>4)-(k>>4))<=2) pressure+=3;
     score+=(side==='w'?1:-1)*Math.min(18,pressure)*phase/24;
+  }
+  // Goal-conditioned evaluation is deliberately small. It rewards progress
+  // against the immutable root snapshot, but cannot outweigh material or tactics.
+  if(strategicGoalContexts) {
+    for(const side of ['w','b']) {
+      const context=strategicGoalContexts[side];
+      if(!context)continue;
+      const goals=[context.primary,...(context.secondary||[])].filter(Boolean);
+      const sign=side==='w'?1:-1;
+      const king=kingSquare(p,side),homeRank=side==='w'?7:0;
+      const castled=king>=0&&(king>>4)===homeRank&&((king&7)===2||(king&7)===6);
+      for(const goal of goals) {
+        let progress=goal.progress||0;
+        if(goal.type==='develop-minors')progress=developed[side]/4;
+        else if(goal.type==='contest-center')progress=centralPawns[side].length/2;
+        else if(goal.type==='castle-king')progress=castled?1:0;
+        else if(goal.type==='occupy-outpost')progress=Math.min(1,(plans[side].outposts||0)/22);
+        else if(goal.type==='activate-rooks')progress=Math.min(1,
+          plans[side].rooks?plans[side].openRookFiles/plans[side].rooks:0);
+        else if(goal.type==='improve-center-control')progress=Math.min(1,plans[side].centerControl/3);
+        else if(goal.type==='gain-space')progress=Math.min(1,plans[side].space/4);
+        else if(goal.type==='advance-passed-pawn'&&endgamePlans) {
+          const squares=endgamePlans[side].passedPawns;
+          const advances=squares.map(square=>side==='w'?Number(square[1])-1:8-Number(square[1]));
+          progress=advances.length?Math.min(1,advances.reduce((sum,value)=>sum+value,0)/(advances.length*6)):0;
+        } else if(goal.type==='activate-king'&&endgamePlans)
+          progress=Math.max(0,Math.min(1,endgamePlans[side].kingActivity/12));
+        else if(goal.type==='create-passer'&&endgamePlans)
+          progress=Math.min(1,endgamePlans[side].passedPawns.length/2);
+        else if(goal.type==='queen-retreat-tempo'||goal.type==='king-in-check')continue;
+        const delta=Math.max(-1,Math.min(1,progress-(goal.progress||0)));
+        const weight=4+(goal.priority||50)*0.06;
+        score+=sign*delta*weight;
+      }
+    }
   }
   return p.turn==='w'?score:-score;
 }
@@ -1275,7 +1311,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   if(!allLegal.length)return checked?-MATE+absolutePly:0;
   if(insufficientMaterial(p)||p.half>=150)return 0;
   const canClaimFifty=p.half>=100;
-  const stand=evaluate(p);
+  const stand=evaluate(p,ctx?.strategicGoalContexts);
   if(canClaimFifty)alpha=Math.max(alpha,0);
   if(!checked){
     const baseline=canClaimFifty?Math.max(0,stand):stand;
@@ -1299,7 +1335,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     let best=canClaimFifty?0:-Infinity;
     for(const m of allLegal) {
       const child=make(p,m), replies=legal(child);
-      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child);
+      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child,ctx?.strategicGoalContexts);
       best=Math.max(best,score);
     }
     return best;
@@ -3787,7 +3823,7 @@ function principalVariation(positionState,tt,maxPlies=64) {
   }
   return {line,checkmate:false};
 }
-function emergencyRootChoice(p,moves) {
+function emergencyRootChoice(p,moves,strategicGoalContexts=null) {
   // A bounded fallback guarantees a legal response if search is interrupted
   // before completing depth one. Keep its score in the root-side perspective
   // and apply only cheap, fully verified tactical motifs.
@@ -3796,7 +3832,7 @@ function emergencyRootChoice(p,moves) {
   const diagnostics=[];
   for(const move of candidates) {
     const child=make(p,move);
-    const searchScore=-evaluate(child);
+    const searchScore=-evaluate(child,strategicGoalContexts);
     let score=searchScore;
     const openingTrap=damianoTrapAudit(p,move,child);
     if(openingTrap)score-=openingTrap.penaltyCp;
@@ -3816,7 +3852,8 @@ function bestMove(fen=START_FEN, options={}) {
   const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||560000),deadline:Date.now()+Math.max(250,options.timeMs||12250),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const goalAnalysis=analyzeStrategicGoals(p,null,options.strategicGoals||[],options.goalUpdateIndex||0);
-  ctx.strategicGoalContext=goalAnalysis.bySide[p.turn].searchContext;
+  ctx.strategicGoalContexts={w:goalAnalysis.bySide.w.searchContext,b:goalAnalysis.bySide.b.searchContext};
+  ctx.strategicGoalContext=ctx.strategicGoalContexts[p.turn];
   ctx.strategicGoalDiagnostics=new Map();
   ctx.strategicGoalBonusCache=new Map();
   const tt=new Map();
@@ -3910,7 +3947,7 @@ function bestMove(fen=START_FEN, options={}) {
       best=ctx.partialRootBest.move;score=ctx.partialRootBest.score;
       fallbackSource='partial-root-search';
     } else {
-      const emergencyChoice=emergencyRootChoice(p,allowedMoves);
+      const emergencyChoice=emergencyRootChoice(p,allowedMoves,ctx.strategicGoalContexts);
       best=emergencyChoice.move;score=emergencyChoice.score;
       for(const item of emergencyChoice.diagnostics||[]) {
         if(item.openingTrap)ctx.rootOpeningTrapDiagnostics.set(item.move,item.openingTrap);
