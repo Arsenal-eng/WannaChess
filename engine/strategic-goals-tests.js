@@ -53,6 +53,7 @@ const goalConditionedEvaluation=WGE.evaluate(developedPosition,{
   w:initial.bySide.w.evaluationTargets,
   b:WGE.analyzeStrategicGoals(WGE.startFEN,'b').bySide.b.evaluationTargets
 });
+console.log('SGE evaluation diagnostic:',{turn:developedPosition.turn,neutralEvaluation,goalConditionedEvaluation,whiteGoals:initial.bySide.w.goals.map(goal=>({type:goal.type,progress:goal.progress})),whiteTargets:initial.bySide.w.evaluationTargets});
 assert.ok(goalConditionedEvaluation<neutralEvaluation,
   'goal-conditioned evaluation should reward progress for the root side without changing tactical rules');
 
