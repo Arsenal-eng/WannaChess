@@ -65,11 +65,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const provisional=(detail,extra={})=>({kind:'provisional',lossCp:0,...diagnostics,...extra,
     detail:'Предварительно: '+detail+formatTacticalAlerts(newlyHanging)});
 
-  // Match the live game search mode and first-tier budget exactly. The
-  // review must not disable safety/tactical ordering that was active in play.
-  // Respect the budget supplied by the UI. The old hard-coded 8.5/10.5s
-  // tiers silently ignored the caller's 2.8s/160k budget and could pile up
-  // expensive workers while the engine was already thinking.
+  // Match live play's full-depth policy. Both candidates are searched to the
+  // requested completed depth; the UI terminates this worker on the next ply.
   const tiers=reviewSearchTiers(options);
   const history=Array.isArray(options.history)?options.history:[];
   let best=null, played=null, tierUsed=0;
@@ -127,7 +124,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   let detail='Потеря относительно лучшего найденного хода: '+(lossCp/100).toFixed(2)+' пешки. Лучший вариант WGE: '+best.move+'.';
   if(newlyHanging.length)detail+=' DIS: ход оставляет под легальным ударом новые фигуры: '+newlyHanging.map(piece=>piece.piece.toUpperCase()+' на '+piece.square).join(', ')+'.';
   if(preliminaryCaptureProof)detail+=' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.';
-  detail+=' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'; этап: '+tierUsed+'/2.';
+  detail+=' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
       {depth:4,maxDepth:4,timeMs:Infinity,maxNodes:Infinity,useBook:false,fastMode:false,history});
