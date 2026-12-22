@@ -14,7 +14,6 @@ const delayed=WGE.analyzeStrategicPhase(delayedStart);
 const middle=WGE.analyzeStrategicPhase(developed);
 const endgame=WGE.analyzeStrategicPhase(bareKings);
 
-console.log('Strategic phase samples:',JSON.stringify({opening,delayed,middle,endgame}));
 
 assert(opening.phase==='opening','initial position should be opening');
 assert(delayed.phase==='opening','move counters must not force the opening to end');
