@@ -287,11 +287,7 @@ async function playWGE(){
   }catch(error){
     if(worker){worker.terminate();if(wgeWorker===worker)wgeWorker=null;worker=null;}
     if(token===wgeGameToken&&game===position&&wgeEligible()){
-      try{
-        throw new Error('Основной Worker недоступен: '+(error&&error.message?error.message:String(error)));
-      }catch(fallbackError){
-        if(token===wgeGameToken)wgeErrorMessage='Ошибка WGE: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError));
-      }
+      wgeErrorMessage='Ошибка WGE Worker: '+(error&&error.message?error.message:String(error));
     }
   }finally{
     if(worker)worker.terminate();
