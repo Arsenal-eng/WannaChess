@@ -19,11 +19,11 @@ const TEACHER_LIBRARY_PATH = new URL('./training/teacher-library.json', import.m
 const STOCKFISH_MATCH_HISTORY_PATH = new URL('./training/stockfish-match-history.json', import.meta.url);
 const GAMES_PER_RUN = 10;
 const MAX_PLIES = TRAINING_MAX_PLIES;
-const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 35000, timeMs: 350, useBook: false, fastMode: true, allowClaimDraw: true };
+const SEARCH = { depth: 3, maxDepth: 3, maxNodes: 122500, timeMs: 1225, useBook: false, fastMode: true, allowClaimDraw: true };
 // Give tactical exams enough wall-clock time to complete at least a two-ply
 // comparison. The exam records the actual completed depth when depth three
 // cannot be reached, rather than pretending a one-ply result is conclusive.
-const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 100000, timeMs: 5000, useBook: false, fastMode: true };
+const REVIEW_SEARCH = { depth: 3, maxDepth: 3, maxNodes: 350000, timeMs: 17500, useBook: false, fastMode: true };
 const STOCKFISH_REVIEWS_PER_RUN = 32;
 const STOCKFISH_DEPTH = 13;
 
@@ -100,7 +100,7 @@ function playGame(gameNo,candidate,champion,candidateId){
       }
       // A search that times out before completing depth 1 is not a draw.
       // Retry a bounded one-ply search; if that also fails, abort the batch.
-      move=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true,allowClaimDraw:true,history});
+      move=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:175000,timeMs:5250,useBook:false,fastMode:true,allowClaimDraw:true,history});
       if(move.claimDraw)return finish('draw','claimed-'+move.claimDraw.join('+'));
       if(!move.move)throw new Error('WGE search failed to produce a legal move after retry: '+fen);
       fallbackMoves++;
@@ -276,7 +276,7 @@ async function playStockfishMatchGame(gameNo,candidate,teacher) {
       if(result.claimDraw)return finish('draw','wge-claimed-'+result.claimDraw.join('+'));
       move=result.move;
       if(!move){
-        result=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:50000,timeMs:1500,useBook:false,fastMode:true,allowClaimDraw:true,history});
+        result=WGE.bestMove(fen,{depth:1,maxDepth:1,maxNodes:175000,timeMs:5250,useBook:false,fastMode:true,allowClaimDraw:true,history});
         if(result.claimDraw)return finish('draw','wge-claimed-'+result.claimDraw.join('+'));
         move=result.move;
         if(!move)throw new Error('WGE failed to move in Stockfish match at '+fen);
