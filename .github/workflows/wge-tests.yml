@@ -55,6 +55,8 @@ jobs:
         run: node engine/strategic-phase-tests.js
       - name: Test tactical curriculum exam accounting
         run: node engine/training-curriculum-tests.js
+      - name: Test strategic goal generation and immutable search context
+        run: node engine/strategic-goals-tests.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
       - name: Run bounded search benchmark (normal mode, 8 positions)
