@@ -1,0 +1,47 @@
+# OSP / SGE architecture foundation
+
+## Opening Strategy Profile (OSP)
+
+Opening recognition combines three evidence sources:
+
+1. Legal move history reconstructed from consecutive FEN positions.
+2. ECO and named-line metadata from the CC0 Lichess opening catalogue.
+3. The current position's dynamically detected phase.
+
+The recognizer returns an explicit record through `WGE.analyzeOpeningRecognition(fen, history)`:
+- `eco`, `family`, and `name`;
+- `matchedPlies` and a bounded confidence estimate;
+- `source`, `positionPhase`, and `positionConsistent`;
+- a small list of ambiguous catalogue alternatives.
+
+A short observed prefix must not be assigned a more specific ECO variation than the moves justify. When multiple catalogue lines share the observed prefix, the least-specific matching line is preferred.
+
+## Strategic Goal Engine (SGE)
+
+`engine/strategic-goals.js` is a pure module. It does not inspect or mutate board state. WGE supplies phase-specific signals, while SGE:
+- generates candidate goals for opening, middlegame, and endgame;
+- assigns priority, confidence, progress, evidence, and dependencies;
+- reconciles candidates with caller-owned per-game goal memory;
+- marks temporarily missing goals dormant and expires them after a grace period;
+- creates an immutable search-context snapshot with one primary and up to three secondary goals.
+
+The WGE API is `WGE.analyzeStrategicGoals(fen, color, previousGoals, updateIndex)`. The returned `goals` can be passed back as `options.strategicGoals` on a later `bestMove` call. Callers should retain this memory for one game and discard it when a new game begins.
+
+## Search integration boundary
+
+At the root, `bestMove` creates one goal snapshot for the side to move. The snapshot is immutable for that search. Root move ordering may add a small, bounded preference when a move directly supports one of the active goals.
+
+This is deliberately not a strategic override:
+- captures, checks, transposition-table moves, and tactical safety retain stronger ordering signals;
+- Alpha-Beta and Quiescence remain responsible for tactical truth;
+- speculative branches do not update the real goal memory;
+- the search does not regenerate goals at every Alpha-Beta node;
+- returned `strategicGoalMemory` is caller-owned state for the next real move.
+
+The current integration is a foundation, not a claim that the engine now understands every strategic plan. New goal types must be accompanied by signal definitions, bounded search integration, and regression tests.
+
+## Tests
+
+- `engine/strategic-phase-tests.js`: position-driven phase classification.
+- `engine/osp-recognition-tests.js`: ECO + legal history + position recognition.
+- `engine/strategic-goals-tests.js`: phase-specific goal generation, memory reconciliation, emergency priority, immutable snapshots, and root-search integration.
