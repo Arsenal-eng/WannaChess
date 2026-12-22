@@ -3069,6 +3069,48 @@ function attackDestinationSafetyPenalty(child,move,side) {
   const base=Math.round(Math.min(value*0.34,attackerAdvantage*0.28));
   return Math.min(900,base+imbalance*120);
 }
+function strategicGoalMoveOrderBonus(before,move,after,ctx) {
+  const goalContext=ctx?.strategicGoalContext;
+  if(!goalContext)return 0;
+  const goals=[goalContext.primary,...(goalContext.secondary||[])].filter(goal=>goal&&goal.side===before.turn);
+  if(!goals.length)return 0;
+  const plan=strategicPlanMoveAudit(before,after,move,ctx.openingMoveHistory||[]).plan;
+  const piece=before.board[move.from].toLowerCase();
+  const matches=[];
+  for(const goal of goals) {
+    let matched=false;
+    if(goal.type==='develop-minors')matched=plan==='minor-development';
+    else if(goal.type==='contest-center'||goal.type==='improve-center-control')
+      matched=plan==='central-control'||plan==='central-pawn-break';
+    else if(goal.type==='castle-king')matched=plan==='king-safety';
+    else if(goal.type==='occupy-outpost')matched=plan==='outpost-occupation';
+    else if(goal.type==='activate-rooks')matched=plan==='rook-activity'||plan==='rook-maneuver';
+    else if(goal.type==='gain-space')matched=plan==='space-expansion';
+    else if(goal.type==='advance-passed-pawn'&&piece==='p') {
+      const afterPlan=endgamePlanProfile(after,before.turn);
+      matched=afterPlan.passedPawns.includes(sqName(move.to));
+    } else if(goal.type==='activate-king'&&piece==='k') {
+      const fromDistance=Math.abs((move.from&7)-3.5)+Math.abs((move.from>>4)-3.5);
+      const toDistance=Math.abs((move.to&7)-3.5)+Math.abs((move.to>>4)-3.5);
+      matched=toDistance<fromDistance;
+    } else if(goal.type==='create-passer'&&piece==='p') {
+      const beforeCount=endgamePlanProfile(before,before.turn).passedPawns.length;
+      const afterCount=endgamePlanProfile(after,before.turn).passedPawns.length;
+      matched=afterCount>beforeCount;
+    } else if(goal.type==='queen-retreat-tempo'&&piece==='q') {
+      matches.push({id:goal.id,bonus:-90,reason:'avoid-extra-queen-tempo'});
+      continue;
+    }
+    if(matched)matches.push({id:goal.id,bonus:Math.min(360,Math.round(80+goal.priority*2.2)),reason:plan});
+  }
+  if(!matches.length)return 0;
+  const selected=matches.sort((a,b)=>b.bonus-a.bonus)[0];
+  const bonus=selected.bonus;
+  if(ctx.strategicGoalDiagnostics)ctx.strategicGoalDiagnostics.set(uci(move),{
+    move:uci(move),bonus,matchedGoals:matches.map(item=>item.id),plan
+  });
+  return bonus;
+}
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
@@ -3104,6 +3146,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // to a single randomly selected move and bypass the engine's comparison.
   const bookBonus=ctx&&ply===0&&ctx.bookPreferredMove===id?1800:0;
   let openingBonus=0;
+  const strategicGoalBonus=ctx&&ply===0?strategicGoalMoveOrderBonus(p,m,child,ctx):0;
   if(ctx&&ply===0&&!ctx.fastMode&&isOpeningPhase(p)) {
     const planBonus=openingPlanMoveOrderBonus(p,child,p.turn);
     const minorDeploymentBonus=openingMinorDevelopmentBonus(p,child,m);
@@ -3115,24 +3158,24 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     if(repeat.penalty&&ctx.openingRepeatDiagnostics)
       ctx.openingRepeatDiagnostics.set(id,{...repeat,move:uci(m),planBonus,minorDeploymentBonus});
   }
-  if(isTTMove)return 2000000000-safety-attackSafety+openingBonus+motifBonus;
+  if(isTTMove)return 2000000000-safety-attackSafety+openingBonus+strategicGoalBonus+motifBonus;
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
     const positional=positionalExchangeIntel(p,m,exchange);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+strategicGoalBonus+motifBonus-safety-attackSafety;
   }
   // A check is not automatically a good move. Keep routine checks ahead of
   // quiet moves without letting easily parried checks dominate ordering.
   const checkBonus=inCheck(child,child.turn)?6500:0;
   const cctBonus=deepTactics?cctMoveOrderBonus(p,child,p.turn):0;
   if(ctx && ctx.killers[ply]) {
-    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus+strategicGoalBonus+motifBonus-safety-attackSafety;
     if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
-    return history+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+    return history+checkBonus+tactical+cctBonus+bookBonus+openingBonus+strategicGoalBonus+motifBonus-safety-attackSafety;
   }
-  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus+openingBonus+strategicGoalBonus+motifBonus-safety-attackSafety;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
@@ -3753,6 +3796,9 @@ function bestMove(fen=START_FEN, options={}) {
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
   const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||560000),deadline:Date.now()+Math.max(250,options.timeMs||12250),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
+  const goalAnalysis=analyzeStrategicGoals(p,null,options.strategicGoals||[],options.goalUpdateIndex||0);
+  ctx.strategicGoalContext=goalAnalysis.bySide[p.turn].searchContext;
+  ctx.strategicGoalDiagnostics=new Map();
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
   // scored as a draw during search, not only after the move is played.
@@ -3971,6 +4017,10 @@ function bestMove(fen=START_FEN, options={}) {
       rawBestScore:lastRootSearchResult.rawBestScore
     }:null,
     emergencyFallback:completedDepth===0,
+    strategicGoalAnalysis:goalAnalysis,
+    strategicGoalContext:ctx.strategicGoalContext,
+    strategicGoalMemory:Object.values(goalAnalysis.bySide).flatMap(side=>side.goals),
+    strategicGoalDiagnostics:[...ctx.strategicGoalDiagnostics.values()],
     fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,checkExtensions:ctx.checkExtensions,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseInspections:ctx.quiescenceDefenseInspections,quiescenceDefenseMaxInspectionsPerNode:ctx.quiescenceDefenseMaxInspectionsPerNode,quiescenceDefenseMaxMovesPerNode:ctx.quiescenceDefenseMaxMovesPerNode,quiescenceDefenseAudits:ctx.quiescenceDefenseAudits,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,nullMoveAttempts:ctx.nullMoveAttempts,lmrReductions:ctx.lmrReductions,lmrResearches:ctx.lmrResearches,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
