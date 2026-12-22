@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 const pieces = { w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"}, b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"} };
 const controls = new Set(["1+3","1+0","3+5","3+0","10+5","10+0","20+10","20+0"]);
 const rank = n => n<=200?"Новичок":n<=350?"Пешка":n<=500?"Конь":n<=650?"Слон":n<=850?"Ладья":n<=1000?"Ферзь":n<=1400?"WM · WannaMaster":n<=1600?"BM · BetaMaster":n<=1800?"AM · AlphaMaster":n<=2000?"CM · CentaurMaster":"Мастер";
-let user=null, matchState=null, matchChannel=null, selected=null, legalTargets=[], busy=false, queueActive=false, queueTimer=null, clockTimer=null, boardGame=null, onlineOpponent=false, timeoutCheckPending=false, lastTimeoutCheck=0;
+let user=null, matchState=null, matchChannel=null, selected=null, legalTargets=[], premove=null, boardAnimation=null, busy=false, queueActive=false, queueTimer=null, clockTimer=null, boardGame=null, onlineOpponent=false, timeoutCheckPending=false, lastTimeoutCheck=0;
 
 function toast(message){$("toast").textContent=message||"";}
 function setStatus(message){$("status").textContent=message;}
@@ -56,16 +56,18 @@ function renderBoard(){
   const {files,ranks}=squareOrder();
   for(let ri=0;ri<8;ri++)for(let fi=0;fi<8;fi++){
     const sq=files[fi]+ranks[ri],piece=boardGame.get(sq),b=document.createElement("button");
-    b.className="square "+(((files.charCodeAt(fi)-97)+Number(ranks[ri]))%2===0?"light":"dark");
+    b.className="square "+(((files.charCodeAt(fi)-97)+Number(ranks[ri]))%2===0?"light":"dark");b.dataset.square=sq;
     if(selected===sq)b.classList.add("selected");
     if(legalTargets.includes(sq))b.classList.add(piece?"capture":"target");
     if(piece){const span=document.createElement("span");span.className="piece";span.textContent=pieces[piece.color][piece.type];b.appendChild(span);}
     if(fi===0){const c=document.createElement("span");c.className="coord";c.textContent=ranks[ri];b.appendChild(c);}
     if(ri===7){const c=document.createElement("span");c.className="coord";c.style.cssText="left:auto;right:4px;top:auto;bottom:2px";c.textContent=files[fi];b.appendChild(c);}
-    b.disabled=matchState.match.status!=="active"||!isMyTurn();
+    b.disabled=matchState.match.status!=="active";
     b.addEventListener("click",()=>clickSquare(sq));
     el.appendChild(b);
   }
+  if(premove){const from=el.querySelector('[data-square="'+premove.from+'"]'),to=el.querySelector('[data-square="'+premove.to+'"]');if(from)from.classList.add('premove-from');if(to)to.classList.add('premove-to');}
+  if(boardAnimation){const a=boardAnimation;boardAnimation=null;const target=el.querySelector('[data-square="'+a.to+'"] .piece');if(target){const r=target.getBoundingClientRect(),dx=a.rect.left-r.left,dy=a.rect.top-r.top;try{target.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0,0)'}],{duration:115,easing:'cubic-bezier(.2,.75,.25,1)'});}catch{}}}
 }
 function renderMoves(){
   const moves=matchState?.moves||[];
@@ -96,22 +98,23 @@ function render(){
   updatePlayerLabels();renderBoard();renderMoves();renderStatus();renderClocks();
 }
 function clickSquare(sq){
-  if(!matchState||!isMyTurn()||busy)return;
-  const p=boardGame.get(sq);
+  if(!matchState||busy||matchState.match.status!=="active")return;
+  const myTurn=isMyTurn(),myPieceColor=myColor()==="white"?"w":"b";
+  const activeGame=myTurn?boardGame:new Chess(boardGame.fen().replace(/ [wb] /," "+myPieceColor+" "));
+  const p=activeGame.get(sq);
   if(selected&&legalTargets.includes(sq)){
-    const moves=boardGame.moves({square:selected,verbose:true}).filter(m=>m.to===sq);
+    const moves=activeGame.moves({square:selected,verbose:true}).filter(m=>m.to===sq);
     let chosen=moves[0];
     if(moves.some(m=>m.promotion)){
       const answer=prompt("Превращение пешки: q = ферзь, r = ладья, b = слон, n = конь","q");
       const promotion=["q","r","b","n"].includes((answer||"q").toLowerCase())?(answer||"q").toLowerCase():"q";
       chosen=moves.find(m=>m.promotion===promotion)||moves.find(m=>m.promotion==="q");
     }
-    if(chosen)sendMove(chosen);
+    if(chosen){if(myTurn)sendMove(chosen);else{premove={from:chosen.from,to:chosen.to,promotion:chosen.promotion||""};toast("Премув сохранён: "+chosen.from+" → "+chosen.to);}}
     selected=null;legalTargets=[];renderBoard();return;
   }
-  if(p&&p.color===(myColor()==="white"?"w":"b")){
-    selected=sq;legalTargets=boardGame.moves({square:sq,verbose:true}).map(m=>m.to);
-  }else{selected=null;legalTargets=[];}
+  if(p&&p.color===myPieceColor){selected=sq;legalTargets=activeGame.moves({square:sq,verbose:true}).map(m=>m.to);if(myTurn)premove=null;}
+  else{selected=null;legalTargets=[];if(!myTurn)premove=null;}
   renderBoard();
 }
 async function invoke(action,extra={}){
@@ -122,10 +125,11 @@ async function invoke(action,extra={}){
 }
 async function loadState(id,quiet=false){
   const state=await invoke("state",{match_id:id});
+  const last=(state.moves||[]).at(-1);if(last){const uci=last.uci||last.move_uci;const from=last.from||(uci&&uci.slice(0,2)),to=last.to||(uci&&uci.slice(2,4));const source=from&&$("board").querySelector('[data-square="'+from+'"] .piece');if(source&&to)boardAnimation={rect:source.getBoundingClientRect(),to};}
   matchState=state;sessionStorage.setItem("wannaChessMatchId",id);
-  if(!quiet)render();
-  else{render(); }
+  render();
   if(!matchChannel)subscribeMatch(id);
+  if(premove&&isMyTurn()){const queued=premove;premove=null;const candidate=boardGame.moves({square:queued.from,verbose:true}).find(m=>m.to===queued.to&&(!queued.promotion||m.promotion===queued.promotion));selected=null;legalTargets=[];renderBoard();if(candidate){toast("Премув выполнен.");sendMove(candidate);}else toast("Премув отменён: ход больше нелегален.");}
   return state;
 }
 async function subscribeMatch(id){
@@ -158,6 +162,7 @@ async function enterMatch(id,code){
   toast(code?"Комната готова. Ссылка скопируется по кнопке.":"Соперник найден!");
 }
 async function sendMove(move){
+  const source=$("board").querySelector('[data-square="'+move.from+'"] .piece');if(source)boardAnimation={rect:source.getBoundingClientRect(),to:move.to};
   busy=true;renderBoard();
   try{
     const uci=move.from+move.to+(move.promotion||"");
