@@ -2727,7 +2727,7 @@ function openingPlanProfile(p,color) {
   const rights=color==='w'?(p.castle.includes('K')||p.castle.includes('Q')):
     (p.castle.includes('k')||p.castle.includes('q'));
   const earlyQueenPenalty=queenMoved&&developedMinors<3?18:0;
-  const kingSafetyPenalty=!kingCastled&&!rights&&p.full<=10?8:0;
+  const kingSafetyPenalty=!kingCastled&&!rights&&isOpeningPhase(p)?8:0;
   const score=developedMinors*16+centralPawns*12+centerControl*2+
     (kingCastled?18:0)-earlyQueenPenalty-kingSafetyPenalty;
   return {color,developedMinors,undevelopedMinors,centralPawns,centerControl,
