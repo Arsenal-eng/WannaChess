@@ -821,7 +821,7 @@ function legalTacticalSafetyProfile(p,side,pinMaps=null) {
   return {side,risk,vulnerable,overloadedDefenders,pseudoOnlyAttacks};
 }
 
-function evaluate(p,strategicGoalContexts=null) {
+function evaluate(p,strategicGoalEvalTargets=null) {
   if(insufficientMaterial(p))return 0;
   let score=0;
   const phaseInfo=gamePhase(p), phase=phaseInfo.phase, endgameWeight=(24-phase)/24;
@@ -1114,36 +1114,47 @@ function evaluate(p,strategicGoalContexts=null) {
   }
   // Goal-conditioned evaluation is deliberately small. It rewards progress
   // against the immutable root snapshot, but cannot outweigh material or tactics.
-  if(strategicGoalContexts) {
+  if(strategicGoalEvalTargets) {
     for(const side of ['w','b']) {
-      const context=strategicGoalContexts[side];
-      if(!context)continue;
-      const goals=[context.primary,...(context.secondary||[])].filter(Boolean);
+      const targets=strategicGoalEvalTargets[side];
+      if(!targets)continue;
       const sign=side==='w'?1:-1;
-      const king=kingSquare(p,side),homeRank=side==='w'?7:0;
-      const castled=king>=0&&(king>>4)===homeRank&&((king&7)===2||(king&7)===6);
-      for(const goal of goals) {
-        let progress=goal.progress||0;
-        if(goal.type==='develop-minors')progress=developed[side]/4;
-        else if(goal.type==='contest-center')progress=centralPawns[side].length/2;
-        else if(goal.type==='castle-king')progress=castled?1:0;
-        else if(goal.type==='occupy-outpost')progress=Math.min(1,(plans[side].outposts||0)/22);
-        else if(goal.type==='activate-rooks')progress=Math.min(1,
-          plans[side].rooks?plans[side].openRookFiles/plans[side].rooks:0);
-        else if(goal.type==='improve-center-control')progress=Math.min(1,plans[side].centerControl/3);
-        else if(goal.type==='gain-space')progress=Math.min(1,plans[side].space/4);
-        else if(goal.type==='advance-passed-pawn'&&endgamePlans) {
-          const squares=endgamePlans[side].passedPawns;
-          const advances=squares.map(square=>side==='w'?Number(square[1])-1:8-Number(square[1]));
-          progress=advances.length?Math.min(1,advances.reduce((sum,value)=>sum+value,0)/(advances.length*6)):0;
-        } else if(goal.type==='activate-king'&&endgamePlans)
-          progress=Math.max(0,Math.min(1,endgamePlans[side].kingActivity/12));
-        else if(goal.type==='create-passer'&&endgamePlans)
-          progress=Math.min(1,endgamePlans[side].passedPawns.length/2);
-        else if(goal.type==='queen-retreat-tempo'||goal.type==='king-in-check')continue;
-        const delta=Math.max(-1,Math.min(1,progress-(goal.progress||0)));
-        const weight=4+(goal.priority||50)*0.06;
-        score+=sign*delta*weight;
+      if(targets.developMinors)
+        score+=sign*(developed[side]/4-targets.developMinors.baseline)*targets.developMinors.weight;
+      if(targets.contestCenter)
+        score+=sign*(centralPawns[side].length/2-targets.contestCenter.baseline)*targets.contestCenter.weight;
+      if(targets.castleKing) {
+        const king=kingSquare(p,side),homeRank=side==='w'?7:0;
+        const castled=king>=0&&(king>>4)===homeRank&&((king&7)===2||(king&7)===6);
+        score+=sign*((castled?1:0)-targets.castleKing.baseline)*targets.castleKing.weight;
+      }
+      if(targets.occupyOutpost)
+        score+=sign*(Math.min(1,(plans[side].outposts||0)/22)-targets.occupyOutpost.baseline)*targets.occupyOutpost.weight;
+      if(targets.activateRooks) {
+        const progress=Math.min(1,plans[side].rooks?plans[side].openRookFiles/plans[side].rooks:0);
+        score+=sign*(progress-targets.activateRooks.baseline)*targets.activateRooks.weight;
+      }
+      if(targets.improveCenterControl)
+        score+=sign*(Math.min(1,plans[side].centerControl/3)-targets.improveCenterControl.baseline)*targets.improveCenterControl.weight;
+      if(targets.gainSpace)
+        score+=sign*(Math.min(1,plans[side].space/4)-targets.gainSpace.baseline)*targets.gainSpace.weight;
+      if(targets.advancePassedPawn&&endgamePlans) {
+        const squares=endgamePlans[side].passedPawns;
+        let progress=0;
+        if(squares.length) {
+          let advanceTotal=0;
+          for(const square of squares)advanceTotal+=side==='w'?Number(square[1])-1:8-Number(square[1]);
+          progress=Math.min(1,advanceTotal/(squares.length*6));
+        }
+        score+=sign*(progress-targets.advancePassedPawn.baseline)*targets.advancePassedPawn.weight;
+      }
+      if(targets.activateKing&&endgamePlans) {
+        const progress=Math.max(0,Math.min(1,endgamePlans[side].kingActivity/12));
+        score+=sign*(progress-targets.activateKing.baseline)*targets.activateKing.weight;
+      }
+      if(targets.createPasser&&endgamePlans) {
+        const progress=Math.min(1,endgamePlans[side].passedPawns.length/2);
+        score+=sign*(progress-targets.createPasser.baseline)*targets.createPasser.weight;
       }
     }
   }
@@ -1311,7 +1322,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   if(!allLegal.length)return checked?-MATE+absolutePly:0;
   if(insufficientMaterial(p)||p.half>=150)return 0;
   const canClaimFifty=p.half>=100;
-  const stand=evaluate(p,ctx?.strategicGoalContexts);
+  const stand=evaluate(p,ctx?.strategicGoalEvalTargets);
   if(canClaimFifty)alpha=Math.max(alpha,0);
   if(!checked){
     const baseline=canClaimFifty?Math.max(0,stand):stand;
@@ -1335,7 +1346,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     let best=canClaimFifty?0:-Infinity;
     for(const m of allLegal) {
       const child=make(p,m), replies=legal(child);
-      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child,ctx?.strategicGoalContexts);
+      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child,ctx?.strategicGoalEvalTargets);
       best=Math.max(best,score);
     }
     return best;
@@ -2834,6 +2845,27 @@ function strategicGoalSignals(p,color,phase) {
     pawnMajority:Math.max(0,ownPawns-enemyPawns)
   };
 }
+function strategicGoalEvaluationTargets(searchContext) {
+  const targets={};
+  const goals=searchContext?[searchContext.primary,...(searchContext.secondary||[])]:[];
+  const keys={
+    'develop-minors':'developMinors','contest-center':'contestCenter',
+    'castle-king':'castleKing','occupy-outpost':'occupyOutpost',
+    'activate-rooks':'activateRooks','improve-center-control':'improveCenterControl',
+    'gain-space':'gainSpace','advance-passed-pawn':'advancePassedPawn',
+    'activate-king':'activateKing','create-passer':'createPasser'
+  };
+  for(const goal of goals) {
+    if(!goal)continue;
+    const key=keys[goal.type];
+    if(!key||targets[key])continue;
+    targets[key]=Object.freeze({
+      baseline:goal.progress||0,
+      weight:4+(goal.priority||50)*0.06
+    });
+  }
+  return Object.freeze(targets);
+}
 function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   const phase=strategicPhaseProfile(p).phase;
@@ -2846,7 +2878,8 @@ function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0) {
     });
     const previous=Array.isArray(previousGoals)?previousGoals.filter(goal=>goal.side===side):[];
     const goals=reconcileStrategicGoalMemory(previous,candidates,{updateIndex});
-    output.bySide[side]={candidates,goals,searchContext:createStrategicSearchContext(goals,{updateIndex})};
+    const searchContext=createStrategicSearchContext(goals,{updateIndex});
+    output.bySide[side]={candidates,goals,searchContext,evaluationTargets:strategicGoalEvaluationTargets(searchContext)};
   }
   return output;
 }
@@ -3823,7 +3856,7 @@ function principalVariation(positionState,tt,maxPlies=64) {
   }
   return {line,checkmate:false};
 }
-function emergencyRootChoice(p,moves,strategicGoalContexts=null) {
+function emergencyRootChoice(p,moves,strategicGoalEvalTargets=null) {
   // A bounded fallback guarantees a legal response if search is interrupted
   // before completing depth one. Keep its score in the root-side perspective
   // and apply only cheap, fully verified tactical motifs.
@@ -3832,7 +3865,7 @@ function emergencyRootChoice(p,moves,strategicGoalContexts=null) {
   const diagnostics=[];
   for(const move of candidates) {
     const child=make(p,move);
-    const searchScore=-evaluate(child,strategicGoalContexts);
+    const searchScore=-evaluate(child,strategicGoalEvalTargets);
     let score=searchScore;
     const openingTrap=damianoTrapAudit(p,move,child);
     if(openingTrap)score-=openingTrap.penaltyCp;
@@ -3852,7 +3885,8 @@ function bestMove(fen=START_FEN, options={}) {
   const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||560000),deadline:Date.now()+Math.max(250,options.timeMs||12250),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const goalAnalysis=analyzeStrategicGoals(p,null,options.strategicGoals||[],options.goalUpdateIndex||0);
-  ctx.strategicGoalContexts={w:goalAnalysis.bySide.w.searchContext,b:goalAnalysis.bySide.b.searchContext};
+  ctx.strategicGoalContexts=Object.freeze({w:goalAnalysis.bySide.w.searchContext,b:goalAnalysis.bySide.b.searchContext});
+  ctx.strategicGoalEvalTargets=Object.freeze({w:goalAnalysis.bySide.w.evaluationTargets,b:goalAnalysis.bySide.b.evaluationTargets});
   ctx.strategicGoalContext=ctx.strategicGoalContexts[p.turn];
   ctx.strategicGoalDiagnostics=new Map();
   ctx.strategicGoalBonusCache=new Map();
