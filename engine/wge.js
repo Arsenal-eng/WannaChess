@@ -1322,7 +1322,10 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   if(!allLegal.length)return checked?-MATE+absolutePly:0;
   if(insufficientMaterial(p)||p.half>=150)return 0;
   const canClaimFifty=p.half>=100;
-  const stand=evaluate(p,ctx?.strategicGoalEvalTargets);
+  // Apply goal progress once at the entry to each quiescence leaf. Recursive
+  // tactical continuations use neutral evaluation to keep qsearch inexpensive.
+  const goalEvalTargets=ply===0?ctx?.strategicGoalEvalTargets:null;
+  const stand=evaluate(p,goalEvalTargets);
   if(canClaimFifty)alpha=Math.max(alpha,0);
   if(!checked){
     const baseline=canClaimFifty?Math.max(0,stand):stand;
@@ -1346,7 +1349,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     let best=canClaimFifty?0:-Infinity;
     for(const m of allLegal) {
       const child=make(p,m), replies=legal(child);
-      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child,ctx?.strategicGoalEvalTargets);
+      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child,goalEvalTargets);
       best=Math.max(best,score);
     }
     return best;
