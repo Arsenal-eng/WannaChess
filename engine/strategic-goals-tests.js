@@ -38,6 +38,13 @@ assert.ok(initial.bySide.w.searchContext.secondary.length<=3);
 assert.ok(Object.isFrozen(initial.bySide.w.searchContext));
 assert.ok(Object.isFrozen(initial.bySide.w.searchContext.secondary));
 
+const searched=WGE.bestMove(WGE.startFEN,{
+  depth:1,maxDepth:1,maxNodes:50000,timeMs:3000,useBook:false
+});
+assert.ok(searched.strategicGoalContext,'root search should receive an immutable SGE context');
+assert.ok(Array.isArray(searched.strategicGoalMemory),'search should return per-game goal memory for the next turn');
+assert.ok(Array.isArray(searched.strategicGoalDiagnostics),'search should expose root goal-ordering diagnostics');
+
 const first=initial.bySide.w.goals;
 const repeated=reconcileStrategicGoalMemory(first,first.map(goal=>({...goal,progress:Math.max(0,(goal.progress||0)-0.25)})),{updateIndex:1});
 assert.deepEqual(repeated.map(goal=>goal.id).sort(),first.map(goal=>goal.id).sort());
