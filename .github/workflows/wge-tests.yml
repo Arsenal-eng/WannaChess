@@ -51,6 +51,8 @@ jobs:
         run: node engine/stockfish-bridge-tests.js
       - name: Test move-review worker defensive report mapping
         run: node engine/wge-worker-tests.js
+      - name: Test position-driven strategic phase classifier
+        run: node engine/strategic-phase-tests.js
       - name: Test tactical curriculum exam accounting
         run: node engine/training-curriculum-tests.js
       - name: Run WGE regression suite
