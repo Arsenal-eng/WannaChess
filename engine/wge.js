@@ -3108,7 +3108,7 @@ function strategicGoalMoveOrderBonus(before,move,after,ctx) {
         if(pc===(side==='w'?'P':'p'))ownPawnOnFile=true;
         if(pc===(side==='w'?'p':'P'))enemyPawnOnFile=true;
       }
-      matched=!ownPawnOnFile&&(!enemyPawnOnFile||enemyPawnOnFile);
+      matched=!ownPawnOnFile;
     } else if(goal.type==='gain-space')
       matched=(piece==='p'&&(side==='w'?toRow<=3:toRow>=4))||
         ((piece==='n'||piece==='b')&&(side==='w'?toRow<fromRow:toRow>fromRow)&&central);
