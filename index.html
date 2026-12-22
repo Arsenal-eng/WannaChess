@@ -69,7 +69,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <section>
 <h1>Шахматы</h1>
 <div class="controls" style="margin:0 0 12px"><a class="control" href="./multiplayer.html" style="display:inline-block;text-decoration:none;background:#394452;color:var(--text);border:1px solid #536171;border-radius:7px;padding:9px 12px">🌐 Онлайн 1v1 · мультиплеер</a></div>
-<div class="variant-picker"><label for="variant">Вариант партии</label><select id="variant" class="control"><option value="classic">Классические шахматы</option><option value="960">Фишер (Chess960)</option><option value="chaturanga">Чатуранга</option><option value="custom7">Авторский вариант (7×7)</option><option value="author2">Авторский №2 (7×7)</option><option value="atomic">Ядерные шахматы</option><option value="duck">Шахматы с уткой</option><option value="threecheck">3-шаха</option><option value="koth">Царь горы</option><option value="crazyhouse">Crazyhouse</option><option value="antichess">Антишахматы</option><option value="kingrace">Гонки королей</option><option value="horde">Орда</option></select><label class="wge-toggle" title="Играть против WannaChess Gambit Engine"><input type="checkbox" id="wgeOn" disabled> WGE on</label><label class="wge-toggle" title="Оценивать каждый ход движком WGE"><input type="checkbox" id="wgeReview" disabled> Анализ по мнению WGE</label><label class="wge-toggle" title="Показывать два лучших хода Weytzeug и обновлять их по мере углубления поиска"><input type="checkbox" id="bestmoveswge" disabled> bestmoveswge</label><label class="wge-toggle" title="Ходы из дебютной книги помечаются нейтральной теоретической оценкой"><input type="checkbox" id="wgeTheory" disabled> Теоретические ходы (эксперимент)</label><label class="wge-toggle" title="Выбери цвет своих фигур">Я играю: <select id="wgeSide" class="control" disabled><option value="white">белыми</option><option value="black">чёрными</option></select></label></div>
+<div class="variant-picker"><label for="variant">Вариант партии</label><select id="variant" class="control"><option value="classic">Классические шахматы</option><option value="960">Фишер (Chess960)</option><option value="chaturanga">Чатуранга</option><option value="custom7">Авторский вариант (7×7)</option><option value="author2">Авторский №2 (7×7)</option><option value="atomic">Ядерные шахматы</option><option value="duck">Шахматы с уткой</option><option value="threecheck">3-шаха</option><option value="koth">Царь горы</option><option value="crazyhouse">Crazyhouse</option><option value="antichess">Антишахматы</option><option value="kingrace">Гонки королей</option><option value="horde">Орда</option></select><label class="wge-toggle" title="Играть против WannaChess Gambit Engine"><input type="checkbox" id="wgeOn" disabled> WGE on</label><label class="wge-toggle" title="Полная глубина поиска перед ходом WGE">Глубина WGE: <select id="wgeDepth" class="control"><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label><label class="wge-toggle" title="Оценивать каждый ход движком WGE"><input type="checkbox" id="wgeReview" disabled> Анализ по мнению WGE</label><label class="wge-toggle" title="Показывать два лучших хода Weytzeug и обновлять их по мере углубления поиска"><input type="checkbox" id="bestmoveswge" disabled> bestmoveswge</label><label class="wge-toggle" title="Ходы из дебютной книги помечаются нейтральной теоретической оценкой"><input type="checkbox" id="wgeTheory" disabled> Теоретические ходы (эксперимент)</label><label class="wge-toggle" title="Выбери цвет своих фигур">Я играю: <select id="wgeSide" class="control" disabled><option value="white">белыми</option><option value="black">чёрными</option></select></label></div>
 <div id="pockets" class="controls"></div><div class="controls" style="margin:8px 0 4px"><button class="control" id="toggleAnalysis" aria-expanded="false">Анализ</button><span class="note" id="analysisHint">Шкалы и взятые фигуры скрыты</span></div><div class="board-analytics" id="boardAnalytics"><div class="analysis-panel" id="materialPanel"><div class="captured-row" id="capturedByBlack"><span class="captured-label">Чёрные взяли</span><span class="captured-pieces" id="blackCapturedPieces"></span></div><div class="scale-heading">Материальное преимущество · − белые / + чёрные</div><div class="scale-track" id="materialTrack"><div class="scale-tick" style="left:0%"></div><div class="scale-tick-label" style="left:0%">−20</div><div class="scale-tick" style="left:25%"></div><div class="scale-tick-label" style="left:25%">−10</div><div class="scale-tick" style="left:50%"></div><div class="scale-tick-label" style="left:50%">0</div><div class="scale-tick" style="left:75%"></div><div class="scale-tick-label" style="left:75%">+10</div><div class="scale-tick" style="left:100%"></div><div class="scale-tick-label" style="left:100%">+20</div><div class="scale-marker" id="materialMarker"></div></div><div class="scale-meta"><span class="scale-value" id="materialValue">0.0</span><span class="scale-sub" id="materialSub">равно</span></div></div><div class="board-wrap"><div id="board" aria-label="Шахматная доска"></div></div><div class="analysis-panel analysis-panel-hidden" id="positionPanel"><div class="scale-heading">Общая оценка WGE · − белые / + чёрные</div><div class="scale-track" id="positionTrack"><div class="scale-tick" style="left:0%"></div><div class="scale-tick-label" style="left:0%">−20</div><div class="scale-tick" style="left:25%"></div><div class="scale-tick-label" style="left:25%">−10</div><div class="scale-tick" style="left:50%"></div><div class="scale-tick-label" style="left:50%">0</div><div class="scale-tick" style="left:75%"></div><div class="scale-tick-label" style="left:75%">+10</div><div class="scale-tick" style="left:100%"></div><div class="scale-tick-label" style="left:100%">+20</div><div class="scale-marker" id="positionMarker"></div></div><div class="scale-meta"><span class="scale-value" id="positionValue">0.0</span><span class="scale-sub" id="positionSub">равно</span></div></div><div class="captured-row" id="capturedByWhite"><span class="captured-label">Белые взяли</span><span class="captured-pieces" id="whiteCapturedPieces"></span></div></div>
 <p class="note">Выбери фигуру, затем клетку назначения. Подсветка показывает легальные ходы, а не просто геометрически возможные перемещения.</p>
 </section>
@@ -204,8 +204,13 @@ const wgeTheoryEl=document.getElementById('wgeTheory');
 let wgeReviewToken=0,wgeReviewJobId=0;
 let wgeReviewJobs=[],wgeReviewRunning=false,wgeReviewWorker=null,wgeReviewActiveJob=null,wgeReviewAbort=null;
 let wgeWorker=null,wgeThinking=false,wgeGameToken=0,wgeAnalysisText='',wgeErrorMessage='';
-// Identical WGE search budget for human games and WGE self-play at arena depth 4.
-const WGE_GAME_SEARCH_BUDGET=Object.freeze({maxNodes:1050000,timeMs:29750});
+// One search policy for live play and self-play: finish the selected depth
+// without a wall-clock or node cutoff. Worker termination is the cancellation path.
+function wgeFullDepthOptions(depth,history=[]){
+  const targetDepth=Math.max(1,Number(depth)||4);
+  return {depth:targetDepth,maxDepth:targetDepth,maxNodes:Infinity,timeMs:Infinity,
+    allowClaimDraw:true,history};
+}
  let positionEvalWorker=null,positionEvalToken=0,positionEvalData=null,analysisVisible=false;
 function wgeEngineSide(){return wgeSideEl.value==='white'? -1:1;}
 function wgeTurn(){return wgeEligible()&&!gameEnded()&&game.t===wgeEngineSide();}
@@ -261,19 +266,19 @@ async function playWGE(){
     worker=new Worker('./engine/wge-worker.js',{type:'module'});
     wgeWorker=worker;
     const packet=await new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Web Worker не ответил за 42 секунды'));},42000);
       worker.onmessage=event=>{
         const data=event.data||{};
         if(data.type==='progress'){
           if(token===wgeGameToken)statusEl.textContent='WGE думает…\nРассчитано позиций: '+(data.nodes||0).toLocaleString('ru-RU')+' · глубина '+(data.depth||0);
           return;
         }
-        clearTimeout(timeout);
         resolve(data);
       };
-      worker.onerror=event=>{clearTimeout(timeout);reject(new Error(event.message||'Ошибка Web Worker'));};
-      worker.onmessageerror=()=>{clearTimeout(timeout);reject(new Error('Не удалось прочитать ответ Web Worker'));};
-      worker.postMessage({fen:gameToFEN(position),options:{depth:4,...WGE_GAME_SEARCH_BUDGET,allowClaimDraw:true,history:history.slice(0,-1).map(gameToFEN)}});
+      worker.onerror=event=>reject(new Error(event.message||'Ошибка Web Worker'));
+      worker.onmessageerror=()=>reject(new Error('Не удалось прочитать ответ Web Worker'));
+      const options=wgeFullDepthOptions(document.getElementById('wgeDepth').value,
+        history.slice(0,-1).map(gameToFEN));
+      worker.postMessage({fen:gameToFEN(position),options});
     });
     if(token!==wgeGameToken||game!==position||!wgeEligible())return;
     if(packet.error)throw new Error(packet.error);
@@ -283,13 +288,7 @@ async function playWGE(){
     if(worker){worker.terminate();if(wgeWorker===worker)wgeWorker=null;worker=null;}
     if(token===wgeGameToken&&game===position&&wgeEligible()){
       try{
-        statusEl.textContent='WGE: резервный расчёт…';
-        const module=await import('./engine/wge.js');
-        if(token!==wgeGameToken||game!==position||!wgeEligible())return;
-        const fallback=module.WGE.bestMove(gameToFEN(position),{depth:3,maxNodes:315000,timeMs:7000,allowClaimDraw:true,history:history.slice(0,-1).map(gameToFEN)});
-        if(!fallback.move&&!fallback.claimDraw)throw new Error('Резервный поиск не нашёл ход');
-        if(!applyEngineMove(fallback))throw new Error('Резервный поиск вернул нелегальный ход');
-        wgeErrorMessage='';
+        throw new Error('Основной Worker недоступен: '+(error&&error.message?error.message:String(error)));
       }catch(fallbackError){
         if(token===wgeGameToken)wgeErrorMessage='Ошибка WGE: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError));
       }
@@ -430,32 +429,26 @@ async function arenaRequest(){
   try{
    const worker=new Worker('./engine/wge-worker.js',{type:'module'});arenaWorker=worker;
    result=await new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(new Error('Worker timeout')),42000);
     worker.onmessage=e=>{
      const d=e.data||{};
      if(d.type==='progress'){
       arenaStatsEl.textContent='WGE vs '+(arenaMode==='stockfish'?'Stockfish 19 Lite':'WGE')+' · '+(position.t===1?'белые':'чёрные')+' думают · глубина '+(d.depth||0)+' · узлов '+(d.nodes||0).toLocaleString('ru-RU');
       return;
      }
-     if(d.type==='done'){clearTimeout(timeout);if(d.error)reject(new Error(d.error));else resolve(d.result);}
+     if(d.type==='done'){if(d.error)reject(new Error(d.error));else resolve(d.result);}
     };
-    worker.onerror=e=>{clearTimeout(timeout);reject(new Error(e.message||'Ошибка Worker'));};
-    worker.postMessage({fen:gameToFEN(position),options:{depth:Number(document.getElementById('arenaDepth').value),...WGE_GAME_SEARCH_BUDGET,allowClaimDraw:true,history:arenaMoves.map(item=>item.fen)}});
+    worker.onerror=e=>reject(new Error(e.message||'Ошибка Worker'));
+    const options=wgeFullDepthOptions(document.getElementById('arenaDepth').value,
+      arenaMoves.map(item=>item.fen));
+    worker.postMessage({fen:gameToFEN(position),options});
    });
    worker.terminate();if(arenaWorker===worker)arenaWorker=null;
   }catch(error){
    workerError=error&&error.message?error.message:String(error);
    arenaStopWorker();
    if(token!==arenaToken||!arenaActive)return;
-   try{
-    arenaStatsEl.textContent='Worker WGE недоступен, запускаю резервный расчёт…';
-    const module=await import('./engine/wge.js');
-    if(token!==arenaToken||!arenaActive||game!==position)return;
-    result=module.WGE.bestMove(gameToFEN(position),{depth:Math.min(3,Number(document.getElementById('arenaDepth').value)),maxNodes:210000,timeMs:4900,allowClaimDraw:true,history:arenaMoves.map(item=>item.fen)});
-   }catch(fallbackError){
-    if(token===arenaToken)arenaFinish('Ошибка WGE: '+(fallbackError&&fallbackError.message?fallbackError.message:String(fallbackError))+' (Worker: '+workerError+')');
-    return;
-   }
+   if(token===arenaToken)arenaFinish('Ошибка WGE Worker: '+workerError);
+   return;
   }
  }
  if(token!==arenaToken||!arenaActive||game!==position)return;
@@ -796,8 +789,8 @@ async function drainWgeReviewQueue(){
       }
     }
   }catch(error){
-    if(job.token===wgeReviewToken&&history.includes(job.state)&&!wgeReviewJobs.includes(job))
-      job.state._wgeReview={kind:'pending',label:'N/A',detail:'Анализ не завершён: '+error.message};
+    if(wgeReviewStickerActive(job)&&job.token===wgeReviewToken&&!wgeReviewJobs.includes(job))
+      job.state._wgeReview={kind:'pending',label:'N/A',detail:'Ошибка анализа: '+error.message};
   }finally{
     if(worker)worker.terminate();
     if(wgeReviewWorker===worker)wgeReviewWorker=null;
