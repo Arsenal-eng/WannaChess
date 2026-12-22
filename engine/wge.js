@@ -2644,8 +2644,60 @@ function checkingQueenTempoAudit(p,m) {
   return {penalty:forcedTempo?11500:17500,checkingQueen:sqName(queenSq),pawnChases,
     safeQueenEscapes:Math.max(...pawnChases.map(x=>x.safeQueenEscapes))};
 }
+function strategicPhaseProfile(p) {
+  const material=gamePhase(p);
+  const home={
+    w:{n:[113,118],b:[114,117],king:116,rooks:[112,119]},
+    b:{n:[1,6],b:[2,5],king:4,rooks:[0,7]}
+  };
+  let undevelopedMinors=0,developedMinors=0,centralPawns=0,centralFilesOccupied=0;
+  let uncastledKings=0,castledKings=0,activeRooks=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.')continue;
+    const color=colorOf(pc),type=pc.toLowerCase();
+    if(type==='n'||type==='b') {
+      if(home[color][type].includes(sq))undevelopedMinors++;
+      else developedMinors++;
+    }
+    if(type==='p'&&(sq&7)>=3&&(sq&7)<=4) {
+      centralPawns++;
+      centralFilesOccupied|=1<<(sq&7);
+    }
+    if(type==='r'&&!home[color].rooks.includes(sq))activeRooks++;
+  }
+  for(const color of ['w','b']) {
+    const king=kingSquare(p,color);
+    const homeRank=color==='w'?7:0;
+    const file=king<0?-1:king&7;
+    const castled=king>=0&&(king>>4)===homeRank&&(file===2||file===6);
+    if(castled)castledKings++;
+    else uncastledKings++;
+  }
+  const occupiedCentralFiles=((centralFilesOccupied&8)?1:0)+((centralFilesOccupied&16)?1:0);
+  const developmentCompletion=developedMinors/8;
+  const centralTransition=1-Math.min(1,centralPawns/4);
+  const kingSafetyCompletion=castledKings/2;
+  const openingPressure=
+    (1-developmentCompletion)*0.45+
+    (1-centralTransition)*0.25+
+    (1-kingSafetyCompletion)*0.30;
+  let phase='middlegame';
+  if(material.phase<=8)phase='endgame';
+  else if(material.phase>=16&&openingPressure>=0.30)phase='opening';
+  return {
+    phase,materialPhase:material.phase,queens:material.queens,rooks:material.rooks,
+    minors:material.minors,undevelopedMinors,developedMinors,centralPawns,
+    occupiedCentralFiles,activeRooks,castledKings,uncastledKings,
+    developmentCompletion:Math.round(developmentCompletion*1000)/1000,
+    centralTransition:Math.round(centralTransition*1000)/1000,
+    kingSafetyCompletion:Math.round(kingSafetyCompletion*1000)/1000,
+    openingPressure:Math.round(openingPressure*1000)/1000
+  };
+}
 function isOpeningPhase(p) {
-  return gamePhase(p).phase >= 16 && p.full <= 12 && p.half < 24;
+  return strategicPhaseProfile(p).phase==='opening';
 }
 function openingPlanProfile(p,color) {
   const sign=color==='w'?1:-1;
@@ -3844,6 +3896,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
     return strategicPlanMoveAudit(p,make(p,m),m,moves);
   },
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
+  analyzeStrategicPhase:fen=>strategicPhaseProfile(typeof fen==='string'?position(fen):clone(fen)),
   analyzeOpeningPlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {active:isOpeningPhase(p),white:openingPlanProfile(p,'w'),black:openingPlanProfile(p,'b')};},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
