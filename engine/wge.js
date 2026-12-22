@@ -3580,7 +3580,7 @@ function bestMove(fen=START_FEN, options={}) {
   const endgame=gamePhase(p).phase<=8;
   const requestedDepth=options.depth||5;
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
-  const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
+  const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||560000),deadline:Date.now()+Math.max(250,options.timeMs||12250),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
@@ -3988,7 +3988,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
     const side=pos.turn, child=make(pos,m);
     const history=Array.isArray(options.history)?options.history:[];
     const opponentHistory=[...history,toFEN(pos)];
-    const opponent=bestMove(child,{depth:options.depth||6,timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000,useBook:options.useBook!==false,fastMode:options.fastMode===true,history:opponentHistory});
+    const opponent=bestMove(child,{depth:options.depth||6,timeMs:options.timeMs||8750,maxNodes:options.maxNodes||420000,useBook:options.useBook!==false,fastMode:options.fastMode===true,history:opponentHistory});
     if(opponent.depth===0)return {label:'analysis-incomplete',sacrificeCp:0};
     if(!opponent.move)return {label:'winning-tactic',sacrificeCp:0,compensationCp:null};
     const replyMove=legal(child).find(x=>uci(x)===opponent.move);
@@ -4006,7 +4006,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
     }
     const continuationHistory=[...opponentHistory,toFEN(child)];
     const continuation=bestMove(afterReply,{depth:options.depth||6,
-      timeMs:options.timeMs||2500,maxNodes:options.maxNodes||120000,useBook:options.useBook!==false,fastMode:options.fastMode===true,history:continuationHistory});
+      timeMs:options.timeMs||8750,maxNodes:options.maxNodes||420000,useBook:options.useBook!==false,fastMode:options.fastMode===true,history:continuationHistory});
     if(continuation.depth===0)return {label:'analysis-incomplete',
       sacrificeCp:loss,opponentCapture:opponent.move};
     return classifySacrifice({gain:loss,piece:'material',reply:opponent.move},
