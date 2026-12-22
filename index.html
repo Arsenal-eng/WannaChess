@@ -898,6 +898,7 @@ boardEl.addEventListener('pointerup',event=>{
  const drag=boardDrag;boardDrag=null;
  if(!drag.dragging)return;
  suppressBoardClick=true;
+ setTimeout(()=>{suppressBoardClick=false;},0);
  const to=boardSquareAt(event.clientX,event.clientY);
  if(!to||to===drag.from)return;
  const options=legal(game).filter(m=>m[0]===idx(drag.from)&&m[1]===idx(to));
