@@ -678,8 +678,10 @@ function wgeGameQualitySummary(){
   panel.appendChild(heading);
   const meta=document.createElement('div');
   meta.className='note';
-  const family=plan.openingRecognition?.positionConsistent
-    ?' · '+plan.openingRecognition.family+' ('+Math.round(plan.openingRecognition.confidence*100)+'%)':'';
+  const recognition=plan.openingRecognition;
+  const family=recognition?.positionConsistent&&recognition.confidence>=0.65&&
+    !['unknown','other'].includes(recognition.family)
+    ?' · '+recognition.family+' ('+Math.round(recognition.confidence*100)+'%)':'';
   meta.textContent='Фаза: '+({opening:'дебют',middlegame:'миттельшпиль',endgame:'эндшпиль'}[plan.phase]||plan.phase)+
     ' · план для '+(plan.sideToMove==='w'?'белых':'чёрных')+family;
   panel.appendChild(meta);
