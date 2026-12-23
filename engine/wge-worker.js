@@ -35,7 +35,7 @@ export function reviewSearchTiers(options={}) {
   // not silently turn a valid review into N/A.
   const requestedDepth=Math.max(3,Number(options.depth)||5);
   return [{depth:requestedDepth,maxDepth:requestedDepth,
-    maxNodes:Infinity,timeMs:Infinity}];
+    maxNodes:Number.POSITIVE_INFINITY,timeMs:Number.POSITIVE_INFINITY}];
 }
 
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
