@@ -77,6 +77,14 @@ jobs:
           name: wge-benchmark-fast-${{ github.run_number }}
           path: engine/training/latest-benchmark.json
           retention-days: 30
+      - name: Benchmark OSP family profiles with real move histories
+        run: node engine/osp-benchmark.js --depth 2 --time-ms 1200 --nodes 120000
+      - name: Upload OSP history-aware benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: wge-osp-benchmark-${{ github.run_number }}
+          path: engine/training/latest-osp-benchmark.json
+          retention-days: 30
       - name: Compare Null Move Pruning and LMR variants
         run: node engine/pruning-ab.js --depth 5 --nodes 75000 --time-ms 10000
       - name: Upload pruning A/B report
