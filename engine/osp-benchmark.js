@@ -87,7 +87,7 @@ async function main() {
         aggregate.withoutHistory.medianElapsedMs).toFixed(2),
       samples
     });
-    process.stdout.write(JSON.stringify(results[results.length-1])+'\\n');
+    process.stdout.write(JSON.stringify(results[results.length-1])+'\n');
   }
   const deltas=results.map(item=>item.npsDeltaPercent);
   const report={
@@ -106,7 +106,7 @@ async function main() {
   };
   await fs.mkdir(new URL('./training/',import.meta.url),{recursive:true});
   await fs.writeFile(new URL('./training/latest-osp-benchmark.json',import.meta.url),
-    JSON.stringify(report,null,2)+'\\n');
+    JSON.stringify(report,null,2)+'\n');
   console.log('WGE_OSP_BENCHMARK_JSON='+JSON.stringify(report));
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
