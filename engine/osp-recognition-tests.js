@@ -18,6 +18,10 @@ assert.equal(alekhine.eco,'B02');
 assert.equal(alekhine.positionConsistent,true);
 assert.equal(alekhine.source,'eco+uci-history+position');
 assert.ok(alekhine.confidence>=0.7);
+const mismatched=WGE.analyzeOpeningRecognition(WGE.startFEN,alekhineHistory);
+assert.equal(mismatched.positionConsistent,false);
+assert.equal(mismatched.source,'history-position-mismatch',
+  'an unrelated current position must not inherit an opening label from stale history');
 
 const sicilianHistory=historyFor(['e2e4','c7c5']);
 const sicilian=WGE.analyzeOpeningRecognition(sicilianHistory.at(-1),sicilianHistory);
