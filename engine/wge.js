@@ -3270,6 +3270,27 @@ function strategicGoalMoveOrderBonus(before,move,after,ctx) {
       matched=toDistance<fromDistance;
     } else if(goal.type==='create-passer'&&piece==='p')
       matched=isPassedPawn(after,move.to)&&!isPassedPawn(before,move.from);
+    else if(goal.type==='opening-family-plan') {
+      const family=goal.target;
+      if(family==="King's Gambit")
+        matched=side==='w'
+          ?(piece==='p'&&(toFile>=5||toFile===4&&toRow<=3))||
+            ((piece==='n'||piece==='b')&&toFile>=4)
+          :(piece==='n'||piece==='b')&&toFile<=4;
+      else if(family==='Italian Game')
+        matched=(piece==='n'||piece==='b')&&
+          ((side==='w'&&toFile>=2&&toFile<=5)||(side==='b'&&toFile>=2&&toFile<=5));
+      else if(family==="Queen's Gambit")
+        matched=central||(piece==='p'&&toFile>=2&&toFile<=5);
+      else if(family==='Sicilian Defense')
+        matched=(piece==='p'&&(toFile===3||toFile===4))||
+          ((piece==='n'||piece==='b')&&central);
+      else if(family==="King's Indian Defense")
+        matched=piece==='p'&&(side==='b'?(toFile===4||toFile===5)&&toRow>=3:
+          toFile>=2&&toFile<=5);
+      else if(family==='Scandinavian Defense')
+        matched=(piece==='n'||piece==='b')&&!home[piece].includes(move.from);
+    }
     else if(goal.type==='protect-tactical-piece')
       matched=goal.target===sqName(move.from);
     else if(goal.type==='queen-retreat-tempo'&&piece==='q')penalty=true;
