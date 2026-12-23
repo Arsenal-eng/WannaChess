@@ -3,6 +3,7 @@ import { WGE } from './wge.js';
 import {
   generateStrategicGoalCandidates,
   reconcileStrategicGoalMemory,
+  reconcileStrategicGoalState,
   createStrategicSearchContext
 } from './strategic-goals.js';
 
@@ -39,6 +40,18 @@ assert.ok(initial.bySide.w.searchContext.primary);
 assert.ok(initial.bySide.w.searchContext.secondary.length<=3);
 assert.ok(Object.isFrozen(initial.bySide.w.searchContext));
 assert.ok(Object.isFrozen(initial.bySide.w.searchContext.secondary));
+assert.ok(Array.isArray(initial.journal),'SGE analysis should expose an auditable lifecycle journal');
+assert.ok(initial.statistics.created>0,'SGE should count newly generated goals');
+const completedFixture=reconcileStrategicGoalState([],[
+  {...opening[0],progress:1,status:'completed'}
+],{updateIndex:3,phase:'opening'});
+assert.equal(completedFixture.events[0].type,'created');
+assert.ok(completedFixture.goals[0].history.some(event=>event.type==='created'));
+const completionFixture=reconcileStrategicGoalState(completedFixture.goals,[
+  {...opening[0],progress:1,status:'completed'}
+],{updateIndex:4,phase:'opening'});
+assert.ok(completionFixture.events.some(event=>event.type==='completed'),
+  'goal completion should be recorded in the lifecycle journal');
 
 const searched=WGE.bestMove(WGE.startFEN,{
   depth:1,maxDepth:1,maxNodes:50000,timeMs:3000,useBook:false
@@ -46,6 +59,8 @@ const searched=WGE.bestMove(WGE.startFEN,{
 assert.ok(searched.strategicGoalContext,'root search should receive an immutable SGE context');
 assert.ok(Array.isArray(searched.strategicGoalMemory),'search should return per-game goal memory for the next turn');
 assert.ok(Array.isArray(searched.strategicGoalDiagnostics),'search should expose root goal-ordering diagnostics');
+assert.ok(Array.isArray(searched.strategicGoalJournal),'search should return persistent per-game goal journal');
+assert.ok(searched.strategicGoalStatistics.created>0,'search should return goal lifecycle statistics');
 assert.ok(searched.strategicGoalDiagnostics.some(item=>item.bonus>0),
   'at least one root move should receive a bounded bonus for supporting an active goal');
 const developedPosition=WGE.play(WGE.startFEN,'g1f3');
