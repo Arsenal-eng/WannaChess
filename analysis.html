@@ -31,7 +31,7 @@ button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.row{displa
 [Black "Black"]
 
 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0'></textarea>
-<div class="row"><label>Глубина <select id="depth"><option value="3">3 · быстро, предварительно</option><option value="4" selected>4 · стандарт</option><option value="5">5 · медленно</option></select></label><button id="analyze">▶ Анализировать Weytzeug</button><button id="stop" disabled>Остановить</button><button id="sample">Пример PGN</button></div>
+<div class="row"><label>Стартовая глубина <select id="depth"><option value="3">3 · быстрее начнёт</option><option value="4" selected>4 · стандарт</option><option value="5">5 · глубже с начала</option></select></label><button id="analyze">▶ Анализировать Weytzeug</button><button id="stop" disabled>Остановить</button><button id="sample">Пример PGN</button></div>
 <div id="status" role="status">Вставь PGN и запусти анализ.</div>
 <div id="summary" hidden>
 <div class="metric"><span class="muted">Белые · средняя потеря</span><b id="whiteLoss">—</b></div>
@@ -40,7 +40,7 @@ button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.row{displa
 <div class="metric"><span class="muted">Проанализировано ходов</span><b id="count">—</b></div>
 </div>
 <h2>График потери преимущества</h2><svg id="chart" viewBox="0 0 700 130" preserveAspectRatio="none" aria-label="График потери преимущества"><text x="350" y="68" text-anchor="middle" fill="#aab4c0" font-size="13">Появится после анализа</text></svg>
-<p class="note">Потеря считается сравнением лучшего найденного хода Weytzeug и сыгранного хода из одной позиции. При недостаточной глубине результат помечается как предварительный, а не выдаётся за точный.</p>
+<p class="note">Потеря считается сравнением лучшего найденного хода Weytzeug и сыгранного хода из одной позиции. Анализ не заканчивается на первом проходе: движок возвращается к каждому ходу, увеличивает глубину и обновляет оценку. Остановить расчёт можно в любой момент.</p>
 </section>
 <aside><h2>Разбор ходов</h2><div class="note" id="gameInfo">Партия ещё не загружена.</div><div id="moves"><p class="muted">Здесь появятся оценки каждого хода, лучший вариант и комментарии Weytzeug.</p></div></aside>
 </main>
@@ -108,29 +108,35 @@ function renderSummary(){
  const pts=results.map((r,i)=>{const v=Number.isFinite(r.analysis?.lossCp)?r.analysis.lossCp/100:null;return v===null?null:[p+i*(w-2*p)/Math.max(1,results.length-1),h-p-(v/max)*(h-2*p)];}).filter(Boolean);
  $('chart').innerHTML='<line x1="12" y1="118" x2="688" y2="118" stroke="#66717e"/>'+(pts.length?'<polyline fill="none" stroke="#d7a84b" stroke-width="2.5" points="'+pts.map(p=>p.join(',')).join(' ')+'"/>'+pts.map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="#f2d18a"/>').join(''):'<text x="350" y="68" text-anchor="middle" fill="#aab4c0">Нет числовых оценок</text>');
 }
-async function run(){
- stopRequested=false;results=[];$('analyze').disabled=true;$('stop').disabled=false;$('summary').hidden=true;$('moves').innerHTML='';
- let game;
- try{game=parseGame($('pgn').value.trim());}catch(e){$('status').textContent='Ошибка PGN: '+e.message;$('analyze').disabled=false;$('stop').disabled=true;return;}
- $('gameInfo').textContent='Ходов: '+game.moves.length+' · Финальная позиция: '+game.finalFen;
- results=game.moves.map(m=>({...m,analysis:null}));renderResults();
- const depth=Number($('depth').value)||4;
- for(let i=0;i<game.moves.length;i++){
-  if(stopRequested)break;
-  const m=game.moves[i];$('status').textContent='Weytzeug анализирует '+(i+1)+'/'+game.moves.length+': '+m.san+' · глубина '+depth;
-  await new Promise(resolve=>{
-   const worker=new Worker('./engine/wge-worker.js',{type:'module'});activeWorker=worker;
-   worker.onmessage=e=>{if(e.data?.type==='analysis'){results[i].analysis=e.data.result;worker.terminate();activeWorker=null;resolve();}};
-   worker.onerror=e=>{results[i].analysis={kind:'provisional',detail:'Ошибка анализатора: '+e.message};worker.terminate();activeWorker=null;resolve();};
-   worker.postMessage({kind:'analyzeMove',beforeFen:m.beforeFen,afterFen:game.positions[i+1],uci:m.uci,options:{depth,history:game.positions.slice(0,i+1)}});
-  });
-  renderResults();$('count').textContent=(i+1)+' / '+game.moves.length;
- }
- renderSummary();
- $('status').textContent=stopRequested?'Анализ остановлен. Готовые оценки сохранены на экране.':'Анализ завершён: '+results.length+' ходов обработано Weytzeug.';
- $('analyze').disabled=false;$('stop').disabled=true;
+function run(){
+  if(activeWorker){activeWorker.terminate();activeWorker=null;}
+  stopRequested=false;results=[];$('analyze').disabled=true;$('stop').disabled=false;$('summary').hidden=true;$('moves').innerHTML='';
+  let game;
+  try{game=parseGame($('pgn').value.trim());}catch(e){$('status').textContent='Ошибка PGN: '+e.message;$('analyze').disabled=false;$('stop').disabled=true;return;}
+  if(!game.moves.length){$('status').textContent='В PGN не найдено ни одного хода.';$('analyze').disabled=false;$('stop').disabled=true;return;}
+  $('gameInfo').textContent='Ходов: '+game.moves.length+' · Финальная позиция: '+game.finalFen;
+  results=game.moves.map(m=>({...m,analysis:null}));
+  renderResults();
+  const depth=Number($('depth').value)||4;
+  $('status').textContent='Непрерывный анализ запущен. Каждый ход будет повторно пересчитываться по кругу; глубина растёт после каждого полного прохода.';
+  const worker=new Worker('./engine/wge-worker.js',{type:'module'});activeWorker=worker;
+  worker.onmessage=e=>{
+    if(e.data?.type==='analysis'&&Number.isInteger(e.data.index)&&results[e.data.index]){
+      results[e.data.index].analysis=e.data.result;
+      renderResults();renderSummary();
+      $('status').textContent='Раунд '+e.data.round+' · ход '+(e.data.index+1)+'/'+results.length+
+        ' · глубина до '+e.data.targetDepth+' · оценка обновлена. Анализ продолжается…';
+    } else if(e.data?.type==='done'&&e.data.error){
+      $('status').textContent='Ошибка анализатора: '+e.data.error;
+    }
+  };
+  worker.onerror=e=>{
+    $('status').textContent='Ошибка рабочего потока: '+e.message;
+    worker.terminate();activeWorker=null;$('analyze').disabled=false;$('stop').disabled=true;
+  };
+  worker.postMessage({kind:'analyzeGame',moves:game.moves.map(m=>({
+    beforeFen:m.beforeFen,afterFen:game.positions[game.moves.indexOf(m)+1],uci:m.uci
+  })),options:{depth}});
 }
-$('analyze').addEventListener('click',run);
-$('stop').addEventListener('click',()=>{stopRequested=true;if(activeWorker){activeWorker.terminate();activeWorker=null;}});
 $('sample').addEventListener('click',()=>{$('pgn').value='[Event "WannaChess demo"]\n[White "White"]\n[Black "Black"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 1-0';});
 </script></body></html>
