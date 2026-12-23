@@ -43,6 +43,16 @@ assert.ok(kingsGambitPlan.bySide.w.candidates.some(goal=>
   "recognized King's Gambit family should shape the opening strategic profile");
 assert.ok(kingsGambitPlan.bySide.w.evaluationTargets.gainSpace,
   'OSP family profile should feed the goal-conditioned evaluation targets');
+const integratedOpeningSearch=WGE.bestMove(kingsGambitHistory.at(-1),{
+  depth:1,maxDepth:1,maxNodes:50000,timeMs:3000,useBook:false,
+  history:kingsGambitHistory.slice(0,-1)
+});
+assert.equal(integratedOpeningSearch.strategicGoalAnalysis.openingRecognition.family,
+  "King's Gambit",
+  'live root search should infer the opening family from the actual game history');
+assert.ok(integratedOpeningSearch.strategicGoalAnalysis.bySide.b.candidates.some(goal=>
+  goal.type==='opening-family-plan'&&goal.target==="King's Gambit"),
+  'live root search should pass OSP family context into the SGE goal generator');
 const petrovGambitHistory=historyFor(['e2e4','e7e5','f2f4','g8f6']);
 const petrovGambit=WGE.analyzeOpeningRecognition(petrovGambitHistory.at(-1),petrovGambitHistory);
 assert.equal(petrovGambit.family,"King's Gambit");
