@@ -2880,7 +2880,7 @@ function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0) {
       emergency:side===p.turn&&inCheck(p,side)
     });
     const previous=Array.isArray(previousGoals)?previousGoals.filter(goal=>goal.side===side):[];
-    const goals=reconcileStrategicGoalMemory(previous,candidates,{updateIndex});
+    const goals=reconcileStrategicGoalMemory(previous,candidates,{updateIndex,phase});
     const searchContext=createStrategicSearchContext(goals,{updateIndex});
     output.bySide[side]={candidates,goals,searchContext,evaluationTargets:strategicGoalEvaluationTargets(searchContext)};
   }
