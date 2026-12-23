@@ -65,11 +65,14 @@ function stripPgn(pgn){
  let s=pgn.replace(/\r/g,'').replace(/^\s*\[[^\]]*\]\s*$/gm,' ');
  s=s.replace(/\{[^}]*\}/g,' ').replace(/;[^\n]*/g,' ');
  let old;do{old=s;s=s.replace(/\([^()]*\)/g,' ');}while(s!==old);
- return s.replace(/\$\d+/g,' ').split(/\s+/).map(t=>t.replace(/^\d+\.(\.\.)?/,'').replace(/^\.\.\./,'')).filter(t=>t&&!/^\d+\.?$/.test(t)&&!['1-0','0-1','1/2-1/2','*'].includes(t));
+ return s.replace(/\$\d+/g,' ').split(/\s+/).map(t=>t.replace(/^\d+\.(\.\.)?/,'').replace(/^\.\.\./,'')).filter(t=>t&&!/^\d+\.?$/.test(t)&&!/^e\.?p\.?$/i.test(t)&&!['1-0','0-1','1/2-1/2','*'].includes(t));
 }
 function parseGame(pgn){
- const tokens=stripPgn(pgn),positions=[WGE.startFEN],moves=[],sans=[];
- let fen=WGE.startFEN;
+ const tokens=stripPgn(pgn),moves=[],sans=[];
+ const fenTag=pgn.match(/^\[FEN\s+"([^"]+)"\]/mi);
+ let fen=fenTag?fenTag[1]:WGE.startFEN;
+ WGE.legalMoves(fen);
+ const positions=[fen];
  for(const raw of tokens){
   const token=raw.replace(/[!?]+$/,'').replace(/[+#]+$/,'');
   const legal=WGE.legalMoves(fen),matches=legal.filter(m=>normalize(sanFor(fen,m))===normalize(token));
