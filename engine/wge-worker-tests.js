@@ -38,15 +38,16 @@ assert(formatTacticalAlerts([])==='',
   'no tactical warning is emitted when no newly hanging pieces exist');
 
 const tiers=reviewSearchTiers({depth:5,maxNodes:160000,timeMs:2800});
+console.log('reviewSearchTiers diagnostic',tiers.map(tier=>({depth:tier.depth,maxNodes:String(tier.maxNodes),timeMs:String(tier.timeMs)})));
 assert(tiers.length===1&&tiers[0].depth===5&&tiers[0].maxDepth===5,
   'move review runs one exact requested depth instead of mismatched shallow/deep tiers');
-assert(tiers[0].maxNodes===Infinity&&tiers[0].timeMs===Infinity,
+assert(Object.is(tiers[0].maxNodes,Number.POSITIVE_INFINITY)&&Object.is(tiers[0].timeMs,Number.POSITIVE_INFINITY),
   'caller budgets cannot impose hidden node or wall-clock cutoffs');
 
 const deeper=reviewSearchTiers({depth:24,maxNodes:3000000,timeMs:50000});
 assert(deeper.length===1&&deeper[0].depth===24&&deeper[0].maxDepth===24,
   'move review accepts depths beyond the former depth-20 ceiling');
-assert(deeper[0].maxNodes===Infinity&&deeper[0].timeMs===Infinity,
+assert(Object.is(deeper[0].maxNodes,Number.POSITIVE_INFINITY)&&Object.is(deeper[0].timeMs,Number.POSITIVE_INFINITY),
   'deep move review remains free of artificial node and time limits');
 
 console.log(JSON.stringify({passed:true,checks:10,white,black,warning,tiers,deeper},null,2));
