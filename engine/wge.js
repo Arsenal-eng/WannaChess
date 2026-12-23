@@ -3277,11 +3277,11 @@ function strategicGoalMoveOrderBonus(before,move,after,ctx) {
       if(family==="King's Gambit")
         matched=side==='w'
           ?(piece==='p'&&(toFile>=5||toFile===4&&toRow<=3))||
-            ((piece==='n'||piece==='b')&&toFile>=4)
-          :(piece==='n'||piece==='b')&&toFile<=4;
+            ((piece==='n'||piece==='b')&&home[piece].includes(move.from)&&central)
+          :(piece==='n'||piece==='b')&&home[piece].includes(move.from)&&central;
       else if(family==='Italian Game')
-        matched=(piece==='n'||piece==='b')&&
-          ((side==='w'&&toFile>=2&&toFile<=5)||(side==='b'&&toFile>=2&&toFile<=5));
+        matched=((piece==='n'||piece==='b')&&home[piece].includes(move.from)&&central)||
+          move.flags==='castleK'||move.flags==='castleQ';
       else if(family==="Queen's Gambit")
         matched=central||(piece==='p'&&toFile>=2&&toFile<=5);
       else if(family==='Sicilian Defense')
@@ -3291,7 +3291,7 @@ function strategicGoalMoveOrderBonus(before,move,after,ctx) {
         matched=piece==='p'&&(side==='b'?(toFile===4||toFile===5)&&toRow>=3:
           toFile>=2&&toFile<=5);
       else if(family==='Scandinavian Defense')
-        matched=(piece==='n'||piece==='b')&&!home[piece].includes(move.from);
+        matched=(piece==='n'||piece==='b')&&home[piece].includes(move.from);
     }
     else if(goal.type==='protect-tactical-piece')
       matched=goal.target===sqName(move.from);
