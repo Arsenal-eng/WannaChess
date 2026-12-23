@@ -8,6 +8,8 @@ Opening recognition combines three evidence sources:
 2. ECO and named-line metadata from the CC0 Lichess opening catalogue.
 3. The current position's dynamically detected phase.
 
+Recognized, sufficiently confident families are passed into SGE during the opening phase. Family-aware plans cover the Queen’s Gambit, King’s Gambit, Italian Game, Sicilian, King’s Indian, and Scandinavian structures. These plans influence goal selection, bounded root move ordering, and the small goal-conditioned evaluation layer; they never override tactical search.
+
 The recognizer returns an explicit record through `WGE.analyzeOpeningRecognition(fen, history)`:
 - `eco`, `family`, and `name`;
 - `matchedPlies` and a bounded confidence estimate;
