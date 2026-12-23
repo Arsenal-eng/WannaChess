@@ -30,6 +30,56 @@ export function generateStrategicGoalCandidates(input={}) {
     goals.push(candidate(side,phase,type,title,100,1,0,evidence,emergency.target||'king-safety'));
   }
   if(phase==='opening') {
+    const opening=input.openingProfile;
+    if(opening&&opening.confidence>=0.65) {
+      const family=opening.family;
+      let title=null,priority=68,progress=0,evidence=[];
+      if(family==="King's Gambit") {
+        title=side==='w'
+          ?'Convert the gambit lead into rapid development and kingside initiative'
+          :'Consolidate the kingside while completing development';
+        priority=side==='w'?78:73;
+        progress=clamp(1-(s.undevelopedMinors||0)/4,0,1);
+        evidence=['Recognized opening family: '+family,'Do not trade initiative for material without calculation'];
+      } else if(family==='Italian Game') {
+        title=side==='w'
+          ?'Coordinate the Italian bishop and prepare a central break'
+          :'Neutralize the Italian bishop pressure and contest the center';
+        priority=side==='w'?74:70;
+        progress=clamp((s.centralPawns||0)/2,0,1);
+        evidence=['Recognized opening family: '+family,'Prioritize development and central control'];
+      } else if(family==="Queen's Gambit") {
+        title=side==='w'
+          ?'Maintain central pressure after the Queen’s Gambit'
+          :'Challenge the Queen’s Gambit center without weakening the structure';
+        priority=side==='w'?76:72;
+        progress=clamp((s.centralPawns||0)/2,0,1);
+        evidence=['Recognized opening family: '+family,'Central tension and piece development'];
+      } else if(family==='Sicilian Defense') {
+        title=side==='b'
+          ?'Prepare timely Sicilian central counterplay'
+          :'Maintain central control against the Sicilian counterattack';
+        priority=side==='b'?78:70;
+        progress=clamp((s.centralPawns||0)/2,0,1);
+        evidence=['Recognized opening family: '+family,'Do not force a central break before it is tactically sound'];
+      } else if(family==="King's Indian Defense") {
+        title=side==='b'
+          ?'Prepare the King’s Indian kingside pawn break'
+          :'Preserve central space and restrain the King’s Indian break';
+        priority=side==='b'?77:72;
+        progress=clamp((s.centralPawns||0)/2,0,1);
+        evidence=['Recognized opening family: '+family,'Balance central space against kingside play'];
+      } else if(family==='Scandinavian Defense') {
+        title=side==='b'
+          ?'Secure the advanced queen and finish development'
+          :'Use development tempi to challenge the Scandinavian queen';
+        priority=side==='b'?76:69;
+        progress=clamp(1-(s.undevelopedMinors||0)/4,0,1);
+        evidence=['Recognized opening family: '+family,'Avoid repeated queen moves without a concrete reason'];
+      }
+      if(title)goals.push(candidate(side,phase,'opening-family-plan',title,priority,
+        opening.confidence,progress,evidence,family));
+    }
     const undeveloped=clamp(s.undevelopedMinors,0,4);
     if(undeveloped>0)goals.push(candidate(side,phase,'develop-minors','Complete minor-piece development',
       76,0.96,1-undeveloped/4,[`Undeveloped minor pieces: ${undeveloped}`],'minor-development'));
