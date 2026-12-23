@@ -52,6 +52,16 @@ const completionFixture=reconcileStrategicGoalState(completedFixture.goals,[
 ],{updateIndex:4,phase:'opening'});
 assert.ok(completionFixture.events.some(event=>event.type==='completed'),
   'goal completion should be recorded in the lifecycle journal');
+const completedRetained=reconcileStrategicGoalState(completionFixture.goals,[],{
+  updateIndex:5,phase:'opening'
+});
+assert.equal(completedRetained.goals[0].status,'completed',
+  'completed goals should remain completed during their retention window');
+const reopened=reconcileStrategicGoalState(completedRetained.goals,[
+  {...opening[0],progress:0.2,status:'active'}
+],{updateIndex:6,phase:'opening'});
+assert.ok(reopened.events.some(event=>event.type==='reopened'),
+  'a goal whose progress becomes incomplete again should be recorded as reopened');
 
 const searched=WGE.bestMove(WGE.startFEN,{
   depth:1,maxDepth:1,maxNodes:50000,timeMs:3000,useBook:false
