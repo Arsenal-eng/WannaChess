@@ -2910,7 +2910,12 @@ function strategicGoalEvaluationTargets(searchContext) {
   };
   for(const goal of goals) {
     if(!goal)continue;
-    const key=keys[goal.type];
+    const familyTargets={
+      "King's Gambit":'gainSpace','Italian Game':'improveCenterControl',
+      "Queen's Gambit":'contestCenter','Sicilian Defense':'contestCenter',
+      "King's Indian Defense":'gainSpace','Scandinavian Defense':'developMinors'
+    };
+    const key=goal.type==='opening-family-plan'?familyTargets[goal.target]:keys[goal.type];
     if(!key||targets[key])continue;
     targets[key]=Object.freeze({
       baseline:goal.progress||0,
@@ -2919,11 +2924,11 @@ function strategicGoalEvaluationTargets(searchContext) {
   }
   return Object.freeze(targets);
 }
-function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0,previousJournal=[]) {
+function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0,previousJournal=[],openingRecognition=null) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   const phase=strategicPhaseProfile(p).phase;
   const sides=color?[color]:['w','b'];
-  const output={phase,sideToMove:p.turn,bySide:{},journal:[]};
+  const output={phase,sideToMove:p.turn,openingRecognition,bySide:{},journal:[]};
   const priorJournal=Array.isArray(previousJournal)?previousJournal:[];
   for(const side of sides) {
     let emergency=false;
@@ -2945,7 +2950,8 @@ function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0,pre
       }
     }
     const candidates=generateStrategicGoalCandidates({
-      phase,side,signals:strategicGoalSignals(p,side,phase),emergency
+      phase,side,signals:strategicGoalSignals(p,side,phase),
+      openingProfile:phase==='opening'?openingRecognition:null,emergency
     });
     const previous=Array.isArray(previousGoals)?previousGoals.filter(goal=>goal.side===side):[];
     const reconciled=reconcileStrategicGoalState(previous,candidates,{updateIndex,phase});
@@ -3965,7 +3971,10 @@ function bestMove(fen=START_FEN, options={}) {
   const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||560000),deadline:Date.now()+Math.max(250,options.timeMs||12250),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const goalUpdateIndex=Number.isFinite(options.goalUpdateIndex)?options.goalUpdateIndex:(Array.isArray(options.history)?options.history.length:0);
-  const goalAnalysis=analyzeStrategicGoals(p,null,options.strategicGoals||[],goalUpdateIndex,options.strategicGoalJournal||[]);
+  const openingRecognition=isOpeningPhase(p)&&Array.isArray(options.history)&&options.history.length
+    ?inferOpeningRecordFromHistory(p,options.history):null;
+  const goalAnalysis=analyzeStrategicGoals(p,null,options.strategicGoals||[],goalUpdateIndex,
+    options.strategicGoalJournal||[],openingRecognition);
   ctx.strategicGoalContexts=Object.freeze({w:goalAnalysis.bySide.w.searchContext,b:goalAnalysis.bySide.b.searchContext});
   ctx.strategicGoalEvalTargets=Object.freeze({w:goalAnalysis.bySide.w.evaluationTargets,b:goalAnalysis.bySide.b.evaluationTargets});
   ctx.strategicGoalContext=ctx.strategicGoalContexts[p.turn];
@@ -4241,7 +4250,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   analyzeStrategicPhase:fen=>strategicPhaseProfile(typeof fen==='string'?position(fen):clone(fen)),
   analyzeOpeningRecognition:(fen,history=[])=>inferOpeningRecordFromHistory(typeof fen==='string'?position(fen):clone(fen),history),
-  analyzeStrategicGoals:(fen,color=null,previousGoals=[],updateIndex=0,previousJournal=[])=>analyzeStrategicGoals(fen,color,previousGoals,updateIndex,previousJournal),
+  analyzeStrategicGoals:(fen,color=null,previousGoals=[],updateIndex=0,previousJournal=[],openingRecognition=null)=>analyzeStrategicGoals(fen,color,previousGoals,updateIndex,previousJournal,openingRecognition),
   analyzeOpeningPlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {active:isOpeningPhase(p),white:openingPlanProfile(p,'w'),black:openingPlanProfile(p,'b')};},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
