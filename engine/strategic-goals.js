@@ -64,7 +64,7 @@ export function generateStrategicGoalCandidates(input={}) {
         evidence=['Recognized opening family: '+family,'Do not force a central break before it is tactically sound'];
       } else if(family==="King's Indian Defense") {
         title=side==='b'
-          ?'Prepare the King’s Indian kingside pawn break'
+          ?'Maintain central tension while preparing the King’s Indian kingside break'
           :'Preserve central space and restrain the King’s Indian break';
         priority=side==='b'?77:72;
         progress=clamp((s.centralPawns||0)/2,0,1);
