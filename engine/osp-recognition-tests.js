@@ -37,6 +37,12 @@ const kingsGambitHistory=historyFor(['e2e4','e7e5','f2f4']);
 const kingsGambit=WGE.analyzeOpeningRecognition(kingsGambitHistory.at(-1),kingsGambitHistory);
 assert.equal(kingsGambit.family,"King's Gambit",
   'the opening should not be prematurely labelled accepted or declined');
+const kingsGambitPlan=WGE.analyzeStrategicGoals(kingsGambitHistory.at(-1),'w',[],3,[],kingsGambit);
+assert.ok(kingsGambitPlan.bySide.w.candidates.some(goal=>
+  goal.type==='opening-family-plan'&&goal.target==="King's Gambit"),
+  'recognized King's Gambit family should shape the opening strategic profile');
+assert.ok(kingsGambitPlan.bySide.w.evaluationTargets.gainSpace,
+  'OSP family profile should feed the goal-conditioned evaluation targets');
 const petrovGambitHistory=historyFor(['e2e4','e7e5','f2f4','g8f6']);
 const petrovGambit=WGE.analyzeOpeningRecognition(petrovGambitHistory.at(-1),petrovGambitHistory);
 assert.equal(petrovGambit.family,"King's Gambit");
