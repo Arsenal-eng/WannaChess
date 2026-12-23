@@ -624,6 +624,7 @@ function analyzeMinorPieceComparison(fen) {
       blackKnightVsBishop:black.knightScore-black.bishopScore}};
 }
 function openingFamilyForLine(line) {
+  if(/^King's Gambit/i.test(String(line.name||'')))return "King's Gambit";
   if(line.family) {
     const known={
       Alekhine:'Alekhine Defense',Sicilian:'Sicilian Defense',
