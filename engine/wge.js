@@ -4191,7 +4191,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
   analyzeStrategicPhase:fen=>strategicPhaseProfile(typeof fen==='string'?position(fen):clone(fen)),
   analyzeOpeningRecognition:(fen,history=[])=>inferOpeningRecordFromHistory(typeof fen==='string'?position(fen):clone(fen),history),
-  analyzeStrategicGoals:(fen,color=null,previousGoals=[],updateIndex=0)=>analyzeStrategicGoals(fen,color,previousGoals,updateIndex),
+  analyzeStrategicGoals:(fen,color=null,previousGoals=[],updateIndex=0,previousJournal=[])=>analyzeStrategicGoals(fen,color,previousGoals,updateIndex,previousJournal),
   analyzeOpeningPlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {active:isOpeningPhase(p),white:openingPlanProfile(p,'w'),black:openingPlanProfile(p,'b')};},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),
