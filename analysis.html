@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#15191f"><title>Анализ партии · WannaChess</title>
+<style>
+:root{color-scheme:dark;--bg:#15191f;--panel:#202731;--text:#f2f4f8;--muted:#aab4c0;--accent:#d7a84b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,Segoe UI,sans-serif}
+main{max-width:1100px;margin:22px auto;padding:14px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr);gap:18px}
+section,aside{min-width:0;background:var(--panel);border:1px solid #394452;border-radius:12px;padding:16px}
+h1{font-size:25px;margin:0 0 8px}h2{font-size:18px;margin:0 0 12px}.muted,.note{color:var(--muted);font-size:13px;line-height:1.5}
+textarea{width:100%;min-height:180px;resize:vertical;background:#151b22;color:var(--text);border:1px solid #536171;border-radius:8px;padding:12px;font:13px ui-monospace,monospace}
+button,select,input{font:inherit;background:#394452;color:var(--text);border:1px solid #536171;border-radius:7px;padding:9px 11px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#status{padding:10px;background:#151b22;border-radius:8px;min-height:42px;margin:12px 0}
+#summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.metric{background:#151b22;border:1px solid #394452;border-radius:8px;padding:10px}.metric b{display:block;font-size:21px}
+#moves{display:flex;flex-direction:column;gap:5px;max-height:620px;overflow:auto}
+.move{display:grid;grid-template-columns:42px 1fr 1fr;gap:8px;align-items:center;background:#151b22;padding:8px;border-radius:7px;font:13px ui-monospace,monospace}
+.move button{padding:6px;text-align:left;background:transparent;border:0}.move button:hover{background:#303b48}.grade{font-weight:800;text-align:right}.best{color:#65d69a}.excellent{color:#7bc5ff}.good{color:#9db6d2}.inaccuracy{color:#e8c66d}.mistake{color:#f0a34c}.blunder{color:#ff737d}.brilliant{color:#d8a6ff}.provisional,.theory{color:#b5beca}
+#chart{width:100%;height:130px;background:#151b22;border-radius:8px}
+@media(max-width:760px){main{grid-template-columns:1fr;margin:6px auto;padding:8px}section,aside{padding:12px}}
+</style></head>
+<body><main>
+<section>
+<h1>♟ Анализ партии</h1><p class="muted">PGN → восстановление ходов → оценка каждого решения движком Weytzeug. Анализ выполняется локально в браузере.</p>
+<h2>Импорт PGN</h2>
+<textarea id="pgn" spellcheck="false" placeholder='Вставь сюда PGN, например:
+[Event "Casual"]
+[White "White"]
+[Black "Black"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0'></textarea>
+<div class="row"><label>Глубина <select id="depth"><option value="3">3 · быстро, предварительно</option><option value="4" selected>4 · стандарт</option><option value="5">5 · медленно</option></select></label><button id="analyze">▶ Анализировать Weytzeug</button><button id="stop" disabled>Остановить</button><button id="sample">Пример PGN</button></div>
+<div id="status" role="status">Вставь PGN и запусти анализ.</div>
+<div id="summary" hidden>
+<div class="metric"><span class="muted">Белые · средняя потеря</span><b id="whiteLoss">—</b></div>
+<div class="metric"><span class="muted">Чёрные · средняя потеря</span><b id="blackLoss">—</b></div>
+<div class="metric"><span class="muted">Ошибки и зевки</span><b id="mistakes">—</b></div>
+<div class="metric"><span class="muted">Проанализировано ходов</span><b id="count">—</b></div>
+</div>
+<h2>График потери преимущества</h2><svg id="chart" viewBox="0 0 700 130" preserveAspectRatio="none" aria-label="График потери преимущества"><text x="350" y="68" text-anchor="middle" fill="#aab4c0" font-size="13">Появится после анализа</text></svg>
+<p class="note">Потеря считается сравнением лучшего найденного хода Weytzeug и сыгранного хода из одной позиции. При недостаточной глубине результат помечается как предварительный, а не выдаётся за точный.</p>
+</section>
+<aside><h2>Разбор ходов</h2><div class="note" id="gameInfo">Партия ещё не загружена.</div><div id="moves"><p class="muted">Здесь появятся оценки каждого хода, лучший вариант и комментарии Weytzeug.</p></div></aside>
+</main>
+<script type="module">
+import { WGE } from './engine/wge.js';
+const $=id=>document.getElementById(id);
+let stopRequested=false,activeWorker=null,results=[];
+const pieceAt=(fen,sq)=>{const [placement]=fen.split(' '),rank=8-Number(sq[1]),file=sq.charCodeAt(0)-97;let row=placement.split('/')[rank],n=0;for(const c of row){if(/[1-8]/.test(c))n+=Number(c);else{if(n===file)return c;n++;}}return '.'};
+const normalize=s=>s.replace(/0/g,'O').replace(/[!?+#]+$/g,'').replace(/\s*e\.p\.?$/i,'').replace(/=/g,'').toLowerCase();
+function sanFor(fen,move){
+ const from=move.uci.slice(0,2),to=move.uci.slice(2,4),promo=move.uci[4],p=pieceAt(fen,from),target=pieceAt(fen,to),capture=target!=='.'||(p.toLowerCase()==='p'&&from[0]!==to[0]);
+ if(p.toLowerCase()==='k'&&Math.abs(from.charCodeAt(0)-to.charCodeAt(0))===2)return to[0]>'e'?'O-O':'O-O-O';
+ let out=p.toLowerCase()==='p'?'':p.toUpperCase();
+ if(p.toLowerCase()!=='p'){
+  const rivals=WGE.legalMoves(fen).filter(m=>m.uci!==move.uci&&m.uci.slice(2,4)===to&&pieceAt(fen,m.uci.slice(0,2))===p);
+  if(rivals.length){const sameFile=rivals.some(m=>m.uci[0]===from[0]),sameRank=rivals.some(m=>m.uci[1]===from[1]);out+=!sameFile?from[0]:!sameRank?from[1]:from;}
+ }else if(capture)out+=from[0];
+ out+=(capture?'x':'')+to+(promo?'='+promo.toUpperCase():'');
+ return out;
+}
+function stripPgn(pgn){
+ let s=pgn.replace(/\r/g,'').replace(/^\s*\[[^\]]*\]\s*$/gm,' ');
+ s=s.replace(/\{[^}]*\}/g,' ').replace(/;[^\n]*/g,' ');
+ let old;do{old=s;s=s.replace(/\([^()]*\)/g,' ');}while(s!==old);
+ return s.replace(/\$\d+/g,' ').split(/\s+/).map(t=>t.replace(/^\d+\.(\.\.)?/,'').replace(/^\.\.\./,'')).filter(t=>t&&!/^\d+\.?$/.test(t)&&!['1-0','0-1','1/2-1/2','*'].includes(t));
+}
+function parseGame(pgn){
+ const tokens=stripPgn(pgn),positions=[WGE.startFEN],moves=[],sans=[];
+ let fen=WGE.startFEN;
+ for(const raw of tokens){
+  const token=raw.replace(/[!?]+$/,'').replace(/[+#]+$/,'');
+  const legal=WGE.legalMoves(fen),matches=legal.filter(m=>normalize(sanFor(fen,m))===normalize(token));
+  if(matches.length!==1)throw new Error('Не удалось однозначно распознать ход «'+raw+'» около полухода '+(moves.length+1)+'. Проверь PGN и вариант партии.');
+  const move=matches[0],san=sanFor(fen,move),next=WGE.play(fen,move.uci);
+  if(!next)throw new Error('Weytzeug отклонил легальный ход '+raw+'.');
+  moves.push({uci:move.uci,san,color:fen.split(' ')[1]==='w'?'white':'black',beforeFen:fen});
+  fen=WGE.toFEN(next);positions.push(fen);
+ }
+ return {moves,positions,finalFen:fen};
+}
+function gradeName(kind){return ({best:'Лучший',brilliant:'Блестящий',excellent:'Отличный',good:'Хороший',inaccuracy:'Неточность',mistake:'Ошибка',blunder:'Зевок',provisional:'Предварительно',theory:'Теория'})[kind]||kind||'Нет оценки'}
+function renderResults(){
+ const list=$('moves');list.innerHTML='';
+ results.forEach((r,i)=>{
+  const row=document.createElement('div');row.className='move';
+  const num=document.createElement('span');num.textContent=(Math.floor(i/2)+1)+(i%2?'...':'.');
+  const move=document.createElement('button');move.textContent=r.san;move.title='Ход '+r.san;
+  const grade=document.createElement('span');grade.className='grade '+(r.analysis?.kind||'provisional');grade.textContent=gradeName(r.analysis?.kind);
+  row.append(num,move,grade);list.append(row);
+  const detail=document.createElement('div');detail.className='note';detail.style.padding='0 8px 7px';detail.textContent=(r.analysis?.detail||'Ожидает анализа')+(Number.isFinite(r.analysis?.lossCp)?' · Потеря: '+(r.analysis.lossCp/100).toFixed(2)+' пешки':'');
+  list.append(detail);
+ });
+}
+function renderSummary(){
+ const valid=results.filter(r=>Number.isFinite(r.analysis?.lossCp)),white=valid.filter(r=>r.color==='white'),black=valid.filter(r=>r.color==='black');
+ const avg=a=>a.length?(a.reduce((n,r)=>n+r.analysis.lossCp,0)/a.length/100).toFixed(2)+' пешки':'—';
+ $('summary').hidden=false;$('whiteLoss').textContent=avg(white);$('blackLoss').textContent=avg(black);
+ $('mistakes').textContent=valid.filter(r=>['mistake','blunder'].includes(r.analysis.kind)).length;
+ $('count').textContent=valid.length+' / '+results.length;
+ const vals=results.map(r=>Number.isFinite(r.analysis?.lossCp)?r.analysis.lossCp/100:null).filter(v=>v!==null);
+ const max=Math.max(1,...vals),w=700,h=130,p=12;
+ const pts=results.map((r,i)=>{const v=Number.isFinite(r.analysis?.lossCp)?r.analysis.lossCp/100:null;return v===null?null:[p+i*(w-2*p)/Math.max(1,results.length-1),h-p-(v/max)*(h-2*p)];}).filter(Boolean);
+ $('chart').innerHTML='<line x1="12" y1="118" x2="688" y2="118" stroke="#66717e"/>'+(pts.length?'<polyline fill="none" stroke="#d7a84b" stroke-width="2.5" points="'+pts.map(p=>p.join(',')).join(' ')+'"/>'+pts.map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="#f2d18a"/>').join(''):'<text x="350" y="68" text-anchor="middle" fill="#aab4c0">Нет числовых оценок</text>');
+}
+async function run(){
+ stopRequested=false;results=[];$('analyze').disabled=true;$('stop').disabled=false;$('summary').hidden=true;$('moves').innerHTML='';
+ let game;
+ try{game=parseGame($('pgn').value.trim());}catch(e){$('status').textContent='Ошибка PGN: '+e.message;$('analyze').disabled=false;$('stop').disabled=true;return;}
+ $('gameInfo').textContent='Ходов: '+game.moves.length+' · Финальная позиция: '+game.finalFen;
+ results=game.moves.map(m=>({...m,analysis:null}));renderResults();
+ const depth=Number($('depth').value)||4;
+ for(let i=0;i<game.moves.length;i++){
+  if(stopRequested)break;
+  const m=game.moves[i];$('status').textContent='Weytzeug анализирует '+(i+1)+'/'+game.moves.length+': '+m.san+' · глубина '+depth;
+  await new Promise(resolve=>{
+   const worker=new Worker('./engine/wge-worker.js',{type:'module'});activeWorker=worker;
+   worker.onmessage=e=>{if(e.data?.type==='analysis'){results[i].analysis=e.data.result;worker.terminate();activeWorker=null;resolve();}};
+   worker.onerror=e=>{results[i].analysis={kind:'provisional',detail:'Ошибка анализатора: '+e.message};worker.terminate();activeWorker=null;resolve();};
+   worker.postMessage({kind:'analyzeMove',beforeFen:m.beforeFen,afterFen:game.positions[i+1],uci:m.uci,options:{depth,history:game.positions.slice(0,i+1)}});
+  });
+  renderResults();$('count').textContent=(i+1)+' / '+game.moves.length;
+ }
+ renderSummary();
+ $('status').textContent=stopRequested?'Анализ остановлен. Готовые оценки сохранены на экране.':'Анализ завершён: '+results.length+' ходов обработано Weytzeug.';
+ $('analyze').disabled=false;$('stop').disabled=true;
+}
+$('analyze').addEventListener('click',run);
+$('stop').addEventListener('click',()=>{stopRequested=true;if(activeWorker){activeWorker.terminate();activeWorker=null;}});
+$('sample').addEventListener('click',()=>{$('pgn').value='[Event "WannaChess demo"]\n[White "White"]\n[Black "Black"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 1-0';});
+</script></body></html>
