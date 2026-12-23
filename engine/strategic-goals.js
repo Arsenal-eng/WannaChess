@@ -31,7 +31,7 @@ export function generateStrategicGoalCandidates(input={}) {
   }
   if(phase==='opening') {
     const opening=input.openingProfile;
-    if(opening&&opening.confidence>=0.65) {
+    if(opening&&opening.positionConsistent===true&&opening.confidence>=0.65) {
       const family=opening.family;
       let title=null,priority=68,progress=0,evidence=[];
       if(family==="King's Gambit") {
