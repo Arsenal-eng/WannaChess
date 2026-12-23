@@ -25,11 +25,42 @@ assert.equal(sicilian.family,'Sicilian Defense');
 assert.equal(sicilian.eco,'B20');
 assert.equal(sicilian.positionConsistent,true);
 
+const queenGambitHistory=historyFor(['d2d4','d7d5','c2c4']);
+const queenGambit=WGE.analyzeOpeningRecognition(queenGambitHistory.at(-1),queenGambitHistory);
+assert.equal(queenGambit.family,"Queen's Gambit");
+
+const kingsGambitHistory=historyFor(['e2e4','e7e5','f2f4']);
+const kingsGambit=WGE.analyzeOpeningRecognition(kingsGambitHistory.at(-1),kingsGambitHistory);
+assert.equal(kingsGambit.family,"King's Gambit",
+  'the opening should not be prematurely labelled accepted or declined');
+
+const italianHistory=historyFor(['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5']);
+const italian=WGE.analyzeOpeningRecognition(italianHistory.at(-1),italianHistory);
+assert.equal(italian.family,'Italian Game');
+
+const frenchHistory=historyFor(['e2e4','e7e6','d2d4','d7d5']);
+const french=WGE.analyzeOpeningRecognition(frenchHistory.at(-1),frenchHistory);
+assert.equal(french.family,'French Defense');
+
+const caroHistory=historyFor(['e2e4','c7c6','d2d4','d7d5']);
+const caro=WGE.analyzeOpeningRecognition(caroHistory.at(-1),caroHistory);
+assert.equal(caro.family,'Caro-Kann Defense');
+
+const kingsIndianHistory=historyFor(['d2d4','g8f6','c2c4','g7g6','b1c3','f8g7']);
+const kingsIndian=WGE.analyzeOpeningRecognition(kingsIndianHistory.at(-1),kingsIndianHistory);
+assert.equal(kingsIndian.family,"King's Indian Defense");
+
+const scandinavianHistory=historyFor(['e2e4','d7d5','e4d5','d8d5']);
+const scandinavian=WGE.analyzeOpeningRecognition(scandinavianHistory.at(-1),scandinavianHistory);
+assert.equal(scandinavian.family,'Scandinavian Defense');
+
 const unknown=WGE.analyzeOpeningRecognition(WGE.startFEN,[]);
 assert.equal(unknown.family,'unknown');
 assert.equal(unknown.confidence,0);
 
 console.log('OSP hybrid opening recognition tests passed:',{
   alekhine:{eco:alekhine.eco,family:alekhine.family,confidence:alekhine.confidence},
-  sicilian:{eco:sicilian.eco,family:sicilian.family,confidence:sicilian.confidence}
+  sicilian:{eco:sicilian.eco,family:sicilian.family,confidence:sicilian.confidence},
+  queenGambit:queenGambit.family,kingsGambit:kingsGambit.family,italian:italian.family,
+  french:french.family,caro:caro.family,kingsIndian:kingsIndian.family,scandinavian:scandinavian.family
 });
