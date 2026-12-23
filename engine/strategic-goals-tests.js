@@ -68,6 +68,9 @@ const phaseRebuilt=reconcileStrategicGoalMemory(first,endgame,{updateIndex:2});
 assert.ok(phaseRebuilt.length>0);
 assert.ok(phaseRebuilt.every(goal=>goal.phase==='endgame'),
   'phase transition should discard stale goals from the previous phase');
+const emptyPhaseRebuilt=reconcileStrategicGoalMemory(first,[],{updateIndex:2,phase:'endgame'});
+assert.equal(emptyPhaseRebuilt.length,0,
+  'phase transition must clear obsolete goals even when the new phase generates no candidates');
 
 const stale=reconcileStrategicGoalMemory(first,[],{updateIndex:2,maxStaleUpdates:2});
 assert.ok(stale.every(goal=>goal.status==='dormant'));
