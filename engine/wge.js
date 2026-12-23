@@ -1,5 +1,5 @@
 import { BLACK_OPENING_LINES } from './black-openings.js';
-import { generateStrategicGoalCandidates, reconcileStrategicGoalMemory, createStrategicSearchContext } from './strategic-goals.js';
+import { generateStrategicGoalCandidates, reconcileStrategicGoalState, createStrategicSearchContext } from './strategic-goals.js';
 import { WGE_TRAINED_PARAMS } from './wge-trained-params.js';
 /*
  * WannaChess Gambit Engine (WGE) - independent classical chess core
@@ -2869,21 +2869,29 @@ function strategicGoalEvaluationTargets(searchContext) {
   }
   return Object.freeze(targets);
 }
-function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0) {
+function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0,previousJournal=[]) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   const phase=strategicPhaseProfile(p).phase;
   const sides=color?[color]:['w','b'];
-  const output={phase,sideToMove:p.turn,bySide:{}};
+  const output={phase,sideToMove:p.turn,bySide:{},journal:[]};
+  const priorJournal=Array.isArray(previousJournal)?previousJournal:[];
   for(const side of sides) {
     const candidates=generateStrategicGoalCandidates({
       phase,side,signals:strategicGoalSignals(p,side,phase),
       emergency:side===p.turn&&inCheck(p,side)
     });
     const previous=Array.isArray(previousGoals)?previousGoals.filter(goal=>goal.side===side):[];
-    const goals=reconcileStrategicGoalMemory(previous,candidates,{updateIndex,phase});
+    const reconciled=reconcileStrategicGoalState(previous,candidates,{updateIndex,phase});
+    const goals=reconciled.goals;
+    output.journal.push(...reconciled.events);
     const searchContext=createStrategicSearchContext(goals,{updateIndex});
     output.bySide[side]={candidates,goals,searchContext,evaluationTargets:strategicGoalEvaluationTargets(searchContext)};
   }
+  output.journal=[...priorJournal,...output.journal].slice(-250);
+  output.statistics=output.journal.reduce((stats,event)=>{
+    stats[event.type]=(stats[event.type]||0)+1;
+    return stats;
+  },{created:0,completed:0,cancelled:0,dormant:0,expired:0,reactivated:0,'progress-changed':0});
   return output;
 }
 function isOpeningPhase(p) {
@@ -3888,7 +3896,7 @@ function bestMove(fen=START_FEN, options={}) {
   const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||560000),deadline:Date.now()+Math.max(250,options.timeMs||12250),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
   const goalUpdateIndex=Number.isFinite(options.goalUpdateIndex)?options.goalUpdateIndex:(Array.isArray(options.history)?options.history.length:0);
-  const goalAnalysis=analyzeStrategicGoals(p,null,options.strategicGoals||[],goalUpdateIndex);
+  const goalAnalysis=analyzeStrategicGoals(p,null,options.strategicGoals||[],goalUpdateIndex,options.strategicGoalJournal||[]);
   ctx.strategicGoalContexts=Object.freeze({w:goalAnalysis.bySide.w.searchContext,b:goalAnalysis.bySide.b.searchContext});
   ctx.strategicGoalEvalTargets=Object.freeze({w:goalAnalysis.bySide.w.evaluationTargets,b:goalAnalysis.bySide.b.evaluationTargets});
   ctx.strategicGoalContext=ctx.strategicGoalContexts[p.turn];
@@ -4115,6 +4123,8 @@ function bestMove(fen=START_FEN, options={}) {
     strategicGoalAnalysis:goalAnalysis,
     strategicGoalContext:ctx.strategicGoalContext,
     strategicGoalMemory:Object.values(goalAnalysis.bySide).flatMap(side=>side.goals),
+    strategicGoalJournal:goalAnalysis.journal,
+    strategicGoalStatistics:goalAnalysis.statistics,
     strategicGoalDiagnostics:[...ctx.strategicGoalDiagnostics.values()],
     fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,checkExtensions:ctx.checkExtensions,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseInspections:ctx.quiescenceDefenseInspections,quiescenceDefenseMaxInspectionsPerNode:ctx.quiescenceDefenseMaxInspectionsPerNode,quiescenceDefenseMaxMovesPerNode:ctx.quiescenceDefenseMaxMovesPerNode,quiescenceDefenseAudits:ctx.quiescenceDefenseAudits,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,nullMoveAttempts:ctx.nullMoveAttempts,lmrReductions:ctx.lmrReductions,lmrResearches:ctx.lmrResearches,ttEntries:tt.size,
