@@ -14,6 +14,8 @@ assert.ok(opening.length>=3,'opening profile should produce several useful goals
 assert.ok(opening.some(goal=>goal.type==='develop-minors'));
 assert.ok(opening.some(goal=>goal.type==='contest-center'));
 assert.ok(opening.some(goal=>goal.type==='castle-king'));
+assert.ok(opening.find(goal=>goal.type==='castle-king').dependencies.length>0,
+  'strategic dependencies should be recorded as advisory relationships');
 
 const endgame=generateStrategicGoalCandidates({
   phase:'endgame',side:'w',
@@ -61,8 +63,14 @@ const repeated=reconcileStrategicGoalMemory(first,first.map(goal=>({...goal,prog
 assert.deepEqual(repeated.map(goal=>goal.id).sort(),first.map(goal=>goal.id).sort());
 for(const goal of repeated) {
   const prior=first.find(item=>item.id===goal.id);
-  assert.ok(goal.progress>=prior.progress,'goal progress must not regress during ordinary refresh');
+  const current=opening.find(item=>item.id===goal.id);
+  assert.equal(goal.progress,Math.max(0,(current.progress||0)-0.25),
+    'goal progress must reflect the current position, including legitimate regressions');
+  assert.equal(goal.createdAt,prior.createdAt,'goal identity and age should survive ordinary refresh');
 }
+const completedGoals=first.map(goal=>({...goal,status:'completed',progress:1}));
+assert.equal(createStrategicSearchContext(completedGoals).primary,null,
+  'completed goals must leave the active search context');
 
 const phaseRebuilt=reconcileStrategicGoalMemory(first,endgame,{updateIndex:2});
 assert.ok(phaseRebuilt.length>0);
