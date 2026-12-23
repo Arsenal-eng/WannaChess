@@ -623,6 +623,31 @@ function analyzeMinorPieceComparison(fen) {
       whiteKnightVsBishop: white.knightScore-white.bishopScore,
       blackKnightVsBishop:black.knightScore-black.bishopScore}};
 }
+function openingFamilyForLine(line) {
+  if(line.family) {
+    const known={
+      Alekhine:'Alekhine Defense',Sicilian:'Sicilian Defense',
+      Scandinavian:'Scandinavian Defense',Dutch:'Dutch Defense',
+      French:'French Defense','Caro-Kann':'Caro-Kann Defense',
+      'King\'s Indian':'King\'s Indian Defense',
+      Slav:'Slav Defense',Pirc:'Pirc Defense',Modern:'Modern Defense',
+      'Queen\'s Gambit Declined':'Queen\'s Gambit Declined',
+      Tarrasch:'Tarrasch Defense',Nimzo:'Nimzo-Indian Defense'
+    };
+    return known[line.family]||line.family;
+  }
+  const name=String(line.name||'other');
+  if(/^Queen's Gambit/i.test(name))return "Queen's Gambit";
+  if(/^King's Gambit/i.test(name)||/^(Falkbeer Countergambit|Muzio Gambit)/i.test(name))
+    return "King's Gambit";
+  if(/Giuoco|Evans Gambit|Fried Liver|Traxler Counterattack/i.test(name))
+    return /Traxler|Fried Liver|Two Knights/i.test(name)?'Two Knights Defense':'Italian Game';
+  if(/^Halloween Gambit/i.test(name))return 'Halloween Gambit';
+  if(/^Tennison Gambit/i.test(name))return 'Tennison Gambit';
+  if(/^Danish Gambit/i.test(name))return 'Danish Gambit';
+  if(/^Vienna Gambit/i.test(name))return 'Vienna Game';
+  return name;
+}
 function inferOpeningRecordFromHistory(current,history=[]) {
   if(!Array.isArray(history)||history.length<2)return {
     eco:null,family:'unknown',name:null,matchedPlies:0,confidence:0,
@@ -666,8 +691,8 @@ function inferOpeningRecordFromHistory(current,history=[]) {
     (a.moves?.length||0)-(b.moves?.length||0)||
     String(a.name||'').localeCompare(String(b.name||'')));
   const best=matches[0];
-  const families=[...new Set(matches.map(line=>line.family||line.name||'other'))];
-  const family=best.family||best.name||'other';
+  const families=[...new Set(matches.map(openingFamilyForLine))];
+  const family=openingFamilyForLine(best);
   const positionPhase=strategicPhaseProfile(current).phase;
   const exactLine=moves.length===best.moves.length;
   const depthConfidence=bestLength>=8?0.98:bestLength>=6?0.93:bestLength>=4?0.86:0.76;
@@ -688,7 +713,7 @@ function inferOpeningRecordFromHistory(current,history=[]) {
     source:best.eco?'eco+uci-history+position':'uci-history+position',
     positionPhase,positionConsistent:true,
     alternatives:matches.slice(0,8).map(line=>({eco:line.eco||null,
-      family:line.family||line.name||'other',name:line.name||null}))
+      family:openingFamilyForLine(line),name:line.name||null}))
   };
 }
 function inferOpeningFamilyFromHistory(current,history=[]) {
