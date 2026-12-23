@@ -46,39 +46,67 @@ async function run(fen,history) {
   });
   return summarize(result,Math.max(0.01,performance.now()-started));
 }
+const median=values=>{
+  const sorted=[...values].sort((a,b)=>a-b);
+  if(!sorted.length)return 0;
+  const middle=Math.floor(sorted.length/2);
+  return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])/2;
+};
 async function main() {
+  const rounds=Math.max(2,Math.min(5,Number(args.rounds)||3));
   WGE.bestMove(WGE.startFEN,{depth:1,maxDepth:1,maxNodes:10000,timeMs:250,useBook:false});
   const results=[];
   for(const opening of OPENINGS) {
     const {fen,history}=replay(opening.moves);
-    const withoutHistory=await run(fen,[]);
-    const withHistory=await run(fen,history);
+    const samples={withoutHistory:[],withHistory:[]};
+    for(let round=0;round<rounds;round++) {
+      const pair=round%2===0
+        ?{first:'withoutHistory',second:'withHistory'}
+        :{first:'withHistory',second:'withoutHistory'};
+      const first=await run(fen,pair.first==='withHistory'?history:[]);
+      const second=await run(fen,pair.second==='withHistory'?history:[]);
+      samples[pair.first].push(first);
+      samples[pair.second].push(second);
+    }
+    const aggregate=Object.fromEntries(Object.entries(samples).map(([key,rows])=>[key,{
+      medianNps:Math.round(median(rows.map(row=>row.nps))),
+      medianElapsedMs:+median(rows.map(row=>row.elapsedMs)).toFixed(2),
+      medianDepth:median(rows.map(row=>row.depth)),
+      medianNodes:Math.round(median(rows.map(row=>row.nodes))),
+      openingFamily:rows[0].openingFamily,
+      openingConfidence:rows[0].openingConfidence,
+      familyGoals:rows[0].familyGoals
+    }]));
+    const npsDeltaPercent=+((aggregate.withHistory.medianNps-
+      aggregate.withoutHistory.medianNps)/
+      Math.max(1,aggregate.withoutHistory.medianNps)*100).toFixed(1);
     results.push({
-      name:opening.name,withoutHistory,withHistory,
-      npsDeltaPercent:+((withHistory.nps-withoutHistory.nps)/
-        Math.max(1,withoutHistory.nps)*100).toFixed(1),
-      elapsedDeltaMs:+(withHistory.elapsedMs-withoutHistory.elapsedMs).toFixed(2)
+      name:opening.name,withoutHistory:aggregate.withoutHistory,
+      withHistory:aggregate.withHistory,npsDeltaPercent,
+      elapsedDeltaMs:+(aggregate.withHistory.medianElapsedMs-
+        aggregate.withoutHistory.medianElapsedMs).toFixed(2),
+      samples
     });
-    process.stdout.write(JSON.stringify(results[results.length-1])+'\n');
+    process.stdout.write(JSON.stringify(results[results.length-1])+'\\n');
   }
   const deltas=results.map(item=>item.npsDeltaPercent);
-  const meanNpsDeltaPercent=deltas.reduce((sum,value)=>sum+value,0)/Math.max(1,deltas.length);
   const report={
     schemaVersion:1,createdAt:new Date().toISOString(),engine:WGE.name,
     engineVersion:WGE.version,
-    config:{depth,timeMs,maxNodes,positions:OPENINGS.length,pairedSearches:OPENINGS.length*2},
+    config:{depth,timeMs,maxNodes,positions:OPENINGS.length,rounds,pairedSearches:OPENINGS.length*rounds*2},
     summary:{
-      positions:results.length,
+      positions:results.length,rounds,
       recognizedFamilies:results.filter(item=>item.withHistory.openingFamily!=='unknown').length,
       familyGoalSearches:results.filter(item=>item.withHistory.familyGoals>0).length,
-      meanNpsDeltaPercent:+meanNpsDeltaPercent.toFixed(1)
+      meanNpsDeltaPercent:+(deltas.reduce((sum,value)=>sum+value,0)/
+        Math.max(1,deltas.length)).toFixed(1)
     },
     results,
-    note:'Paired fixed-limit Node.js search diagnostic, not Elo. Runtime noise affects NPS; compare repeated runs on the same runner.'
+    note:'Paired alternating fixed-limit Node.js searches; medians across repeated rounds reduce runner noise. This is not Elo. Compare only on equivalent runners and limits.'
   };
   await fs.mkdir(new URL('./training/',import.meta.url),{recursive:true});
   await fs.writeFile(new URL('./training/latest-osp-benchmark.json',import.meta.url),
-    JSON.stringify(report,null,2)+'\n');
+    JSON.stringify(report,null,2)+'\\n');
   console.log('WGE_OSP_BENCHMARK_JSON='+JSON.stringify(report));
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
