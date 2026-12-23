@@ -2911,9 +2911,9 @@ function strategicGoalEvaluationTargets(searchContext) {
   for(const goal of goals) {
     if(!goal)continue;
     const familyTargets={
-      "King's Gambit":'gainSpace','Italian Game':'improveCenterControl',
+      "King's Gambit":'developMinors','Italian Game':'contestCenter',
       "Queen's Gambit":'contestCenter','Sicilian Defense':'contestCenter',
-      "King's Indian Defense":'gainSpace','Scandinavian Defense':'developMinors'
+      "King's Indian Defense":'contestCenter','Scandinavian Defense':'developMinors'
     };
     const key=goal.type==='opening-family-plan'?familyTargets[goal.target]:keys[goal.type];
     if(!key||targets[key])continue;
