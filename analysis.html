@@ -138,5 +138,15 @@ function run(){
     beforeFen:m.beforeFen,afterFen:game.positions[game.moves.indexOf(m)+1],uci:m.uci
   })),options:{depth}});
 }
-$('sample').addEventListener('click',()=>{$('pgn').value='[Event "WannaChess demo"]\n[White "White"]\n[Black "Black"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 1-0';});
+$('analyze').addEventListener('click',run);
+$('stop').addEventListener('click',()=>{
+  if(activeWorker){activeWorker.terminate();activeWorker=null;}
+  stopRequested=true;
+  $('status').textContent='Анализ остановлен. Сохранены последние полученные оценки.';
+  $('analyze').disabled=false;
+  $('stop').disabled=true;
+});
+$('sample').addEventListener('click',()=>{
+  $('pgn').value='[Event "WannaChess demo"]\\n[White "White"]\\n[Black "Black"]\\n\\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 1-0';
+});
 </script></body></html>
