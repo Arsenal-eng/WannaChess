@@ -656,13 +656,36 @@ function inferOpeningRecordFromHistory(current,history=[]) {
   };
   const positions=[];
   for(const item of history){try{positions.push(typeof item==='string'?position(item):clone(item));}catch{}}
-  if(!positions.length||!samePositionIdentity(positions[positions.length-1],current))positions.push(clone(current));
+  if(!positions.length)return {
+    eco:null,family:'unknown',name:null,matchedPlies:0,confidence:0,
+    source:'insufficient-history',positionPhase:strategicPhaseProfile(current).phase,
+    positionConsistent:false,alternatives:[]
+  };
+  if(!samePositionIdentity(positions[positions.length-1],current)) {
+    const last=positions[positions.length-1],target=bookKey(current);
+    const connects=legal(last).some(candidate=>bookKey(make(last,candidate))===target);
+    if(!connects)return {
+      eco:null,family:'other',name:null,matchedPlies:0,confidence:0,
+      source:'history-position-mismatch',positionPhase:strategicPhaseProfile(current).phase,
+      positionConsistent:false,alternatives:[]
+    };
+    positions.push(clone(current));
+  }
   const moves=[];
   for(let i=0;i<positions.length-1;i++){
     const from=positions[i],to=positions[i+1],target=bookKey(to);
-    if(from.turn===to.turn)continue;
+    if(from.turn===to.turn)return {
+      eco:null,family:'other',name:null,matchedPlies:moves.length,confidence:0,
+      source:'invalid-history-transition',positionPhase:strategicPhaseProfile(current).phase,
+      positionConsistent:false,alternatives:[]
+    };
     const move=legal(from).find(candidate=>bookKey(make(from,candidate))===target);
-    if(move)moves.push(uci(move));
+    if(!move)return {
+      eco:null,family:'other',name:null,matchedPlies:moves.length,confidence:0,
+      source:'invalid-history-transition',positionPhase:strategicPhaseProfile(current).phase,
+      positionConsistent:false,alternatives:[]
+    };
+    moves.push(uci(move));
   }
   if(moves.length<2)return {
     eco:null,family:'unknown',name:null,matchedPlies:moves.length,confidence:0,
