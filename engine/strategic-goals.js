@@ -74,7 +74,8 @@ export function reconcileStrategicGoalMemory(previous=[],candidates=[],options={
     }:{...item,age:0,createdAt:options.updateIndex??0});
     byId.delete(item.id);
   }
-  const currentPhase=candidates.find(goal=>PHASES.has(goal.phase))?.phase||null;
+  const currentPhase=PHASES.has(options.phase)?options.phase:
+    candidates.find(goal=>PHASES.has(goal.phase))?.phase||null;
   for(const old of byId.values()) {
     // A phase transition rebuilds the goal set instead of carrying obsolete
     // opening plans into the middlegame or endgame.
