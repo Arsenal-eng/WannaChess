@@ -42,6 +42,12 @@ assert.ok(Object.isFrozen(initial.bySide.w.searchContext));
 assert.ok(Object.isFrozen(initial.bySide.w.searchContext.secondary));
 assert.ok(Array.isArray(initial.journal),'SGE analysis should expose an auditable lifecycle journal');
 assert.ok(initial.statistics.created>0,'SGE should count newly generated goals');
+const exposedQueen='k7/8/5n2/3Q4/8/8/8/7K w - - 0 1';
+const urgentPlan=WGE.analyzeStrategicGoals(exposedQueen,'w');
+assert.equal(urgentPlan.bySide.w.searchContext.primary.type,'protect-tactical-piece',
+  'a legally attacked high-value piece should generate a P0 emergency goal');
+assert.equal(urgentPlan.bySide.w.searchContext.primary.target,'d5');
+assert.equal(urgentPlan.bySide.w.searchContext.primary.priority,100);
 const completedFixture=reconcileStrategicGoalState([],[
   {...opening[0],progress:0,status:'active'}
 ],{updateIndex:3,phase:'opening'});
