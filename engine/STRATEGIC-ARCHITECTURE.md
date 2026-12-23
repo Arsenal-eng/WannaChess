@@ -55,3 +55,4 @@ The current integration is a foundation, not a claim that the engine now underst
 - `engine/strategic-phase-tests.js`: position-driven phase classification.
 - `engine/osp-recognition-tests.js`: ECO + legal history + position recognition.
 - `engine/strategic-goals-tests.js`: phase-specific goal generation, memory reconciliation, emergency priority, immutable snapshots, and root-search integration.
+- `engine/osp-benchmark.js`: paired fixed-limit searches with and without real move history to measure OSP recognition and family-goal overhead.
