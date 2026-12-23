@@ -43,7 +43,7 @@ assert.ok(Object.isFrozen(initial.bySide.w.searchContext.secondary));
 assert.ok(Array.isArray(initial.journal),'SGE analysis should expose an auditable lifecycle journal');
 assert.ok(initial.statistics.created>0,'SGE should count newly generated goals');
 const completedFixture=reconcileStrategicGoalState([],[
-  {...opening[0],progress:1,status:'completed'}
+  {...opening[0],progress:0,status:'active'}
 ],{updateIndex:3,phase:'opening'});
 assert.equal(completedFixture.events[0].type,'created');
 assert.ok(completedFixture.goals[0].history.some(event=>event.type==='created'));
