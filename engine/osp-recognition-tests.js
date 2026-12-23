@@ -36,6 +36,12 @@ assert.ok(sicilianPlan.bySide.b.candidates.some(goal=>
 const queenGambitHistory=historyFor(['d2d4','d7d5','c2c4']);
 const queenGambit=WGE.analyzeOpeningRecognition(queenGambitHistory.at(-1),queenGambitHistory);
 assert.equal(queenGambit.family,"Queen's Gambit");
+assert.ok(queenGambit.confidence>=0.7,
+  'the shared early Queen’s Gambit prefix should have a confident broad-family classification');
+const queenGambitPlan=WGE.analyzeStrategicGoals(queenGambitHistory.at(-1),'w',[],3,[],queenGambit);
+assert.ok(queenGambitPlan.bySide.w.candidates.some(goal=>
+  goal.type==='opening-family-plan'&&goal.target==="Queen's Gambit"),
+  'Queen’s Gambit family recognition should generate a central-pressure plan');
 
 const kingsGambitHistory=historyFor(['e2e4','e7e5','f2f4']);
 const kingsGambit=WGE.analyzeOpeningRecognition(kingsGambitHistory.at(-1),kingsGambitHistory);
