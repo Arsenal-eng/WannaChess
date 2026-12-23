@@ -21,7 +21,10 @@ A short observed prefix must not be assigned a more specific ECO variation than 
 `engine/strategic-goals.js` is a pure module. It does not inspect or mutate board state. WGE supplies phase-specific signals, while SGE:
 - generates candidate goals for opening, middlegame, and endgame;
 - assigns priority, confidence, progress, evidence, and dependencies;
-- reconciles candidates with caller-owned per-game goal memory;
+- reconciles candidates with caller-owned per-game goal memory, allowing progress to rise or fall with the actual board;
+- records creation, progress changes, completion, reopening, dormancy, reactivation, cancellation, and expiry in a bounded journal;
+- preserves completed goals for a short retention window without treating them as active plans;
+- records soft goal dependencies as planning hints, never as hard move gates;
 - marks temporarily missing goals dormant and expires them after a grace period;
 - creates an immutable search-context snapshot with one primary and up to three secondary goals.
 
