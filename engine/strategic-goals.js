@@ -53,6 +53,16 @@ export function generateStrategicGoalCandidates(input={}) {
     if(s.pawnMajority>0)goals.push(candidate(side,phase,'create-passer','Create a passed pawn using the pawn majority',
       66,0.84,0,[`Pawn majority: ${s.pawnMajority}`],'pawn-majority'));
   }
+  const available=new Set(goals.map(goal=>goal.type));
+  for(const goal of goals) {
+    // Dependencies are advisory planning relationships, never hard move gates.
+    if(goal.type==='castle-king'&&available.has('develop-minors'))
+      goal.dependencies.push(goalId(side,phase,'develop-minors','minor-development'));
+    if(goal.type==='advance-passed-pawn'&&available.has('activate-king'))
+      goal.dependencies.push(goalId(side,phase,'activate-king','king-activity'));
+    if(goal.type==='create-passer'&&available.has('advance-passed-pawn'))
+      goal.dependencies.push(goalId(side,phase,'advance-passed-pawn','passed-pawn'));
+  }
   return goals.sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id));
 }
 
@@ -63,7 +73,7 @@ export function reconcileStrategicGoalMemory(previous=[],candidates=[],options={
   const maxAge=Number.isFinite(options.maxStaleUpdates)?options.maxStaleUpdates:2;
   for(const item of candidates) {
     const old=byId.get(item.id);
-    const progress=old?Math.max(item.progress||0,old.progress||0):(item.progress||0);
+    const progress=clamp(item.progress,0,1);
     next.push(old?{
       ...item,
       // Preserve goal identity and avoid noisy progress regression between updates.
@@ -87,7 +97,7 @@ export function reconcileStrategicGoalMemory(previous=[],candidates=[],options={
 }
 
 export function createStrategicSearchContext(goals=[],options={}) {
-  const active=goals.filter(goal=>goal.status==='active'||goal.status==='completed');
+  const active=goals.filter(goal=>goal.status==='active');
   const sorted=[...active].sort((a,b)=>b.priority-a.priority||a.id.localeCompare(b.id));
   const emergency=sorted.find(goal=>goal.priority>=100);
   const primary=emergency||sorted[0]||null;
