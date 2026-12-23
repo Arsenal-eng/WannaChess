@@ -3214,6 +3214,8 @@ function strategicGoalMoveOrderBonus(before,move,after,ctx) {
       matched=toDistance<fromDistance;
     } else if(goal.type==='create-passer'&&piece==='p')
       matched=isPassedPawn(after,move.to)&&!isPassedPawn(before,move.from);
+    else if(goal.type==='protect-tactical-piece')
+      matched=goal.target===sqName(move.from);
     else if(goal.type==='queen-retreat-tempo'&&piece==='q')penalty=true;
     if(matched||penalty)matches.push({id:goal.id,
       bonus:penalty?-90:Math.min(360,Math.round(80+goal.priority*2.2)),
