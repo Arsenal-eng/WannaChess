@@ -42,6 +42,10 @@ assert.ok(Object.isFrozen(initial.bySide.w.searchContext));
 assert.ok(Object.isFrozen(initial.bySide.w.searchContext.secondary));
 assert.ok(Array.isArray(initial.journal),'SGE analysis should expose an auditable lifecycle journal');
 assert.ok(initial.statistics.created>0,'SGE should count newly generated goals');
+const journalRoundTrip=WGE.analyzeStrategicGoals(WGE.startFEN,'w',
+  initial.bySide.w.goals,1,initial.journal);
+assert.ok(journalRoundTrip.journal.length>=initial.journal.length,
+  'public SGE API should accept and retain the prior lifecycle journal');
 const exposedQueen='k7/8/5n2/3Q4/8/8/8/7K w - - 0 1';
 const urgentPlan=WGE.analyzeStrategicGoals(exposedQueen,'w');
 assert.equal(urgentPlan.bySide.w.searchContext.primary.type,'protect-tactical-piece',
