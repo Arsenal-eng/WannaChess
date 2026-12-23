@@ -1,4 +1,5 @@
 import { BLACK_OPENING_LINES } from './black-openings.js';
+import { generateStrategicGoalCandidates, reconcileStrategicGoalMemory, createStrategicSearchContext } from './strategic-goals.js';
 import { WGE_TRAINED_PARAMS } from './wge-trained-params.js';
 /*
  * WannaChess Gambit Engine (WGE) - independent classical chess core
@@ -622,20 +623,76 @@ function analyzeMinorPieceComparison(fen) {
       whiteKnightVsBishop: white.knightScore-white.bishopScore,
       blackKnightVsBishop:black.knightScore-black.bishopScore}};
 }
-function inferOpeningFamilyFromHistory(current,history=[]) {
-  if(!Array.isArray(history)||history.length<2)return 'unknown';
+function inferOpeningRecordFromHistory(current,history=[]) {
+  if(!Array.isArray(history)||history.length<2)return {
+    eco:null,family:'unknown',name:null,matchedPlies:0,confidence:0,
+    source:'insufficient-history',positionPhase:strategicPhaseProfile(current).phase,
+    positionConsistent:false,alternatives:[]
+  };
   const positions=[];
   for(const item of history){try{positions.push(typeof item==='string'?position(item):clone(item));}catch{}}
   if(!positions.length||!samePositionIdentity(positions[positions.length-1],current))positions.push(clone(current));
   const moves=[];
   for(let i=0;i<positions.length-1;i++){
     const from=positions[i],to=positions[i+1],target=bookKey(to);
+    if(from.turn===to.turn)continue;
     const move=legal(from).find(candidate=>bookKey(make(from,candidate))===target);
     if(move)moves.push(uci(move));
   }
-  if(moves[0]==='e2e4'&&moves[1]==='g8f6')return 'Alekhine Defense';
-  if(moves[0]==='e2e4'&&moves[1]==='c7c5')return 'Sicilian Defense';
-  return 'other';
+  if(moves.length<2)return {
+    eco:null,family:'unknown',name:null,matchedPlies:moves.length,confidence:0,
+    source:'insufficient-legal-history',positionPhase:strategicPhaseProfile(current).phase,
+    positionConsistent:false,alternatives:[]
+  };
+  let bestLength=0;
+  const matches=[];
+  for(const line of OPENING_LINES) {
+    const lineMoves=line.moves||[];
+    const shared=Math.min(moves.length,lineMoves.length);
+    let matched=0;
+    while(matched<shared&&moves[matched]===lineMoves[matched])matched++;
+    if(matched!==shared||shared<2||shared<bestLength)continue;
+    if(shared>bestLength){bestLength=shared;matches.length=0;}
+    matches.push(line);
+  }
+  if(!matches.length)return {
+    eco:null,family:'other',name:null,matchedPlies:0,confidence:0.15,
+    source:'legal-history-no-catalog-match',positionPhase:strategicPhaseProfile(current).phase,
+    positionConsistent:true,alternatives:[]
+  };
+  matches.sort((a,b)=>(a.priority??99)-(b.priority??99)||
+    // Prefer the least-specific line that fully explains the observed prefix.
+    // With only 1.e4 Nf6, do not claim a later Alekhine variation's ECO code.
+    (a.moves?.length||0)-(b.moves?.length||0)||
+    String(a.name||'').localeCompare(String(b.name||'')));
+  const best=matches[0];
+  const families=[...new Set(matches.map(line=>line.family||line.name||'other'))];
+  const family=best.family||best.name||'other';
+  const positionPhase=strategicPhaseProfile(current).phase;
+  const exactLine=moves.length===best.moves.length;
+  const depthConfidence=bestLength>=8?0.98:bestLength>=6?0.93:bestLength>=4?0.86:0.76;
+  const ambiguityPenalty=families.length>1?Math.min(0.25,(families.length-1)*0.04):0;
+  const phaseAdjustment=positionPhase==='opening'?0.02:positionPhase==='endgame'?-0.08:0;
+  const confidence=Math.max(0.35,Math.min(0.99,depthConfidence+(exactLine?0.01:0)+phaseAdjustment-ambiguityPenalty));
+  return {
+    eco:best.eco||null,
+    family:family==='Alekhine'?'Alekhine Defense':
+      family==='Sicilian'?'Sicilian Defense':
+      family==='Scandinavian'?'Scandinavian Defense':
+      family==='Dutch'?'Dutch Defense':
+      family==='French'?'French Defense':
+      family==='Caro-Kann'?'Caro-Kann Defense':family,
+    name:best.name||family,
+    matchedPlies:bestLength,
+    confidence:Math.round(confidence*1000)/1000,
+    source:best.eco?'eco+uci-history+position':'uci-history+position',
+    positionPhase,positionConsistent:true,
+    alternatives:matches.slice(0,8).map(line=>({eco:line.eco||null,
+      family:line.family||line.name||'other',name:line.name||null}))
+  };
+}
+function inferOpeningFamilyFromHistory(current,history=[]) {
+  return inferOpeningRecordFromHistory(current,history).family;
 }
 function analyzeKnightDeployment(fen,color=null,history=[]) {
   const original=typeof fen==='string'?position(fen):clone(fen);
@@ -764,7 +821,7 @@ function legalTacticalSafetyProfile(p,side,pinMaps=null) {
   return {side,risk,vulnerable,overloadedDefenders,pseudoOnlyAttacks};
 }
 
-function evaluate(p) {
+function evaluate(p,strategicGoalEvalTargets=null) {
   if(insufficientMaterial(p))return 0;
   let score=0;
   const phaseInfo=gamePhase(p), phase=phaseInfo.phase, endgameWeight=(24-phase)/24;
@@ -991,8 +1048,9 @@ function evaluate(p) {
   // passers, escort distance and king blockades. Scaled out in middlegames.
   // Endgame planning is expensive and has no influence in a full-material
   // opening. Skip the profile entirely until its phase-scaled weight matters.
+  let endgamePlans=null;
   if(phase<=18) {
-    const endgamePlans={w:endgamePlanProfile(p,'w'),b:endgamePlanProfile(p,'b')};
+    endgamePlans={w:endgamePlanProfile(p,'w'),b:endgamePlanProfile(p,'b')};
     for(const c of ['w','b']) score+=(c==='w'?1:-1)*endgamePlans[c].score*endgameWeight*0.8;
   }
   // Rooks and queens gain value from files cleared of friendly pawns.
@@ -1053,6 +1111,52 @@ function evaluate(p) {
     let pressure=0;
     for(const m of pseudo(p,true)) if(Math.abs((m.to&7)-(k&7))<=2 && Math.abs((m.to>>4)-(k>>4))<=2) pressure+=3;
     score+=(side==='w'?1:-1)*Math.min(18,pressure)*phase/24;
+  }
+  // Goal-conditioned evaluation is deliberately small. It rewards progress
+  // against the immutable root snapshot, but cannot outweigh material or tactics.
+  if(strategicGoalEvalTargets) {
+    for(const side of ['w','b']) {
+      const targets=strategicGoalEvalTargets[side];
+      if(!targets)continue;
+      const sign=side==='w'?1:-1;
+      if(targets.developMinors)
+        score+=sign*(developed[side]/4-targets.developMinors.baseline)*targets.developMinors.weight;
+      if(targets.contestCenter)
+        score+=sign*(centralPawns[side].length/2-targets.contestCenter.baseline)*targets.contestCenter.weight;
+      if(targets.castleKing) {
+        const king=kingSquare(p,side),homeRank=side==='w'?7:0;
+        const castled=king>=0&&(king>>4)===homeRank&&((king&7)===2||(king&7)===6);
+        score+=sign*((castled?1:0)-targets.castleKing.baseline)*targets.castleKing.weight;
+      }
+      if(targets.occupyOutpost)
+        score+=sign*(Math.min(1,(plans[side].outposts||0)/22)-targets.occupyOutpost.baseline)*targets.occupyOutpost.weight;
+      if(targets.activateRooks) {
+        const progress=Math.min(1,plans[side].rooks?plans[side].openRookFiles/plans[side].rooks:0);
+        score+=sign*(progress-targets.activateRooks.baseline)*targets.activateRooks.weight;
+      }
+      if(targets.improveCenterControl)
+        score+=sign*(Math.min(1,plans[side].centerControl/3)-targets.improveCenterControl.baseline)*targets.improveCenterControl.weight;
+      if(targets.gainSpace)
+        score+=sign*(Math.min(1,plans[side].space/4)-targets.gainSpace.baseline)*targets.gainSpace.weight;
+      if(targets.advancePassedPawn&&endgamePlans) {
+        const squares=endgamePlans[side].passedPawns;
+        let progress=0;
+        if(squares.length) {
+          let advanceTotal=0;
+          for(const square of squares)advanceTotal+=side==='w'?Number(square[1])-1:8-Number(square[1]);
+          progress=Math.min(1,advanceTotal/(squares.length*6));
+        }
+        score+=sign*(progress-targets.advancePassedPawn.baseline)*targets.advancePassedPawn.weight;
+      }
+      if(targets.activateKing&&endgamePlans) {
+        const progress=Math.max(0,Math.min(1,endgamePlans[side].kingActivity/12));
+        score+=sign*(progress-targets.activateKing.baseline)*targets.activateKing.weight;
+      }
+      if(targets.createPasser&&endgamePlans) {
+        const progress=Math.min(1,endgamePlans[side].passedPawns.length/2);
+        score+=sign*(progress-targets.createPasser.baseline)*targets.createPasser.weight;
+      }
+    }
   }
   return p.turn==='w'?score:-score;
 }
@@ -1218,7 +1322,10 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   if(!allLegal.length)return checked?-MATE+absolutePly:0;
   if(insufficientMaterial(p)||p.half>=150)return 0;
   const canClaimFifty=p.half>=100;
-  const stand=evaluate(p);
+  // Apply goal progress once at the entry to each quiescence leaf. Recursive
+  // tactical continuations use neutral evaluation to keep qsearch inexpensive.
+  const goalEvalTargets=ply===0?ctx?.strategicGoalEvalTargets:null;
+  const stand=evaluate(p,goalEvalTargets);
   if(canClaimFifty)alpha=Math.max(alpha,0);
   if(!checked){
     const baseline=canClaimFifty?Math.max(0,stand):stand;
@@ -1242,7 +1349,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     let best=canClaimFifty?0:-Infinity;
     for(const m of allLegal) {
       const child=make(p,m), replies=legal(child);
-      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child);
+      const score=!replies.length?(inCheck(child)?MATE-absolutePly-1:0):-evaluate(child,goalEvalTargets);
       best=Math.max(best,score);
     }
     return best;
@@ -2644,8 +2751,143 @@ function checkingQueenTempoAudit(p,m) {
   return {penalty:forcedTempo?11500:17500,checkingQueen:sqName(queenSq),pawnChases,
     safeQueenEscapes:Math.max(...pawnChases.map(x=>x.safeQueenEscapes))};
 }
+const STRATEGIC_PHASE_CACHE = new WeakMap();
+function strategicPhaseProfile(p) {
+  const cached=STRATEGIC_PHASE_CACHE.get(p);
+  if(cached)return cached;
+  const material=gamePhase(p);
+  const home={
+    w:{n:[113,118],b:[114,117],king:116,rooks:[112,119]},
+    b:{n:[1,6],b:[2,5],king:4,rooks:[0,7]}
+  };
+  let undevelopedMinors=0,developedMinors=0,centralPawns=0,centralFilesOccupied=0;
+  let uncastledKings=0,castledKings=0,activeRooks=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.')continue;
+    const color=colorOf(pc),type=pc.toLowerCase();
+    if(type==='n'||type==='b') {
+      if(home[color][type].includes(sq))undevelopedMinors++;
+      else developedMinors++;
+    }
+    if(type==='p'&&(sq&7)>=3&&(sq&7)<=4) {
+      centralPawns++;
+      centralFilesOccupied|=1<<(sq&7);
+    }
+    if(type==='r'&&!home[color].rooks.includes(sq))activeRooks++;
+  }
+  for(const color of ['w','b']) {
+    const king=kingSquare(p,color);
+    const homeRank=color==='w'?7:0;
+    const file=king<0?-1:king&7;
+    const castled=king>=0&&(king>>4)===homeRank&&(file===2||file===6);
+    if(castled)castledKings++;
+    else uncastledKings++;
+  }
+  const occupiedCentralFiles=((centralFilesOccupied&8)?1:0)+((centralFilesOccupied&16)?1:0);
+  const remainingMinors=developedMinors+undevelopedMinors;
+  const developmentCompletion=remainingMinors?developedMinors/remainingMinors:1;
+  const centralTransition=1-Math.min(1,centralPawns/4);
+  const kingSafetyCompletion=castledKings/2;
+  const openingPressure=
+    (1-developmentCompletion)*0.45+
+    centralTransition*0.25+
+    (1-kingSafetyCompletion)*0.30;
+  let phase='middlegame';
+  if(material.phase<=8)phase='endgame';
+  else if(material.phase>=16&&openingPressure>=0.40)phase='opening';
+  const profile={
+    phase,materialPhase:material.phase,queens:material.queens,rooks:material.rooks,
+    minors:material.minors,undevelopedMinors,developedMinors,centralPawns,
+    occupiedCentralFiles,activeRooks,castledKings,uncastledKings,
+    developmentCompletion:Math.round(developmentCompletion*1000)/1000,
+    centralTransition:Math.round(centralTransition*1000)/1000,
+    kingSafetyCompletion:Math.round(kingSafetyCompletion*1000)/1000,
+    openingPressure:Math.round(openingPressure*1000)/1000
+  };
+  STRATEGIC_PHASE_CACHE.set(p,profile);
+  return profile;
+}
+function strategicGoalSignals(p,color,phase) {
+  if(phase==='opening') {
+    const plan=openingPlanProfile(p,color);
+    return {
+      undevelopedMinors:plan.undevelopedMinors,
+      centralPawns:plan.centralPawns,
+      kingCastled:plan.kingCastled,
+      castlingRights:plan.castlingRights,
+      queenMovedEarly:plan.earlyQueenPenalty>0
+    };
+  }
+  if(phase==='middlegame') {
+    const plan=middlegamePlanProfile(p,color);
+    return {
+      outpostCount:plan.pieces.filter(piece=>piece.outpost).length,
+      rookCount:plan.rooks,
+      openRookFiles:plan.openRookFiles,
+      centerControl:plan.centerControl,
+      space:plan.space
+    };
+  }
+  const plan=endgamePlanProfile(p,color);
+  const own=color==='w'?'P':'p',foe=color==='w'?'p':'P';
+  let ownPawns=0,enemyPawns=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    if(p.board[sq]===own)ownPawns++;
+    else if(p.board[sq]===foe)enemyPawns++;
+  }
+  const passed=plan.passedPawns;
+  const advances=passed.map(square=>color==='w'?Number(square[1])-1:8-Number(square[1]));
+  const progress=advances.length?advances.reduce((sum,value)=>sum+value,0)/(advances.length*6):0;
+  return {
+    passedPawns:passed.length,
+    passedPawnProgress:progress,
+    kingActivity:plan.kingActivity,
+    pawnMajority:Math.max(0,ownPawns-enemyPawns)
+  };
+}
+function strategicGoalEvaluationTargets(searchContext) {
+  const targets={};
+  const goals=searchContext?[searchContext.primary,...(searchContext.secondary||[])]:[];
+  const keys={
+    'develop-minors':'developMinors','contest-center':'contestCenter',
+    'castle-king':'castleKing','occupy-outpost':'occupyOutpost',
+    'activate-rooks':'activateRooks','improve-center-control':'improveCenterControl',
+    'gain-space':'gainSpace','advance-passed-pawn':'advancePassedPawn',
+    'activate-king':'activateKing','create-passer':'createPasser'
+  };
+  for(const goal of goals) {
+    if(!goal)continue;
+    const key=keys[goal.type];
+    if(!key||targets[key])continue;
+    targets[key]=Object.freeze({
+      baseline:goal.progress||0,
+      weight:4+(goal.priority||50)*0.06
+    });
+  }
+  return Object.freeze(targets);
+}
+function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const phase=strategicPhaseProfile(p).phase;
+  const sides=color?[color]:['w','b'];
+  const output={phase,sideToMove:p.turn,bySide:{}};
+  for(const side of sides) {
+    const candidates=generateStrategicGoalCandidates({
+      phase,side,signals:strategicGoalSignals(p,side,phase),
+      emergency:side===p.turn&&inCheck(p,side)
+    });
+    const previous=Array.isArray(previousGoals)?previousGoals.filter(goal=>goal.side===side):[];
+    const goals=reconcileStrategicGoalMemory(previous,candidates,{updateIndex,phase});
+    const searchContext=createStrategicSearchContext(goals,{updateIndex});
+    output.bySide[side]={candidates,goals,searchContext,evaluationTargets:strategicGoalEvaluationTargets(searchContext)};
+  }
+  return output;
+}
 function isOpeningPhase(p) {
-  return gamePhase(p).phase >= 16 && p.full <= 12 && p.half < 24;
+  return strategicPhaseProfile(p).phase==='opening';
 }
 function openingPlanProfile(p,color) {
   const sign=color==='w'?1:-1;
@@ -2675,7 +2917,7 @@ function openingPlanProfile(p,color) {
   const rights=color==='w'?(p.castle.includes('K')||p.castle.includes('Q')):
     (p.castle.includes('k')||p.castle.includes('q'));
   const earlyQueenPenalty=queenMoved&&developedMinors<3?18:0;
-  const kingSafetyPenalty=!kingCastled&&!rights&&p.full<=10?8:0;
+  const kingSafetyPenalty=!kingCastled&&!rights&&isOpeningPhase(p)?8:0;
   const score=developedMinors*16+centralPawns*12+centerControl*2+
     (kingCastled?18:0)-earlyQueenPenalty-kingSafetyPenalty;
   return {color,developedMinors,undevelopedMinors,centralPawns,centerControl,
@@ -2898,6 +3140,68 @@ function attackDestinationSafetyPenalty(child,move,side) {
   const base=Math.round(Math.min(value*0.34,attackerAdvantage*0.28));
   return Math.min(900,base+imbalance*120);
 }
+function strategicGoalMoveOrderBonus(before,move,after,ctx) {
+  const goalContext=ctx?.strategicGoalContext;
+  if(!goalContext)return 0;
+  const id=uci(move);
+  if(ctx.strategicGoalBonusCache?.has(id))return ctx.strategicGoalBonusCache.get(id);
+  const goals=[goalContext.primary,...(goalContext.secondary||[])].filter(goal=>goal&&goal.side===before.turn);
+  if(!goals.length)return 0;
+  const side=before.turn,piece=before.board[move.from].toLowerCase();
+  const fromRow=move.from>>4,fromFile=move.from&7,toRow=move.to>>4,toFile=move.to&7;
+  const central=toFile>=2&&toFile<=5&&toRow>=2&&toRow<=5;
+  const matches=[];
+  const home=side==='w'?{n:[113,118],b:[114,117]}:{n:[1,6],b:[2,5]};
+  const isPassedPawn=(pos,square)=>{
+    const row=square>>4,file=square&7,foe=side==='w'?'p':'P';
+    for(let sq=0;sq<128;sq++) {
+      if(!inside(sq)){sq+=7;continue;}
+      if(pos.board[sq]!==foe)continue;
+      if(Math.abs((sq&7)-file)<=1&&
+        (side==='w'?(sq>>4)<=row:(sq>>4)>=row))return false;
+    }
+    return true;
+  };
+  for(const goal of goals) {
+    let matched=false,penalty=false;
+    if(goal.type==='develop-minors')
+      matched=(piece==='n'||piece==='b')&&home[piece].includes(move.from)&&!home[piece].includes(move.to);
+    else if(goal.type==='contest-center'||goal.type==='improve-center-control')
+      matched=central||(piece==='p'&&toFile>=2&&toFile<=5&&fromFile>=2&&fromFile<=5);
+    else if(goal.type==='castle-king')
+      matched=move.flags==='castleK'||move.flags==='castleQ';
+    else if(goal.type==='occupy-outpost'&&(piece==='n'||piece==='b'))
+      matched=(toFile>=2&&toFile<=5&&(side==='w'?toRow<=4:toRow>=3))&&
+        middlegamePlanProfile(after,side).pieces.some(item=>item.square===sqName(move.to)&&item.outpost);
+    else if(goal.type==='activate-rooks'&&piece==='r') {
+      let ownPawnOnFile=false;
+      for(let row=0;row<8;row++)
+        if(before.board[row*16+toFile]===(side==='w'?'P':'p'))ownPawnOnFile=true;
+      matched=!ownPawnOnFile;
+    } else if(goal.type==='gain-space')
+      matched=(piece==='p'&&(side==='w'?toRow<=3:toRow>=4))||
+        ((piece==='n'||piece==='b')&&(side==='w'?toRow<fromRow:toRow>fromRow)&&central);
+    else if(goal.type==='advance-passed-pawn'&&piece==='p')
+      matched=(side==='w'?toRow<fromRow:toRow>fromRow)&&isPassedPawn(after,move.to);
+    else if(goal.type==='activate-king'&&piece==='k') {
+      const fromDistance=Math.abs(fromFile-3.5)+Math.abs(fromRow-3.5);
+      const toDistance=Math.abs(toFile-3.5)+Math.abs(toRow-3.5);
+      matched=toDistance<fromDistance;
+    } else if(goal.type==='create-passer'&&piece==='p')
+      matched=isPassedPawn(after,move.to)&&!isPassedPawn(before,move.from);
+    else if(goal.type==='queen-retreat-tempo'&&piece==='q')penalty=true;
+    if(matched||penalty)matches.push({id:goal.id,
+      bonus:penalty?-90:Math.min(360,Math.round(80+goal.priority*2.2)),
+      reason:penalty?'avoid-extra-queen-tempo':goal.type});
+  }
+  const selected=matches.sort((a,b)=>b.bonus-a.bonus)[0];
+  const bonus=selected?selected.bonus:0;
+  if(ctx.strategicGoalBonusCache)ctx.strategicGoalBonusCache.set(id,bonus);
+  if(selected&&ctx.strategicGoalDiagnostics)ctx.strategicGoalDiagnostics.set(id,{
+    move:id,bonus,matchedGoals:matches.filter(item=>item.bonus>0).map(item=>item.id),reason:selected.reason
+  });
+  return bonus;
+}
 function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   const id=moveId(m),isTTMove=!!(ttMove && id===moveId(ttMove));
   const victim=m.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[m.to], attacker=p.board[m.from];
@@ -2933,6 +3237,7 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
   // to a single randomly selected move and bypass the engine's comparison.
   const bookBonus=ctx&&ply===0&&ctx.bookPreferredMove===id?1800:0;
   let openingBonus=0;
+  const strategicGoalBonus=ctx&&ply===0?strategicGoalMoveOrderBonus(p,m,child,ctx):0;
   if(ctx&&ply===0&&!ctx.fastMode&&isOpeningPhase(p)) {
     const planBonus=openingPlanMoveOrderBonus(p,child,p.turn);
     const minorDeploymentBonus=openingMinorDevelopmentBonus(p,child,m);
@@ -2944,24 +3249,24 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null) {
     if(repeat.penalty&&ctx.openingRepeatDiagnostics)
       ctx.openingRepeatDiagnostics.set(id,{...repeat,move:uci(m),planBonus,minorDeploymentBonus});
   }
-  if(isTTMove)return 2000000000-safety-attackSafety+openingBonus+motifBonus;
+  if(isTTMove)return 2000000000-safety-attackSafety+openingBonus+strategicGoalBonus+motifBonus;
   if(victim!=='.' || m.promo) {
     const exchange=see(p,m);
     const mas=exchangeStrategy(p,m,exchange);
     const positional=positionalExchangeIntel(p,m,exchange);
-    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+    return 1000000+exchange*100+(victim!=='.'?VALUES[victim.toLowerCase()]:0)*2-VALUES[attacker.toLowerCase()]+mas.orderBonus+positional.positionalDelta+tactical+bookBonus+openingBonus+strategicGoalBonus+motifBonus-safety-attackSafety;
   }
   // A check is not automatically a good move. Keep routine checks ahead of
   // quiet moves without letting easily parried checks dominate ordering.
   const checkBonus=inCheck(child,child.turn)?6500:0;
   const cctBonus=deepTactics?cctMoveOrderBonus(p,child,p.turn):0;
   if(ctx && ctx.killers[ply]) {
-    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+    if(ctx.killers[ply][0]===id) return 900000+tactical+cctBonus+bookBonus+openingBonus+strategicGoalBonus+motifBonus-safety-attackSafety;
     if(ctx.killers[ply][1]===id) return 800000+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
     const history=ctx.history[(p.turn==='w'?0:1)*16384+id];
-    return history+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+    return history+checkBonus+tactical+cctBonus+bookBonus+openingBonus+strategicGoalBonus+motifBonus-safety-attackSafety;
   }
-  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus+openingBonus+motifBonus-safety-attackSafety;
+  return (m.flags.startsWith('castle')?2400:0)+checkBonus+tactical+cctBonus+bookBonus+openingBonus+strategicGoalBonus+motifBonus-safety-attackSafety;
 }
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
@@ -3463,7 +3768,7 @@ function bookKey(p) {
   return toFEN(p).split(' ').slice(0,4).join(' ');
 }
 // Import 2,357 named black repertoire lines from the CC0 Lichess opening dataset.
-OPENING_LINES.push(...BLACK_OPENING_LINES.map(line=>({priority:line.family==='Sicilian'?0:2,name:line.name,moves:line.moves,trusted:true})));
+OPENING_LINES.push(...BLACK_OPENING_LINES.map(line=>({priority:line.family==='Sicilian'?0:2,eco:line.eco,family:line.family,name:line.name,moves:line.moves,trusted:true})));
 const OPENING_BOOK = new Map();
 for(const line of OPENING_LINES) {
   let p=position(START_FEN);
@@ -3554,7 +3859,7 @@ function principalVariation(positionState,tt,maxPlies=64) {
   }
   return {line,checkmate:false};
 }
-function emergencyRootChoice(p,moves) {
+function emergencyRootChoice(p,moves,strategicGoalEvalTargets=null) {
   // A bounded fallback guarantees a legal response if search is interrupted
   // before completing depth one. Keep its score in the root-side perspective
   // and apply only cheap, fully verified tactical motifs.
@@ -3563,7 +3868,7 @@ function emergencyRootChoice(p,moves) {
   const diagnostics=[];
   for(const move of candidates) {
     const child=make(p,move);
-    const searchScore=-evaluate(child);
+    const searchScore=-evaluate(child,strategicGoalEvalTargets);
     let score=searchScore;
     const openingTrap=damianoTrapAudit(p,move,child);
     if(openingTrap)score-=openingTrap.penaltyCp;
@@ -3582,6 +3887,13 @@ function bestMove(fen=START_FEN, options={}) {
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
   const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||560000),deadline:Date.now()+Math.max(250,options.timeMs||12250),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
+  const goalUpdateIndex=Number.isFinite(options.goalUpdateIndex)?options.goalUpdateIndex:(Array.isArray(options.history)?options.history.length:0);
+  const goalAnalysis=analyzeStrategicGoals(p,null,options.strategicGoals||[],goalUpdateIndex);
+  ctx.strategicGoalContexts=Object.freeze({w:goalAnalysis.bySide.w.searchContext,b:goalAnalysis.bySide.b.searchContext});
+  ctx.strategicGoalEvalTargets=Object.freeze({w:goalAnalysis.bySide.w.evaluationTargets,b:goalAnalysis.bySide.b.evaluationTargets});
+  ctx.strategicGoalContext=ctx.strategicGoalContexts[p.turn];
+  ctx.strategicGoalDiagnostics=new Map();
+  ctx.strategicGoalBonusCache=new Map();
   const tt=new Map();
   // Seed the search path with real game history so a third occurrence is
   // scored as a draw during search, not only after the move is played.
@@ -3673,7 +3985,7 @@ function bestMove(fen=START_FEN, options={}) {
       best=ctx.partialRootBest.move;score=ctx.partialRootBest.score;
       fallbackSource='partial-root-search';
     } else {
-      const emergencyChoice=emergencyRootChoice(p,allowedMoves);
+      const emergencyChoice=emergencyRootChoice(p,allowedMoves,ctx.strategicGoalContexts);
       best=emergencyChoice.move;score=emergencyChoice.score;
       for(const item of emergencyChoice.diagnostics||[]) {
         if(item.openingTrap)ctx.rootOpeningTrapDiagnostics.set(item.move,item.openingTrap);
@@ -3800,6 +4112,10 @@ function bestMove(fen=START_FEN, options={}) {
       rawBestScore:lastRootSearchResult.rawBestScore
     }:null,
     emergencyFallback:completedDepth===0,
+    strategicGoalAnalysis:goalAnalysis,
+    strategicGoalContext:ctx.strategicGoalContext,
+    strategicGoalMemory:Object.values(goalAnalysis.bySide).flatMap(side=>side.goals),
+    strategicGoalDiagnostics:[...ctx.strategicGoalDiagnostics.values()],
     fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,checkExtensions:ctx.checkExtensions,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseInspections:ctx.quiescenceDefenseInspections,quiescenceDefenseMaxInspectionsPerNode:ctx.quiescenceDefenseMaxInspectionsPerNode,quiescenceDefenseMaxMovesPerNode:ctx.quiescenceDefenseMaxMovesPerNode,quiescenceDefenseAudits:ctx.quiescenceDefenseAudits,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
     ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,nullMoveAttempts:ctx.nullMoveAttempts,lmrReductions:ctx.lmrReductions,lmrResearches:ctx.lmrResearches,ttEntries:tt.size,
     pv:pv.line,mateDistancePlies,mateVerified,
@@ -3844,6 +4160,9 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
     return strategicPlanMoveAudit(p,make(p,m),m,moves);
   },
   openingLottery:(fen,roll=0.5)=>{const p=typeof fen==='string'?position(fen):clone(fen);return randomizedBookMove(p,bookMoves(p),roll);},
+  analyzeStrategicPhase:fen=>strategicPhaseProfile(typeof fen==='string'?position(fen):clone(fen)),
+  analyzeOpeningRecognition:(fen,history=[])=>inferOpeningRecordFromHistory(typeof fen==='string'?position(fen):clone(fen),history),
+  analyzeStrategicGoals:(fen,color=null,previousGoals=[],updateIndex=0)=>analyzeStrategicGoals(fen,color,previousGoals,updateIndex),
   analyzeOpeningPlan:fen=>{const p=typeof fen==='string'?position(fen):clone(fen);return {active:isOpeningPhase(p),white:openingPlanProfile(p,'w'),black:openingPlanProfile(p,'b')};},
   openingTheoryMove:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const entry=bookMoves(p).find(item=>item.move===move);return entry?{move:entry.move,name:entry.name,priority:entry.priority}:null;},
   gameStatus:(fen,history=[])=>gameStatus(fen,history),

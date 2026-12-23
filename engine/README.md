@@ -1,3 +1,5 @@
+> Current architecture note: the engine has since advanced beyond the historical entries below. See [STRATEGIC-ARCHITECTURE.md](./STRATEGIC-ARCHITECTURE.md) for the current OSP/SGE design, search integration boundaries, and tests.
+
 ## WGE 0.29.0: Safe Minor-Piece Mobility
 
 - Replaced raw knight/bishop reach bonuses with a safety-weighted mobility profile.
