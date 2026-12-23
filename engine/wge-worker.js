@@ -33,9 +33,10 @@ export function reviewSearchTiers(options={}) {
   // Review advances one fully completed depth at a time. The UI terminates
   // the worker when the next half-move arrives; time and node budgets must
   // not silently turn a valid review into N/A.
-  const requestedDepth=Math.max(3,Number(options.depth)||5);
+  const requestedDepth=Math.max(2,Math.min(12,Number(options.depth)||4));
+  const timeMs=Math.max(250,Math.min(1400,Number(options.timeMs)||1300));
   return [{depth:requestedDepth,maxDepth:requestedDepth,
-    maxNodes:Infinity,timeMs:Infinity}];
+    maxNodes:Infinity,timeMs}];
 }
 
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
@@ -107,11 +108,10 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const isBest=best.move===uci;
   const preliminaryCaptureProof=depth===3&&!isBest&&lossCp>80
     ?directlyPunishedHangingPiece(afterFen,played.pv,newlyHanging):null;
-  if(depth<4)
-    return {kind:'provisional',lossCp,...diagnostics,...searchDiagnostics,
-      detail:'Предварительная оценка на глубине '+depth+': данных недостаточно для надёжной классификации хода. Потеря относительно найденного лучшего хода: '+(lossCp/100).toFixed(2)+' пешки.'+
-        (preliminaryCaptureProof?' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.':'')+
-        formatTacticalAlerts(newlyHanging)};
+  if(depth<2)
+    return provisional('поиск пока не завершил даже два полухода расчёта.',searchDiagnostics);
+
+  const confidence=depth>=7?'высокая':depth>=5?'средняя':'низкая';
 
   let kind;
   if(isBest) kind='best';
@@ -124,7 +124,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   let detail='Потеря относительно лучшего найденного хода: '+(lossCp/100).toFixed(2)+' пешки. Лучший вариант WGE: '+best.move+'.';
   if(newlyHanging.length)detail+=' DIS: ход оставляет под легальным ударом новые фигуры: '+newlyHanging.map(piece=>piece.piece.toUpperCase()+' на '+piece.square).join(', ')+'.';
   if(preliminaryCaptureProof)detail+=' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.';
-  detail+=' Глубина: '+best.depth+'/'+played.depth+'; узлы: '+best.nodes+'/'+played.nodes+'.';
+  detail+=' Глубина: '+best.depth+'/'+played.depth+'; уверенность: '+confidence+'; узлы: '+best.nodes+'/'+played.nodes+'.';
   if(!isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
       {depth:4,maxDepth:4,timeMs:Infinity,maxNodes:Infinity,useBook:false,fastMode:false,history});
@@ -135,7 +135,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
       detail='Brilliant: реальная жертва не менее лёгкой фигуры, лучший ответ соперника принимает её, а поиск подтверждает компенсацию. Лучший вариант WGE: '+best.move+'.';
     }
   }
-  return {kind,lossCp,...diagnostics,...searchDiagnostics,detail};
+  return {kind,lossCp,confidence,...diagnostics,...searchDiagnostics,detail};
 }
 
 if(typeof self!=='undefined')self.onmessage = event => {
@@ -162,6 +162,34 @@ if(typeof self!=='undefined')self.onmessage = event => {
     }
     if(data.kind==='analyzeMove') {
       self.postMessage({type:'analysis',result:analyzeMove(data.beforeFen,data.afterFen,data.uci,data.options||{})});
+      return;
+    }
+    if(data.kind==='analyzeGame') {
+      const moves=Array.isArray(data.moves)?data.moves:[];
+      const options=data.options||{};
+      let targetDepth=Math.max(2,Math.min(12,Number(options.depth)||4));
+      let round=0;
+      const yieldToWorker=()=>new Promise(resolve=>setTimeout(resolve,0));
+      const reviewForever=async()=>{
+        while(true) {
+          round++;
+          for(let index=0;index<moves.length;index++) {
+            const move=moves[index];
+            try {
+              const result=analyzeMove(move.beforeFen,move.afterFen,move.uci,
+                {...options,depth:targetDepth,timeMs:1300});
+              self.postMessage({type:'analysis',index,round,targetDepth,result});
+            } catch(error) {
+              self.postMessage({type:'analysis',index,round,targetDepth,result:{
+                kind:'provisional',detail:'Ошибка анализа: '+(error?.message||String(error))
+              }});
+            }
+            await yieldToWorker();
+          }
+          targetDepth=Math.min(12,targetDepth+1);
+        }
+      };
+      reviewForever();
       return;
     }
     const result = WGE.bestMove(data.fen, {
