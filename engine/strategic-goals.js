@@ -22,8 +22,12 @@ export function generateStrategicGoalCandidates(input={}) {
   const s=input.signals||{};
   const goals=[];
   if(input.emergency) {
-    goals.push(candidate(side,phase,'king-in-check','Resolve the immediate check',100,1,0,
-      ['Side to move is in check'],'king-safety'));
+    const emergency=typeof input.emergency==='object'?input.emergency:{};
+    const type=emergency.type==='protect-tactical-piece'?'protect-tactical-piece':'king-in-check';
+    const title=emergency.title||(type==='king-in-check'?'Resolve the immediate check':'Protect the tactically exposed piece');
+    const evidence=Array.isArray(emergency.evidence)?emergency.evidence:
+      [type==='king-in-check'?'Side to move is in check':'A valuable piece is exposed to a legal attack'];
+    goals.push(candidate(side,phase,type,title,100,1,0,evidence,emergency.target||'king-safety'));
   }
   if(phase==='opening') {
     const undeveloped=clamp(s.undevelopedMinors,0,4);
