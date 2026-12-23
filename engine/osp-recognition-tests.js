@@ -37,6 +37,10 @@ const kingsGambitHistory=historyFor(['e2e4','e7e5','f2f4']);
 const kingsGambit=WGE.analyzeOpeningRecognition(kingsGambitHistory.at(-1),kingsGambitHistory);
 assert.equal(kingsGambit.family,"King's Gambit",
   'the opening should not be prematurely labelled accepted or declined');
+const petrovGambitHistory=historyFor(['e2e4','e7e5','f2f4','g8f6']);
+const petrovGambit=WGE.analyzeOpeningRecognition(petrovGambitHistory.at(-1),petrovGambitHistory);
+assert.equal(petrovGambit.family,"King's Gambit");
+assert.match(petrovGambit.name,/Petrov/);
 
 const italianHistory=historyFor(['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5']);
 const italian=WGE.analyzeOpeningRecognition(italianHistory.at(-1),italianHistory);
