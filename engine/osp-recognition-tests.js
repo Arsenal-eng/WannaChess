@@ -41,7 +41,7 @@ const kingsGambitPlan=WGE.analyzeStrategicGoals(kingsGambitHistory.at(-1),'w',[]
 assert.ok(kingsGambitPlan.bySide.w.candidates.some(goal=>
   goal.type==='opening-family-plan'&&goal.target==="King's Gambit"),
   "recognized King's Gambit family should shape the opening strategic profile");
-assert.ok(kingsGambitPlan.bySide.w.evaluationTargets.gainSpace,
+assert.ok(kingsGambitPlan.bySide.w.evaluationTargets.developMinors,
   'OSP family profile should feed the goal-conditioned evaluation targets');
 const integratedOpeningSearch=WGE.bestMove(kingsGambitHistory.at(-1),{
   depth:1,maxDepth:1,maxNodes:50000,timeMs:3000,useBook:false,
