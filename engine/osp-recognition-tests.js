@@ -40,7 +40,7 @@ assert.equal(kingsGambit.family,"King's Gambit",
 const kingsGambitPlan=WGE.analyzeStrategicGoals(kingsGambitHistory.at(-1),'w',[],3,[],kingsGambit);
 assert.ok(kingsGambitPlan.bySide.w.candidates.some(goal=>
   goal.type==='opening-family-plan'&&goal.target==="King's Gambit"),
-  'recognized King's Gambit family should shape the opening strategic profile');
+  "recognized King's Gambit family should shape the opening strategic profile");
 assert.ok(kingsGambitPlan.bySide.w.evaluationTargets.gainSpace,
   'OSP family profile should feed the goal-conditioned evaluation targets');
 const petrovGambitHistory=historyFor(['e2e4','e7e5','f2f4','g8f6']);
