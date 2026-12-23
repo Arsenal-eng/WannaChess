@@ -637,6 +637,7 @@ function openingFamilyForLine(line) {
     return known[line.family]||line.family;
   }
   const name=String(line.name||'other');
+  if(/^King's Indian$/i.test(name))return "King's Indian Defense";
   if(/^Queen's Gambit/i.test(name))return "Queen's Gambit";
   if(/^King's Gambit/i.test(name)||/^(Falkbeer Countergambit|Muzio Gambit)/i.test(name))
     return "King's Gambit";
