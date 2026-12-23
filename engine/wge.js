@@ -624,6 +624,8 @@ function analyzeMinorPieceComparison(fen) {
       blackKnightVsBishop:black.knightScore-black.bishopScore}};
 }
 function openingFamilyForLine(line) {
+  const prefix=(line.moves||[]).slice(0,3).join(' ');
+  if(prefix==='d2d4 d7d5 c2c4')return "Queen's Gambit";
   if(/^King's Gambit/i.test(String(line.name||'')))return "King's Gambit";
   if(line.family) {
     const known={
