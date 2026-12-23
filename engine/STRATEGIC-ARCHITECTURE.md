@@ -31,7 +31,7 @@ A short observed prefix must not be assigned a more specific ECO variation than 
 - creates an immutable search-context snapshot with one primary and up to three secondary goals.
 - elevates check evasions and legally exposed high-value pieces to P0 emergency goals before strategic plans;
 
-The WGE API is `WGE.analyzeStrategicGoals(fen, color, previousGoals, updateIndex, previousJournal)`. The returned `goals` can be passed back as `options.strategicGoals`, and the bounded lifecycle `journal` as `options.strategicGoalJournal`, on a later `bestMove` call. The journal records creation, progress changes, completion, dormancy, reactivation, cancellation, and expiry; aggregate counters are returned as `strategicGoalStatistics`. Callers should retain both memory and journal for one game and discard them when a new game begins.
+The WGE API is `WGE.analyzeStrategicGoals(fen, color, previousGoals, updateIndex, previousJournal)`. The returned `goals` can be passed back as `options.strategicGoals`, and the bounded lifecycle `journal` as `options.strategicGoalJournal`, on a later `bestMove` call. The journal records creation, progress changes, completion, dormancy, reactivation, cancellation, and expiry; aggregate counters are returned as `strategicGoalStatistics`. Callers should retain both memory and journal for one game and discard them when a new game begins. The live chess sidebar renders the current phase, recognized opening family, primary and secondary goals, progress, P0 status, and bounded journal statistics.
 
 ## Search integration boundary
 
