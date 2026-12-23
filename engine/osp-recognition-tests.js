@@ -28,6 +28,10 @@ const sicilian=WGE.analyzeOpeningRecognition(sicilianHistory.at(-1),sicilianHist
 assert.equal(sicilian.family,'Sicilian Defense');
 assert.equal(sicilian.eco,'B20');
 assert.equal(sicilian.positionConsistent,true);
+const sicilianPlan=WGE.analyzeStrategicGoals(sicilianHistory.at(-1),'b',[],2,[],sicilian);
+assert.ok(sicilianPlan.bySide.b.candidates.some(goal=>
+  goal.type==='opening-family-plan'&&goal.target==='Sicilian Defense'),
+  'Sicilian recognition should produce a black-side counterplay plan');
 
 const queenGambitHistory=historyFor(['d2d4','d7d5','c2c4']);
 const queenGambit=WGE.analyzeOpeningRecognition(queenGambitHistory.at(-1),queenGambitHistory);
@@ -78,6 +82,10 @@ assert.equal(caro.family,'Caro-Kann Defense');
 const kingsIndianHistory=historyFor(['d2d4','g8f6','c2c4','g7g6','b1c3','f8g7']);
 const kingsIndian=WGE.analyzeOpeningRecognition(kingsIndianHistory.at(-1),kingsIndianHistory);
 assert.equal(kingsIndian.family,"King's Indian Defense");
+const kingsIndianPlan=WGE.analyzeStrategicGoals(kingsIndianHistory.at(-1),'b',[],6,[],kingsIndian);
+assert.ok(kingsIndianPlan.bySide.b.candidates.some(goal=>
+  goal.type==='opening-family-plan'&&goal.target==="King's Indian Defense"),
+  'King’s Indian recognition should produce a black-side kingside-break plan');
 
 const scandinavianHistory=historyFor(['e2e4','d7d5','e4d5','d8d5']);
 const scandinavian=WGE.analyzeOpeningRecognition(scandinavianHistory.at(-1),scandinavianHistory);
