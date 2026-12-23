@@ -33,8 +33,8 @@ export function reviewSearchTiers(options={}) {
   // Review advances one fully completed depth at a time. The UI terminates
   // the worker when the next half-move arrives; time and node budgets must
   // not silently turn a valid review into N/A.
-  const requestedDepth=Math.max(2,Math.min(12,Number(options.depth)||4));
-  const timeMs=Math.max(250,Math.min(1400,Number(options.timeMs)||1300));
+  const requestedDepth=Math.max(2,Math.min(64,Number(options.depth)||4));
+  const timeMs=Math.max(250,Math.min(30000,Number(options.timeMs)||1300));
   return [{depth:requestedDepth,maxDepth:requestedDepth,
     maxNodes:Infinity,timeMs}];
 }
@@ -167,7 +167,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
     if(data.kind==='analyzeGame') {
       const moves=Array.isArray(data.moves)?data.moves:[];
       const options=data.options||{};
-      let targetDepth=Math.max(2,Math.min(12,Number(options.depth)||4));
+      let targetDepth=Math.max(2,Math.min(64,Number(options.depth)||4));
       let round=0;
       const yieldToWorker=()=>new Promise(resolve=>setTimeout(resolve,0));
       const reviewForever=async()=>{
@@ -177,7 +177,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
             const move=moves[index];
             try {
               const result=analyzeMove(move.beforeFen,move.afterFen,move.uci,
-                {...options,depth:targetDepth,timeMs:1300});
+                {...options,depth:targetDepth,timeMs:Math.min(30000,1300+(round-1)*250)});
               self.postMessage({type:'analysis',index,round,targetDepth,result});
             } catch(error) {
               self.postMessage({type:'analysis',index,round,targetDepth,result:{
@@ -186,7 +186,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
             }
             await yieldToWorker();
           }
-          targetDepth=Math.min(12,targetDepth+1);
+          targetDepth=Math.min(64,targetDepth+1);
         }
       };
       reviewForever();
