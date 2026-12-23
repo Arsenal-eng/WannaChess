@@ -177,7 +177,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
             const move=moves[index];
             try {
               const result=analyzeMove(move.beforeFen,move.afterFen,move.uci,
-                {...options,depth:targetDepth,timeMs:Math.min(30000,1300+(round-1)*250)});
+                {...options,depth:targetDepth,timeMs:1300});
               self.postMessage({type:'analysis',index,round,targetDepth,result});
             } catch(error) {
               self.postMessage({type:'analysis',index,round,targetDepth,result:{
