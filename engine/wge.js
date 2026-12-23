@@ -2876,9 +2876,26 @@ function analyzeStrategicGoals(fen,color=null,previousGoals=[],updateIndex=0,pre
   const output={phase,sideToMove:p.turn,bySide:{},journal:[]};
   const priorJournal=Array.isArray(previousJournal)?previousJournal:[];
   for(const side of sides) {
+    let emergency=false;
+    if(side===p.turn) {
+      if(inCheck(p,side)) emergency={type:'king-in-check',
+        title:'Resolve the immediate check',
+        evidence:['Side to move is in check']};
+      else {
+        const safety=legalTacticalSafetyProfile(p,side);
+        const urgent=safety.vulnerable
+          .filter(item=>item.piece!=='p'&&item.risk>=90)
+          .sort((a,b)=>b.risk-a.risk||b.value-a.value)[0];
+        if(urgent)emergency={
+          type:'protect-tactical-piece',target:urgent.square,
+          title:'Protect the exposed '+urgent.piece.toUpperCase()+' on '+urgent.square,
+          evidence:[`Legal attackers: ${urgent.attackers.map(item=>item.piece+' on '+sqName(item.square)).join(', ')}`,
+            `Legal defenders: ${urgent.defenders.length}`,`Exposure risk: ${urgent.risk}`]
+        };
+      }
+    }
     const candidates=generateStrategicGoalCandidates({
-      phase,side,signals:strategicGoalSignals(p,side,phase),
-      emergency:side===p.turn&&inCheck(p,side)
+      phase,side,signals:strategicGoalSignals(p,side,phase),emergency
     });
     const previous=Array.isArray(previousGoals)?previousGoals.filter(goal=>goal.side===side):[];
     const reconciled=reconcileStrategicGoalState(previous,candidates,{updateIndex,phase});
