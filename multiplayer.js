@@ -9,7 +9,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 const $ = id => document.getElementById(id);
 const pieces = { w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"}, b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"} };
 const controls = new Set(["1+3","1+0","3+5","3+0","10+5","10+0","20+10","20+0"]);
-const rank = n => n<=200?"Новичок":n<=350?"Пешка":n<=500?"Конь":n<=650?"Слон":n<=850?"Ладья":n<=1000?"Ферзь":n<=1400?"WM · WannaMaster":n<=1600?"BM · BetaMaster":n<=1800?"AM · AlphaMaster":n<=2000?"CM · CentaurMaster":"Мастер";
+const rank = n => n<=200?"Новичок":n<=350?"Пешка":n<=500?"Конь":n<=650?"Слон":n<=850?"Ладья":n<=1000?"Ферзь":n<=1200?"Тактик":n<=1400?"Стратег":n<=1600?"Командир":n<=1800?"Чемпион":n<=2000?"Эксперт":n<=2200?"Мастер":n<=2400?"Гроссмейстер":n<=2600?"Великий гроссмейстер":n<=2800?"Элитный гроссмейстер":n<=3000?"Легенда":n<=3200?"Ветеран":n<=3400?"Титан":n<=3600?"Полубог":n<=3800?"Абсолют":"Король шахмат";
 let user=null, matchState=null, matchChannel=null, selected=null, legalTargets=[], busy=false, queueActive=false, queueTimer=null, clockTimer=null, boardGame=null, onlineOpponent=false, timeoutCheckPending=false, lastTimeoutCheck=0;
 
 function toast(message){$("toast").textContent=message||"";}
