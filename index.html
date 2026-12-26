@@ -765,24 +765,16 @@ async function drainWgeReviewQueue(){
           const now=Date.now(),depth=Number(data.depth)||0;
           if(now-lastProgressPaint>=250||depth!==lastProgressDepth){
             lastProgressPaint=now;lastProgressDepth=depth;
-            const stage=data.stage==='diagnostics'?'Проверка безопасности позиции':
-              data.stage==='played'?'Проверка сыгранного хода':'Поиск лучшего хода';
-            const label='D'+depth+' · '+(Number(data.totalNodes)||0).toLocaleString('ru-RU');
-            // Keep the last completed-depth verdict visible while the next
-            // iteration is searching. Show an ellipsis only before D2 has
-            // produced the first usable verdict.
-            const currentReview=job.state._wgeReview;
-            const hasCompletedVerdict=!!currentReview&&currentReview.kind!=='pending';
-            const square=job.state._move&&job.state._move.to;
-            const mark=job.state._wgePieceReviews&&job.state._wgePieceReviews[square];
-            if(!hasCompletedVerdict){
-              job.state._wgeReview={kind:'pending',label,detail:stage+' · '+label+' узлов'};
-              if(mark&&mark._reviewId===job.id){
-                job.state._wgePieceReviews[square]={...mark,label,glyph:'…',
-                  detail:stage+' · '+label+' узлов'};
-              }
+            // Progress events describe work in flight, not a new verdict.
+            // Never mutate the move label or piece glyph here: the last
+            // completed-depth result (including a provisional one) remains
+            // visible until another analysis event replaces it.
+            if(job.token===wgeReviewToken){
+              const stage=data.stage==='diagnostics'?'Проверка безопасности позиции':
+                data.stage==='played'?'Проверка сыгранного хода':'Поиск лучшего хода';
+              wgeAnalysisText='WGE · '+stage+' · D'+depth+' · '+(Number(data.totalNodes)||0).toLocaleString('ru-RU')+' узлов';
+              render();
             }
-            if(job.token===wgeReviewToken)render();
           }
           return;
         }
