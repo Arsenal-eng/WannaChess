@@ -15,6 +15,25 @@ const EVALUATION_PARAMETER_DEFAULTS = Object.freeze({
   tacticalSafety: 1, kingShelter: 1
 });
 let EVALUATION_PARAMETERS = normalizeEvaluationParameters(WGE_TRAINED_PARAMS);
+const ACTIVE_TRANSPOSITION_TABLES = new Set();
+function createTranspositionTable(maxEntries=50000) {
+  const limit=Math.max(1000,Math.min(500000,Math.floor(Number(maxEntries)||50000)));
+  const table={entries:new Map(),maxEntries:limit,generation:0,
+    evaluationKey:evaluationParameterKey()};
+  ACTIVE_TRANSPOSITION_TABLES.add(table);
+  return table;
+}
+function clearTranspositionTable(table) {
+  if(!table||!(table.entries instanceof Map))return false;
+  table.entries.clear();
+  table.generation++;
+  return true;
+}
+function getTranspositionTableStats(table) {
+  if(!table||!(table.entries instanceof Map))return null;
+  return {entries:table.entries.size,maxEntries:table.maxEntries,
+    generation:table.generation};
+}
 function normalizeEvaluationParameters(input={}) {
   const clean={};
   for(const key of Object.keys(EVALUATION_PARAMETER_DEFAULTS)) {
@@ -23,8 +42,22 @@ function normalizeEvaluationParameters(input={}) {
   }
   return clean;
 }
+function evaluationParameterKey() {
+  return Object.keys(EVALUATION_PARAMETER_DEFAULTS)
+    .map(key=>EVALUATION_PARAMETERS[key]).join(',');
+}
 function setEvaluationParameters(input={}) {
-  EVALUATION_PARAMETERS=normalizeEvaluationParameters(input);
+  const next=normalizeEvaluationParameters(input);
+  const changed=Object.keys(EVALUATION_PARAMETER_DEFAULTS)
+    .some(key=>next[key]!==EVALUATION_PARAMETERS[key]);
+  EVALUATION_PARAMETERS=next;
+  if(changed) {
+    for(const table of ACTIVE_TRANSPOSITION_TABLES) {
+      table.entries.clear();
+      table.evaluationKey=evaluationParameterKey();
+      table.generation=0;
+    }
+  }
   return {...EVALUATION_PARAMETERS};
 }
 function getEvaluationParameters() { return {...EVALUATION_PARAMETERS}; }
@@ -3732,7 +3765,23 @@ function bestMove(fen=START_FEN, options={}) {
   const maxDepth=Math.max(1,Math.min(requestedDepth+(endgame?1:0),options.maxDepth||12));
   const ctx={nodes:0,repetitionHits:0,checkExtensions:0,defenseExtensions:0,tacticalExposureExtensions:0,tacticalExposureSamples:[],recaptureExtensions:0,recaptureExtensionSamples:[],quiescenceThreatMoves:0,quiescenceSeePruned:0,quiescenceSeeSamples:[],quiescenceIntermezzoMoves:0,quiescenceIntermezzoSamples:[],rootSafetyAuditCache:new Map(),rootSafetyExtensionDiagnostics:new Map(),rootTacticalChainDiagnostics:new Map(),rootOpeningTrapDiagnostics:new Map(),rootDamianoResponseDiagnostics:new Map(),rootQuickSafetyCache:new Map(),rootQuickSafetyDiagnostics:new Map(),rootQuickSafetyBaseline:null,rootQuickStructureBaseline:null,rootStructureCache:new Map(),rootStructureDiagnostics:new Map(),rootMotifDiagnostics:new Map(),rootMajorPieceExposure:new Map(),rootImmediateMateCache:new Map(),rootImmediateMateThreats:new Map(),rootLegalReplyCache:new Map(),rootMinorDeploymentDiagnostics:new Map(),rootClaimableDraws:[],allowClaimDraw:options.allowClaimDraw===true,openingMoveHistory:[],openingRepeatDiagnostics:new Map(),pathCounts:new Map(),maxNodes:Math.max(10000,options.maxNodes||160000),deadline:Date.now()+Math.max(250,options.timeMs||3500),onProgress:options.onProgress,fastMode:options.fastMode===true,disableNullMove:options.disableNullMove===true,disableLMR:options.disableLMR===true,depth:0,ttHits:0,nullCutoffs:0,nullMoveAttempts:0,lmrReductions:0,lmrResearches:0,
     killers:Array.from({length:128},()=>[-1,-1]),history:new Int32Array(32768)};
-  const tt=new Map();
+  // A caller may retain this table for one game and pass it to each
+  // subsequent bestMove() call. The default remains an isolated per-search
+  // table, preserving existing behavior for analysis and independent games.
+  const persistentTable=options.transpositionTable;
+  const validPersistentTable=persistentTable&&
+    persistentTable.entries instanceof Map&&
+    Number.isFinite(persistentTable.maxEntries);
+  const tt=validPersistentTable?persistentTable.entries:new Map();
+  if(validPersistentTable) {
+    const currentEvaluationKey=evaluationParameterKey();
+    if(persistentTable.evaluationKey!==currentEvaluationKey) {
+      tt.clear();
+      persistentTable.evaluationKey=currentEvaluationKey;
+      persistentTable.generation=0;
+    }
+    persistentTable.generation++;
+  }
   // Seed the search path with real game history so a third occurrence is
   // scored as a draw during search, not only after the move is played.
   for(const previousFen of (Array.isArray(options.history)?options.history.slice(-150):[])) {
@@ -3953,7 +4002,7 @@ function bestMove(fen=START_FEN, options={}) {
     }:null,
     emergencyFallback:completedDepth===0,
     fallbackSource,partialRootSearch:completedDepth===0&&!!ctx.partialRootBest,nodes:ctx.nodes,repetitionHits:ctx.repetitionHits,checkExtensions:ctx.checkExtensions,defenseExtensions:ctx.defenseExtensions,tacticalExposureExtensions:ctx.tacticalExposureExtensions,tacticalExposureSamples:ctx.tacticalExposureSamples,recaptureExtensions:ctx.recaptureExtensions,recaptureExtensionSamples:ctx.recaptureExtensionSamples,quiescenceThreatMoves:ctx.quiescenceThreatMoves,quiescenceDefenseMoves:ctx.quiescenceDefenseMoves,quiescenceDefenseInspections:ctx.quiescenceDefenseInspections,quiescenceDefenseMaxInspectionsPerNode:ctx.quiescenceDefenseMaxInspectionsPerNode,quiescenceDefenseMaxMovesPerNode:ctx.quiescenceDefenseMaxMovesPerNode,quiescenceDefenseAudits:ctx.quiescenceDefenseAudits,quiescenceDefenseSamples:ctx.quiescenceDefenseSamples,quiescenceSeePruned:ctx.quiescenceSeePruned,quiescenceSeeSamples:ctx.quiescenceSeeSamples,quiescenceIntermezzoMoves:ctx.quiescenceIntermezzoMoves,quiescenceIntermezzoSamples:ctx.quiescenceIntermezzoSamples,pieceExposureExtensions,majorPieceExposureExtensions:pieceExposureExtensions,openingChoice:openingPick?openingPick.name:null,openingBookMove:openingPick?openingPick.move:null,openingVariety,strategicVariety,rootMoveCount:allowedMoves.length,openingPlan,openingRepeatDiagnostics:[...ctx.openingRepeatDiagnostics.values()],rootMinorDeploymentDiagnostics:[...ctx.rootMinorDeploymentDiagnostics.values()],rootSafetyExtensions:[...ctx.rootSafetyExtensionDiagnostics.values()],rootFullSafetyAuditCount:ctx.rootSafetyAuditCache?.size||0,rootQuickSafetyOrderingCount:ctx.rootQuickSafetyCache?.size||0,rootQuickSafetyDiagnostics:[...ctx.rootQuickSafetyDiagnostics.values()],rootImmediateMateThreats:[...ctx.rootImmediateMateThreats.values()],selectedMoveSafety,rootDefensiveStructureAudits:[...ctx.rootStructureDiagnostics.values()],rootTacticalMotifAudits:[...ctx.rootMotifDiagnostics.values()],rootTacticalChainAudits:[...ctx.rootTacticalChainDiagnostics.values()],rootOpeningTrapDiagnostics:[...ctx.rootOpeningTrapDiagnostics.values()],rootDamianoResponseDiagnostics:[...ctx.rootDamianoResponseDiagnostics.values()],
-    ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,nullMoveAttempts:ctx.nullMoveAttempts,lmrReductions:ctx.lmrReductions,lmrResearches:ctx.lmrResearches,ttEntries:tt.size,
+    ttHits:ctx.ttHits,nullCutoffs:ctx.nullCutoffs,nullMoveAttempts:ctx.nullMoveAttempts,lmrReductions:ctx.lmrReductions,lmrResearches:ctx.lmrResearches,ttEntries:tt.size,ttPersistent:validPersistentTable,ttGeneration:validPersistentTable?persistentTable.generation:null,
     pv:pv.line,mateDistancePlies,mateVerified,
     sacrifice,fen:toFEN(p)};
 }
@@ -3967,6 +4016,7 @@ function perft(p,depth) {
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
 export const WGE = { name:'WannaChess Gambit Engine', version:'0.83.0', startFEN:START_FEN,
+  createTranspositionTable, clearTranspositionTable, getTranspositionTableStats,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN,
