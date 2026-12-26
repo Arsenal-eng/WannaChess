@@ -1390,8 +1390,10 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     }
     candidates=[...captures,...forcing];
   }
-  candidates=orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true);
-  for(const m of candidates) {
+  const orderedCandidates=checked?
+    orderMoves(p,candidates,ctx,Math.min(ply,ctx.killers.length-1),null,true):
+    lazyQuiescenceOrder(p,candidates,ctx,Math.min(ply,ctx.killers.length-1));
+  for(const m of orderedCandidates) {
     const child=make(p,m);
     const isCapture=p.board[m.to]!=='.'||m.flags==='ep';
     // Conservative delta + legal-SEE pruning. Never prune while in check,
@@ -3030,26 +3032,6 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null,precomputedChild=null,quiescen
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
   const checkers=checked?checkingPieces(p):[];
-  // In non-check q-search, quiet-move ordering needs only the post-move
-  // attack map. Probe it on the live board and restore it, avoiding one full
-  // board clone per quiet candidate. Captures retain the original path because
-  // SEE must inspect the untouched pre-move position.
-  if(quiescenceMode&&!checked) {
-    return moves.map((move,index)=>{
-      const capture=p.board[move.to]!=='.'||move.flags==='ep'||move.promo;
-      let score;
-      if(!capture) {
-        score=withTemporaryBoardMove(p,move,child=>
-          moveOrder(p,move,ctx,ply,ttMove,child,true)+
-          (inCheck(child,child.turn)?25000:0)+100);
-      } else {
-        const child=make(p,move);
-        score=moveOrder(p,move,ctx,ply,ttMove,child,true)+
-          (inCheck(child,child.turn)?25000:0);
-      }
-      return {move,index,score};
-    }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
-  }
   return moves.map((move,index)=>{
     const child=make(p,move);
     const capture=p.board[move.to]!=='.'||move.flags==='ep'||move.promo;
@@ -3058,6 +3040,64 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
       (quiescenceMode?(inCheck(child,child.turn)?25000:0)+(capture?0:100):0);
     return {move,index,score};
   }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
+}
+// Exact lazy ordering for non-check q-search. Quiet scores are cheap and
+// computed with a temporary board view. Capture scores require SEE, so keep a
+// proven upper bound and calculate SEE only when that capture can become the
+// next move. This preserves the stable full-sort order while allowing a beta
+// cutoff to avoid scoring captures that are never searched.
+function quiescenceQuietOrderScore(p,move,ctx,ply,child) {
+  const givesCheck=inCheck(child,child.turn), id=moveId(move);
+  let base;
+  if(ctx&&ctx.killers[ply]) {
+    if(ctx.killers[ply][0]===id)base=900000;
+    else if(ctx.killers[ply][1]===id)base=800000;
+    else base=ctx.history[(p.turn==='w'?0:1)*16384+id]+(givesCheck?6500:0);
+  } else {
+    base=(move.flags.startsWith('castle')?2400:0)+(givesCheck?6500:0);
+  }
+  return base+(givesCheck?25000:0)+100;
+}
+function* lazyQuiescenceOrder(p,moves,ctx,ply) {
+  const pending=[];
+  for(let index=0;index<moves.length;index++) {
+    const move=moves[index];
+    const capture=p.board[move.to]!=='.'||move.flags==='ep'||!!move.promo;
+    if(capture) {
+      const victim=move.flags==='ep'?(p.turn==='w'?'p':'P'):p.board[move.to];
+      const victimValue=victim==='.'?0:VALUES[victim.toLowerCase()];
+      const promotionGain=move.promo?VALUES[move.promo]-VALUES.p:0;
+      const attackerValue=VALUES[p.board[move.from].toLowerCase()];
+      // SEE cannot exceed the initial victim plus promotion gain. Add the
+      // maximum q-search checking bonus so this remains a safe score bound.
+      const upperBound=1000000+(victimValue+promotionGain)*100+
+        victimValue*2-attackerValue+25000;
+      pending.push({move,index,score:null,upperBound});
+    } else {
+      const score=withTemporaryBoardMove(p,move,child=>
+        quiescenceQuietOrderScore(p,move,ctx,ply,child));
+      pending.push({move,index,score,upperBound:score});
+    }
+  }
+  while(pending.length) {
+    let bestIndex=0;
+    for(let i=1;i<pending.length;i++) {
+      const candidate=pending[i],best=pending[bestIndex];
+      if(candidate.upperBound>best.upperBound||
+         (candidate.upperBound===best.upperBound&&candidate.index<best.index))
+        bestIndex=i;
+    }
+    const candidate=pending[bestIndex];
+    if(candidate.score===null) {
+      const child=make(p,candidate.move);
+      candidate.score=moveOrder(p,candidate.move,ctx,ply,null,child,true)+
+        (inCheck(child,child.turn)?25000:0);
+      candidate.upperBound=candidate.score;
+      continue;
+    }
+    pending.splice(bestIndex,1);
+    yield candidate.move;
+  }
 }
 function legalCaptureGainOnSquare(p,target) {
   if(!inside(target)||p.board[target]==='.'||!attacked(p,target,p.turn))return 0;
