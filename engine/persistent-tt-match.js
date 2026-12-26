@@ -88,6 +88,6 @@ const report={
  games:played,elapsedMs:+(performance.now()-started).toFixed(1),
  interpretation:'Self-play A/B signal only. Both arms use the same engine; this is not an Elo rating or a substitute for a large independent match against a fixed opponent. Each game gives one side a persistent TT across its moves and the other side a fresh TT per search; colors are swapped in paired games.'
 };
-await mkdir('./training',{recursive:true});
-await writeFile('./training/persistent-tt-match.json',JSON.stringify(report,null,2));
-console.log(JSON.stringify({config:report.config,result:report.result,aggregate:report.aggregate,elapsedMs:report.elapsedMs,artifact:'training/persistent-tt-match.json'},null,2));
+await mkdir('./engine/training',{recursive:true});
+await writeFile('./engine/training/persistent-tt-match.json',JSON.stringify(report,null,2));
+console.log(JSON.stringify({config:report.config,result:report.result,aggregate:report.aggregate,elapsedMs:report.elapsedMs,artifact:'engine/training/persistent-tt-match.json'},null,2));
