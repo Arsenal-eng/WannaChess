@@ -207,6 +207,12 @@ export function runSafeMinorMobilityTests(engine = WGE) {
   const defendedFen='4r2k/8/8/8/3N4/8/8/4R2K w - - 0 1';
   const findKnight=fen=>engine.analyzeMinorActivity(fen).pieces.find(piece=>piece.square==='d4');
   const safe=findKnight(safeFen),unsafe=findKnight(unsafeFen),defended=findKnight(defendedFen);
+  const attackParity=[
+    safeFen,unsafeFen,defendedFen,
+    engine.startFEN,
+    'r1bqk2r/pp1n1ppp/2p1pn2/2bp4/2BPP3/2N2N2/PPP2PPP/R1BQ1RK1 w kq - 0 8',
+    '8/5pk1/6p1/3R4/8/5PK1/8/8 w - - 0 1'
+  ].map(fen=>engine.analyzeMinorActivityAttackParity(fen));
   const before=engine.toFEN(engine.position(defendedFen));
   engine.analyzeMinorActivity(defendedFen);
   const after=engine.toFEN(engine.position(defendedFen));
@@ -214,10 +220,12 @@ export function runSafeMinorMobilityTests(engine = WGE) {
     ['safe destinations score higher than exposed destinations',safe.raw===8&&safe.unsafe===0&&safe.weighted>unsafe.weighted],
     ['undefended enemy attacks are identified as unsafe squares',unsafe.unsafe>=2&&unsafe.weighted<unsafe.raw],
     ['friendly-defended attacked squares retain partial mobility value',defended.defended>=2&&defended.weighted>unsafe.weighted],
+    ['combined attack scan exactly matches legacy attack checks across all board squares',
+      attackParity.every(item=>item.passed&&item.mismatches===0)],
     ['minor-activity diagnostics do not mutate the source position',before===after]
   ];
   for(const [name,passed] of cases)if(!passed)throw new Error('WGE test failed: '+name);
-  return {passed:true,checks:cases.map(([name])=>name),samples:{safe,unsafe,defended}};
+  return {passed:true,checks:cases.map(([name])=>name),samples:{safe,unsafe,defended,attackParity}};
 }
 
 export function runPawnStructureTests(engine = WGE) {

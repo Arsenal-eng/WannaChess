@@ -64,6 +64,49 @@ function attacked(p, sq, by) {
   for (const d of KING) { const s=sq+d; if (inside(s) && b[s] === (by==='w'?'K':'k')) return true; }
   return false;
 }
+function attackersColorMask(p,sq) {
+  const b=p.board;
+  let mask=0;
+  for(const color of ['w','b']) {
+    const bit=color==='w'?1:2,pawnSource=color==='w'?16:-16;
+    const pawn=color==='w'?'P':'p',knight=color==='w'?'N':'n',king=color==='w'?'K':'k';
+    for(const df of [-1,1]) {
+      const from=sq+pawnSource+df;
+      if(inside(from)&&b[from]===pawn){mask|=bit;break;}
+    }
+    if(!(mask&bit))for(const d of KNIGHT) {
+      const from=sq-d;
+      if(inside(from)&&b[from]===knight){mask|=bit;break;}
+    }
+    if(!(mask&bit))for(const d of KING) {
+      const from=sq-d;
+      if(inside(from)&&b[from]===king){mask|=bit;break;}
+    }
+  }
+  for(const [dirs,chars] of [[BISHOP,'bq'],[ROOK,'rq']])for(const d of dirs) {
+    for(let from=sq+d;inside(from);from+=d) {
+      const pc=b[from];
+      if(pc==='.')continue;
+      const color=colorOf(pc),type=pc.toLowerCase();
+      if(color&&chars.includes(type))mask|=color==='w'?1:2;
+      break;
+    }
+  }
+  return mask;
+}
+function minorMobilityAttackParity(fen) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  let checked=0,mismatches=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const mask=attackersColorMask(p,sq);
+    for(const color of ['w','b']) {
+      checked++;
+      if(!!(mask&(color==='w'?1:2))!==attacked(p,sq,color))mismatches++;
+    }
+  }
+  return {passed:mismatches===0,checked,mismatches};
+}
 function attackersTo(p,sq,by) {
   const b=p.board,found=[],pawnSource=by==='w'?16:-16;
   const add=from=>{
@@ -279,8 +322,9 @@ function minorMobilityProfile(p,from) {
           const moving=p.board[from],captured=p.board[target];
           p.board[from]='.';
           p.board[target]=moving;
-          const enemyAttack=attacked(p,target,enemy(color));
-          const friendlyDefense=enemyAttack && attacked(p,target,color);
+          const attackMask=attackersColorMask(p,target);
+          const enemyAttack=!!(attackMask&(color==='w'?2:1));
+          const friendlyDefense=enemyAttack&&!!(attackMask&(color==='w'?1:2));
           p.board[from]=moving;
           p.board[target]=captured;
           const weight=!enemyAttack?1:friendlyDefense?0.45:0.10;
@@ -3908,6 +3952,7 @@ export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
   bestMove, evaluate, perft, toFEN, analyzeEvaluationScanParity:evaluationScanParity,
+  analyzeMinorActivityAttackParity:minorMobilityAttackParity,
   analyzeAttackersTo:(fen,square,color)=>{const p=typeof fen==='string'?position(fen):clone(fen);if(!/^[a-h][1-8]$/.test(square)||!['w','b'].includes(color))return [];const sq=(8-Number(square[1]))*16+(square.charCodeAt(0)-97);return attackersTo(p,sq,color).map(item=>({...item,square:sqName(item.square)}));},
   getEvaluationParameters, setEvaluationParameters,
    analyzeStaticExchange:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const m=legal(p).find(item=>uci(item)===move);return m?{move,score:legalStaticExchange(p,m),fen:toFEN(p)}:null;}, analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeOwnPieceSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,{profile:quickPositionSafetyProfile(pos,side),defensiveStructure:defensiveStructureProfile(pos,side)}]));}, analyzeTacticalSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,legalTacticalSafetyProfile(pos,side)]));}, analyzeDefensiveIntegrity, analyzeEndgamePlan,
