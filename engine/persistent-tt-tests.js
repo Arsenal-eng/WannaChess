@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { WGE } from './wge.js';
 const positions=[
 {name:'start',fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'},
@@ -7,7 +8,7 @@ const positions=[
 {name:'sicilian',fen:'r1bqkbnr/pp2pppp/2n5/2ppP3/3P4/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4'},
 {name:'rook-endgame',fen:'8/5pk1/6p1/3R4/8/5PK1/8/8 w - - 0 1'},
 {name:'tactical',fen:'r2q1rk1/pp2bppp/2n1pn2/2pp4/3P4/2PBPN2/PP3PPP/R1BQ1RK1 w - - 0 9'}];
-const config={depth:3,maxDepth:3,maxNodes:18000,timeMs:20000,useBook:false,fastMode:true};
+const config={depth:3,maxDepth:3,maxNodes:100000,timeMs:30000,useBook:false,fastMode:true};
 const rows=[];
 for(const p of positions){
  const fresh=WGE.createTranspositionTable(50000), kept=WGE.createTranspositionTable(50000);
@@ -46,5 +47,7 @@ WGE.bestMove('8/8/8/8/8/8/4k3/7K w - - 0 1',{...config,transpositionTable:table}
 const afterChange=WGE.getTranspositionTableStats(table).entries;
 WGE.setEvaluationParameters(params);
 const report={createdAt:new Date().toISOString(),positions:rows,sequentialReuse:sequenceRows,summary:{count:rows.length,allLegal:rows.every(x=>x.legal),allWarmStable:rows.every(x=>x.stable),sameMoveScoreAsCold:rows.every(x=>x.equivalent),sequentialAllEquivalent:sequenceRows.length===4&&sequenceRows.every(x=>x.ok!==false&&x.sameMoveScore&&x.legal),totalColdMs:+rows.reduce((s,x)=>s+x.cold.ms,0).toFixed(2),totalWarmMs:+rows.reduce((s,x)=>s+x.persistentWarm.ms,0).toFixed(2),medianWarmSpeedup:+rows.map(x=>x.cold.ms/Math.max(.01,x.persistentWarm.ms)).sort((a,b)=>a-b)[Math.floor(rows.length/2)].toFixed(3)},invalidation:{populated,entriesAfterParameterChange:afterChange,passed:populated>0&&afterChange===0},note:'Includes repeated-identical-FEN cache reuse and a two-ply game-continuation reuse check. Timing is a microbenchmark, not an Elo or game-strength test.'};
+await mkdir('./engine/training',{recursive:true});
+await writeFile('./engine/training/persistent-tt-test-report.json',JSON.stringify(report,null,2));
 console.log(JSON.stringify(report,null,2));
 if(!report.summary.allLegal||!report.summary.allWarmStable||!report.summary.sameMoveScoreAsCold||!report.summary.sequentialAllEquivalent||!report.invalidation.passed)process.exitCode=1;

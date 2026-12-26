@@ -4,6 +4,52 @@ import { WGE } from './wge.js';
 // new game starts or the user undoes, so this table never crosses game sessions.
 const liveGameTranspositionTable=WGE.createTranspositionTable(50000);
 
+let ponderState={active:false,timer:null,fen:null,history:[],depth:4,maxDepth:8,maxNodes:30000};
+function stopPondering(notify=true) {
+  const wasActive=ponderState.active;
+  ponderState.active=false;
+  if(ponderState.timer!==null)clearTimeout(ponderState.timer);
+  ponderState.timer=null;
+  ponderState.fen=null;
+  ponderState.history=[];
+  if(notify&&wasActive&&typeof self!=='undefined')self.postMessage({type:'ponderStopped'});
+}
+function runPonderSlice() {
+  const state=ponderState;
+  if(!state.active||!state.fen)return;
+  state.timer=null;
+  try {
+    const result=WGE.bestMove(state.fen,{
+      depth:state.depth,maxDepth:state.depth,maxNodes:state.maxNodes,timeMs:250,
+      useBook:false,fastMode:false,allowClaimDraw:true,history:state.history,
+      transpositionTable:liveGameTranspositionTable
+    });
+    if(!state.active)return;
+    self.postMessage({type:'ponderProgress',depth:result.depth||0,targetDepth:state.depth,
+      nodes:result.nodes||0,ttEntries:WGE.getTranspositionTableStats(liveGameTranspositionTable).entries});
+    if(result.depth>=state.depth&&state.depth<state.maxDepth)state.depth++;
+    // Short slices let queued stop/new-position messages reach this worker.
+    state.timer=setTimeout(runPonderSlice,50);
+  } catch(error) {
+    stopPondering(false);
+    self.postMessage({type:'ponderError',message:error&&error.message?error.message:String(error)});
+  }
+}
+function startPondering(data={}) {
+  stopPondering(false);
+  if(typeof data.fen!=='string'||!data.fen.trim())return;
+  const options=data.options||{};
+  ponderState={
+    active:true,timer:null,fen:data.fen,
+    history:Array.isArray(options.history)?options.history.slice(-150):[],
+    depth:Math.max(3,Math.min(6,Number(options.depth)||4)),
+    maxDepth:Math.max(4,Math.min(9,Number(options.maxDepth)||8)),
+    maxNodes:Math.max(10000,Math.min(60000,Number(options.maxNodes)||30000))
+  };
+  self.postMessage({type:'ponderStarted',depth:ponderState.depth});
+  ponderState.timer=setTimeout(runPonderSlice,0);
+}
+
 // analyzeDefensiveIntegrity returns reports under "white" and "black";
 // search/game state uses "w" and "b". Keep this translation in one place so
 // move-review diagnostics cannot silently read an undefined property.
@@ -196,6 +242,17 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
 if(typeof self!=='undefined')self.onmessage = event => {
   try {
     const data=event.data||{};
+    if(data.kind==='ponder') {
+      startPondering(data);
+      return;
+    }
+    if(data.kind==='stopPonder') {
+      stopPondering(true);
+      return;
+    }
+    // A real search takes priority over background pondering, but retains the
+    // same worker and therefore the same per-game transposition table.
+    stopPondering(false);
     if(data.kind==='positionEvaluation') {
       const result=WGE.bestMove(data.fen,{
         depth:4,maxNodes:90000,timeMs:1200,useBook:false,fastMode:false

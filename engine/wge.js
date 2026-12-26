@@ -143,9 +143,8 @@ function attackersTo(p,sq,by) {
   return found;
 }
 function kingSquare(p, c) {
-  // Scan only the 64 playable 0x88 squares. Array.findIndex() visits all 128
-  // slots and invokes a callback for each one; this hot path is called
-  // repeatedly by move legality, check detection, and quiescence search.
+  // Scan only the 64 playable 0x88 squares; avoid Array.findIndex() over
+  // all 128 slots in this hot path.
   const board=p.board, king=c==='w'?'K':'k';
   for(let sq=0;sq<128;sq++) {
     if(sq&0x88) { sq+=7; continue; }
@@ -1422,7 +1421,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
         // These motif detectors compare before and after positions, so they
         // receive a normal child only after the exact prefilter has passed.
         const child=make(p,move);
-        if(createsForcingThreat(p,child,p.turn)||deflectionTargets(p,child,p.turn).length>0) {
+        if(createsForcingThreat(p,child,p.turn)||countDeflectionTargets(p,child,p.turn)>0) {
           forcing.push(move);
           threatMoveCount++;
           ctx.quiescenceThreatMoves=(ctx.quiescenceThreatMoves||0)+1;
@@ -2633,39 +2632,74 @@ function newlyCreatedPins(before,after,side) {
 // Count high-value enemy pieces that are attacked by us and rely on one
 // specific enemy defender. Attacking that defender creates a deflection
 // candidate: moving it can expose the queen/rook/minor it was protecting.
-function deflectionTargets(before,after,side) {
-  const foe=enemy(side), enemySquares=[], ownSquares=[];
+// Reused scratch storage avoids allocating enemy/own square arrays, attack
+// maps, and a Set at every search node. The helper is synchronous and does not
+// call back into deflection analysis, so one worker can safely reuse this set.
+const DEFLECTION_SCRATCH={
+  enemySquares:new Uint8Array(128),ownSquares:new Uint8Array(128),
+  supportCount:new Uint8Array(128),attackedByUs:new Uint8Array(128),
+  exposed:new Uint8Array(128),exposedSquares:new Uint8Array(128)
+};
+function scanDeflectionTargets(before,after,side,collectTargets) {
+  const foe=enemy(side),scratch=DEFLECTION_SCRATCH;
+  const enemySquares=scratch.enemySquares,ownSquares=scratch.ownSquares;
+  let enemyCount=0,ownCount=0;
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     const pc=after.board[sq];
     if(pc==='.')continue;
-    if(colorOf(pc)===foe)enemySquares.push(sq);
-    else ownSquares.push(sq);
+    if(colorOf(pc)===foe)enemySquares[enemyCount++]=sq;
+    else ownSquares[ownCount++]=sq;
   }
-  // Build attack/support maps once. Re-scanning all 128 squares for every
-  // defender-target pair made the first draft needlessly expensive in search.
-  const supportCount=new Uint8Array(128), attackedByUs=new Uint8Array(128);
-  for(const from of ownSquares) for(const target of enemySquares)
-    if(pieceAttacksSquare(after.board,from,target,after.board[from]))attackedByUs[target]=1;
-  for(const from of enemySquares) for(const target of enemySquares)
-    if(from!==target&&pieceAttacksSquare(after.board,from,target,after.board[from]))
-      supportCount[target]++;
-  const exposed=new Set();
-  for(const defender of enemySquares) {
+  const supportCount=scratch.supportCount,attackedByUs=scratch.attackedByUs;
+  const exposed=scratch.exposed,exposedSquares=scratch.exposedSquares;
+  supportCount.fill(0);attackedByUs.fill(0);exposed.fill(0);
+  // Build attack/support maps once per position. Fixed typed-array scratch
+  // buffers replace short-lived dynamic arrays and Set instances.
+  for(let i=0;i<ownCount;i++) {
+    const from=ownSquares[i],piece=after.board[from];
+    for(let j=0;j<enemyCount;j++) {
+      const target=enemySquares[j];
+      if(pieceAttacksSquare(after.board,from,target,piece))attackedByUs[target]=1;
+    }
+  }
+  for(let i=0;i<enemyCount;i++) {
+    const from=enemySquares[i],piece=after.board[from];
+    for(let j=0;j<enemyCount;j++) {
+      const target=enemySquares[j];
+      if(from!==target&&pieceAttacksSquare(after.board,from,target,piece))supportCount[target]++;
+    }
+  }
+  let exposedCount=0;
+  for(let i=0;i<enemyCount;i++) {
+    const defender=enemySquares[i];
     if(attacked(before,defender,side)||!attackedByUs[defender])continue;
     const defenderPiece=after.board[defender];
-    for(const target of enemySquares) {
-      const victim=after.board[target];
+    for(let j=0;j<enemyCount;j++) {
+      const target=enemySquares[j],victim=after.board[target];
       if(target===defender||VALUES[victim.toLowerCase()]<300||supportCount[target]!==1||
          !attackedByUs[target]||
          !pieceAttacksSquare(after.board,defender,target,defenderPiece))continue;
-      exposed.add(target);
+      if(!exposed[target]){
+        exposed[target]=1;
+        if(collectTargets)exposedSquares[exposedCount]=target;
+        exposedCount++;
+      }
     }
   }
-  return [...exposed];
+  if(!collectTargets)return exposedCount;
+  const targets=new Array(exposedCount);
+  for(let i=0;i<exposedCount;i++)targets[i]=exposedSquares[i];
+  return targets;
+}
+function deflectionTargets(before,after,side) {
+  return scanDeflectionTargets(before,after,side,true);
+}
+function countDeflectionTargets(before,after,side) {
+  return scanDeflectionTargets(before,after,side,false);
 }
 function deflectionThreatBonus(before,after,side) {
-  const count=deflectionTargets(before,after,side).length;
+  const count=countDeflectionTargets(before,after,side);
   return count>=2?24000:count===1?12000:0;
 }
 // Material Advantage Strategy (MAS) is a move-ordering preference, not

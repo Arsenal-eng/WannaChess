@@ -1,5 +1,5 @@
-import { BLACK_OPENING_LINES } from './black-openings.js';
-import { WGE_TRAINED_PARAMS } from './wge-trained-params.js';
+import { BLACK_OPENING_LINES } from '../black-openings.js';
+import { WGE_TRAINED_PARAMS } from '../wge-trained-params.js';
 /*
  * WannaChess Gambit Engine (WGE) - independent classical chess core
  * Original implementation; no Stockfish source or NNUE weights used.

@@ -60,12 +60,30 @@ jobs:
         run: node engine/stockfish-bridge-tests.js
       - name: Test move-review worker defensive report mapping
         run: node engine/wge-worker-tests.js
+      - name: Test interruptible background pondering
+        run: node engine/pondering-tests.js
       - name: Test tactical curriculum exam accounting
         run: node engine/training-curriculum-tests.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
+      - name: Test search hot-path equivalence and benchmark
+        run: node engine/search-hot-path-tests.js
+      - name: Upload search hot-path benchmark
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: search-hot-path-benchmark-${{ github.run_number }}
+          path: engine/training/search-hot-path-benchmark.json
+          if-no-files-found: warn
       - name: Test persistent transposition table reuse
         run: node engine/persistent-tt-tests.js
+      - name: Upload persistent TT test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: persistent-tt-test-report-${{ github.run_number }}
+          path: engine/training/persistent-tt-test-report.json
+          if-no-files-found: warn
       - name: Run bounded search benchmark (normal mode, 8 positions)
         run: node engine/benchmark.js --depth 4 --time-ms 2500 --nodes 400000
       - name: Upload normal-mode benchmark
