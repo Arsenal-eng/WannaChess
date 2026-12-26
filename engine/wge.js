@@ -156,11 +156,11 @@ function make(p,m) {
   n.full=p.full+(c==='b'?1:0); n.turn=enemy(c);
   return n;
 }
-function legal(p) {
-  // Legal-move filtering only needs the board occupancy and the moving side's
-  // king safety. Avoid cloning the full position for every pseudo-legal move:
-  // temporarily apply the move to the board, test check, then restore exactly.
-  const moves=pseudo(p), board=p.board, side=p.turn, foe=enemy(side), result=[];
+function legalFromPseudo(p,moves) {
+  // Apply each candidate temporarily and test king safety without cloning
+  // the complete position. The caller may pass all pseudo-legal moves or a
+  // narrowly filtered tactical subset (for example, captures on one square).
+  const board=p.board, side=p.turn, foe=enemy(side), result=[];
   for(const move of moves) {
     const moving=board[move.from], captured=board[move.to];
     const epSquare=move.flags==='ep'?move.to+(side==='w'?16:-16):-1;
@@ -181,7 +181,6 @@ function legal(p) {
     }
     const king=moving.toLowerCase()==='k'?move.to:kingSquare(p,side);
     const safe=king<0||!attacked(p,king,foe);
-    // Restore in reverse order, including en-passant and castling rook squares.
     if(rookFrom>=0) {
       board[rookTo]='.';
       board[rookFrom]=rookPiece;
@@ -192,6 +191,13 @@ function legal(p) {
     if(safe)result.push(move);
   }
   return result;
+}
+function legal(p) { return legalFromPseudo(p,pseudo(p)); }
+function legalCapturesToSquare(p,target) {
+  if(!inside(target))return [];
+  // Tactical extensions only need captures landing on this square. Generate
+  // captures directly instead of generating every quiet legal move first.
+  return legalFromPseudo(p,pseudo(p,true).filter(move=>move.to===target));
 }
 function uci(m) { return sqName(m.from)+sqName(m.to)+(m.promo||''); }
 function insufficientMaterial(p) {
@@ -1567,7 +1573,18 @@ function cctExposurePenalty(before,after,side) {
   return Math.min(30000,penalty);
 }
 function defensiveCounterThreats(p,side=p.turn) {
-  const foe=enemy(side), threats=[];
+  const foe=enemy(side), threats=[], enemyMajorTargets=[];
+  // Only enemy rooks and queens can qualify as counter-threat targets.
+  // Build this short list once instead of rescanning all 64 board squares
+  // for every pressured friendly major piece.
+  for(let target=0;target<128;target++) {
+    if(!inside(target)){target+=7;continue;}
+    const victim=p.board[target];
+    if(victim!=='.'&&colorOf(victim)===foe&&
+       (victim.toLowerCase()==='r'||victim.toLowerCase()==='q'))
+      enemyMajorTargets.push({square:target,piece:victim.toLowerCase()});
+  }
+  if(!enemyMajorTargets.length)return threats;
   for(let from=0;from<128;from++) {
     if(!inside(from)){from+=7;continue;}
     const pc=p.board[from];
@@ -1575,14 +1592,10 @@ function defensiveCounterThreats(p,side=p.turn) {
     const type=pc.toLowerCase(), value=VALUES[type]||0;
     if(value<300||!attacked(p,from,foe))continue;
     const pressureSource=leastAttacker(p.board,from,foe);
-    for(let target=0;target<128;target++) {
-      if(!inside(target)){target+=7;continue;}
-      const victim=p.board[target];
-      if(victim==='.'||colorOf(victim)!==foe)continue;
-      const targetType=victim.toLowerCase(), targetValue=VALUES[targetType]||0;
-      if(targetValue<500||!pieceAttacksSquare(p.board,from,target,pc))continue;
+    for(const target of enemyMajorTargets) {
+      if(!pieceAttacksSquare(p.board,from,target.square,pc))continue;
       threats.push({defender:sqName(from),piece:type,pressureSource:pressureSource>=0?sqName(pressureSource):null,
-        target:sqName(target),targetPiece:targetType,targetDefended:attacked(p,target,foe)});
+        target:sqName(target.square),targetPiece:target.piece,targetDefended:attacked(p,target.square,foe)});
     }
   }
   return threats;
@@ -2979,10 +2992,8 @@ function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
 function legalCaptureGainOnSquare(p,target) {
   if(!inside(target)||p.board[target]==='.'||!attacked(p,target,p.turn))return 0;
   let best=0;
-  for(const reply of legal(p)) {
-    if(reply.to!==target)continue;
+  for(const reply of legalCapturesToSquare(p,target))
     best=Math.max(best,legalStaticExchangeGreedy(p,reply));
-  }
   return best;
 }
 function tacticalExposureExtension(p,move,child,depth,budget) {
@@ -3003,10 +3014,9 @@ function captureRecaptureExtension(p,move,child,depth,budget) {
   // Extend only when the opponent has a legal recapture on the capture
   // square. One extra ply lets the search see that reply instead of ending
   // immediately after the first capture.
-  for(const reply of legal(child)) {
-    if(reply.to===move.to)
-      return {square:sqName(move.to),reply:uci(reply),extraPlies:1};
-  }
+  const recaptures=legalCapturesToSquare(child,move.to);
+  if(recaptures.length)
+    return {square:sqName(move.to),reply:uci(recaptures[0]),extraPlies:1};
   return null;
 }
 function search(p,depth,alpha,beta,tt,ctx,ply=0,pvNode=true,allowNull=true,extensionBudget=1,checkExtensionBudget=1) {
