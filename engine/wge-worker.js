@@ -1,5 +1,9 @@
 import { WGE } from './wge.js';
 
+// One bounded search table per worker. All WGE tasks handled by this worker
+// can reuse compatible transpositions instead of starting with an empty map.
+const workerTranspositionTable=new Map();
+
 // analyzeDefensiveIntegrity returns reports under "white" and "black";
 // search/game state uses "w" and "b". Keep this translation in one place so
 // move-review diagnostics cannot silently read an undefined property.
@@ -113,11 +117,11 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     };
     const limits=tiers[0]||{depth:Math.max(2,Number(options.depth)||4),maxDepth:Math.max(2,Number(options.depth)||4),
       maxNodes:Infinity,timeMs:Infinity};
-    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,disableStrategicVariety:true,history,
+    best=WGE.bestMove(beforeFen,{...limits,transpositionTable:workerTranspositionTable,useBook:false,fastMode:false,disableStrategicVariety:true,history,
       onProgress:p=>reportProgress('best',p),
       onDepthComplete:snapshot=>{bestByDepth.set(snapshot.depth,snapshot);emitMatchedDepth(snapshot.depth);}
     });
-    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,disableStrategicVariety:true,history,searchMoves:[uci],
+    played=WGE.bestMove(beforeFen,{...limits,transpositionTable:workerTranspositionTable,useBook:false,fastMode:false,disableStrategicVariety:true,history,searchMoves:[uci],
       onProgress:p=>reportProgress('played',p),
       onDepthComplete:snapshot=>{playedByDepth.set(snapshot.depth,snapshot);emitMatchedDepth(snapshot.depth);}
     });
@@ -177,7 +181,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
       const evaluateNextDepth=()=>{
         const result=WGE.bestMove(fen,{
           depth,maxDepth:depth,maxNodes:Infinity,timeMs:Infinity,
-          useBook:false,fastMode:false
+          transpositionTable:workerTranspositionTable,useBook:false,fastMode:false
         });
         const blackAdvantage=sideToMove==='b'?result.score:-result.score;
         self.postMessage({type:'positionEvaluation',result:{
@@ -218,7 +222,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
             const move=moves[index];
             try {
               const result=analyzeMove(move.beforeFen,move.afterFen,move.uci,
-                {...options,depth:targetDepth,timeMs:1300,
+                {...options,depth:targetDepth,timeMs:1300,transpositionTable:workerTranspositionTable,
                   onProgress:progress=>self.postMessage({type:'analysisProgress',index,round,targetDepth,...progress})});
               self.postMessage({type:'analysis',index,round,targetDepth,result});
             } catch(error) {
@@ -236,6 +240,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
     }
     const result = WGE.bestMove(data.fen, {
       ...(data.options || {}),
+      transpositionTable:workerTranspositionTable,
       onProgress: progress => self.postMessage({ type: 'progress', ...progress })
     });
     self.postMessage({ type: 'done', result });
