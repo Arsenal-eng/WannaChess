@@ -64,14 +64,14 @@ jobs:
         run: node engine/training-curriculum-tests.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
-      - name: Test king-square cache equivalence and benchmark
-        run: node engine/king-square-cache-tests.js
+      - name: Test search hot-path equivalence and benchmark
+        run: node engine/search-hot-path-tests.js
       - name: Upload king-square cache benchmark
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: king-square-cache-benchmark-${{ github.run_number }}
-          path: engine/training/king-square-cache-benchmark.json
+          name: search-hot-path-benchmark-${{ github.run_number }}
+          path: engine/training/search-hot-path-benchmark.json
           if-no-files-found: warn
       - name: Test persistent transposition table reuse
         run: node engine/persistent-tt-tests.js
