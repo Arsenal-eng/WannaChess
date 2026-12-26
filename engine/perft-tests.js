@@ -1832,6 +1832,22 @@ export function runTrainingTerminalStatusTests(engine = WGE) {
   return { passed: true, checks: cases.map(([name]) => name) };
 }
 
+export function runQuiescenceEarlyCutoffTests(engine=WGE) {
+  const checkmate='7k/6Q1/6K1/8/8/8/8/8 b - - 0 1';
+  const stalemate='7k/5Q2/6K1/8/8/8/8/8 b - - 0 1';
+  const mateInOne='7k/5Q2/5K2/8/8/8/8/8 w - - 0 1';
+  const mate=engine.analyzeQuiescence(checkmate);
+  const stale=engine.analyzeQuiescence(stalemate);
+  const cutoff=engine.analyzeQuiescence(mateInOne,-Infinity,-10000);
+  const cases=[
+    ['quiescence recognizes checkmate before draw/stand-pat handling',mate.score===-30000],
+    ['quiescence recognizes stalemate without a full candidate list',stale.score===0],
+    ['stand-pat cutoff still detects a legal immediate mate',cutoff.score>29000]
+  ];
+  for(const [name,passed] of cases)requireTest(passed,name);
+  return {passed:true,checks:cases.map(([name])=>name),samples:{mate,stalemate:stale,mateInOne:cutoff}};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     damianoDefenseTrap: runDamianoDefenseTrapTests(engine),
@@ -1858,6 +1874,7 @@ export function runAllWGETests(engine = WGE) {
     zwischenzugQuiescence: runZwischenzugQuiescenceTests(engine),
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     quietDefensiveEvasionQuiescence: runQuietDefensiveEvasionQuiescenceTests(engine),
+    quiescenceEarlyCutoffs: runQuiescenceEarlyCutoffTests(engine),
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
