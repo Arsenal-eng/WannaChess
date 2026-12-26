@@ -57,7 +57,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 #promotion{display:none;position:fixed;inset:0;background:#0009;place-items:center;padding:20px}
 #promotion .dialog{background:var(--panel);padding:20px;border-radius:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .promo{font-size:34px;width:58px;height:58px}
-@media(max-width:720px){main{grid-template-columns:1fr;margin:8px auto;padding:10px}.board-wrap{margin:auto}aside{max-width:620px;width:100%;margin:auto}}
+.review-live{margin:10px 0;padding:10px;background:#151b22;border:1px solid #394452;border-radius:8px}.review-live-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px;font-size:12px}.review-live-head span{color:#d7a84b}.review-live-board{width:min(100%,260px);margin:0 auto 8px;display:grid;grid-template-columns:repeat(8,1fr);border:4px solid #394452;border-radius:5px;overflow:hidden}.review-live-square{aspect-ratio:1;display:grid;place-items:center;position:relative;font-size:clamp(17px,5vw,29px);line-height:1}.review-live-square.light{background:#eee3cf}.review-live-square.dark{background:#8c674b}.review-live-square.last{box-shadow:inset 0 0 0 3px #e6bd4c}.review-live-square .piece{width:88%;height:88%;display:grid;place-items:center}.review-live-square .piece svg{width:100%;height:100%}.review-move-count{display:inline-block;margin-left:4px;color:#aab4c0;font-size:10px}.review-move-active{color:#f3c45f;font-weight:800}.review-move-done{color:#75d69b}@media(max-width:720px){main{grid-template-columns:1fr;margin:8px auto;padding:10px}.board-wrap{margin:auto}aside{max-width:620px;width:100%;margin:auto}}
 </style>
 <!-- Fog-of-war cleanup: renderer has no fog dependencies. -->
 </head>
@@ -79,7 +79,7 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 <button class="control" id="flip">Перевернуть доску</button>
 <label class="note toggle"><input type="checkbox" id="invertbymove"> invertbymove</label>
 </div>
-<h3>Ходы</h3><div id="moves">Пока ходов нет.</div><h3>WGE Arena · движок против движка</h3>
+<h3>Ходы</h3><div id="moves">Пока ходов нет.</div><section id="wgeReviewLive" class="review-live"><div class="review-live-head"><strong>Разбор Weytzeug</strong><span id="reviewLiveStatus">Ожидание анализа</span></div><div id="reviewLiveBoard" class="review-live-board" aria-label="Позиция анализируемого хода"></div><div id="reviewLiveInfo" class="note">Включи «Анализ по мнению WGE», чтобы видеть расчёт.</div></section><h3>WGE Arena · движок против движка</h3>
 <label class="note">Чёрные: <select id="arenaOpponent" class="control"><option value="wge">WGE vs WGE</option><option value="old-new">Weytzeug v0.5 vs v0.6</option><option value="stockfish">WGE vs Stockfish 19 Lite · WASM</option></select></label>
 <div class="controls"><button class="control" id="arenaStart">▶ Начать бой</button><button class="control" id="arenaPause" disabled>Ⅱ Пауза</button><button class="control" id="arenaReset">↻ Сброс</button><button class="control" id="arenaPgn" disabled>Копировать PGN</button></div>
 <div class="note" id="arenaStats">Белые: WGE · чёрные: WGE. Глубина поиска: 4.</div>
@@ -661,7 +661,7 @@ function wgeGameQualitySummary(){
    }
  }
 
- function render(){const claimButton=document.getElementById('claimDraw');if(claimButton){const claimCount=history.filter(p=>poskey(p)===poskey(game)).length;claimButton.hidden=variant()!=='classic'||!!game._claimedDraw||claimCount>=5||game.half>=150||!legal(game).length||insufficient(game)||!(claimCount>=3||game.half>=100);}updateBoardAnalytics();boardEl.innerHTML='';const pocketEl=document.getElementById('pockets');pocketEl.innerHTML='';if(isCrazy()){const names=['q','r','b','n','p'];for(let c=0;c<2;c++){if(c!==(game.t===1?0:1))continue;const label=document.createElement('span');label.className='note';label.textContent=c===0?'Резерв белых: ':'Резерв чёрных: ';pocketEl.appendChild(label);for(const q of names){const count=(game.pockets[c]||[]).filter(x=>x===q).length;if(count){const btn=document.createElement('button');btn.className='control';btn.textContent=q.toUpperCase()+' ×'+count;btn.onclick=()=>{selectedPocket=q;selected=null;targets=legal(game).filter(m=>m[0]===-1&&m[2]===q).map(m=>sq(m[1]));render();};pocketEl.appendChild(btn);}}}}const size=isCustom7()?7:8;boardEl.style.gridTemplateColumns=`repeat(${size},1fr)`;let rows=flipped?(isCustom7()?'1234567':'12345678'):(isCustom7()?'7654321':'87654321'),cols=flipped?(isCustom7()?'gfedcba':'hgfedcba'):(isCustom7()?'abcdefg':'abcdefgh');let last=history.length>1?history[history.length-1]:null,lastMove=last&&last._move;for(let r=0;r<size;r++)for(let c=0;c<size;c++){let s=cols[c]+rows[r],i=idx(s),p=game.b[i],el=document.createElement('button');el.className='square '+((('abcdefgh'.indexOf(s[0])+Number(s[1]))%2===0)?'light':'dark');if(selected===s)el.classList.add('selected');if(lastMove&&(lastMove.from===s||lastMove.to===s))el.classList.add('last');if(targets.includes(s))el.classList.add(p!=='.'?'capture':'target');if(isDuck()&&game.duck===i){let dk=document.createElement('span');dk.className='piece';dk.textContent='🦆';el.appendChild(dk);}if(p!=='.'){let sp=document.createElement('span');sp.className='piece '+(side(p)===1?'white':'black');sp.innerHTML=pieceSvg(p);const review=game._wgePieceReviews&&game._wgePieceReviews[s];if(review&&(review.expiresAtPly==null||history.length-1<=review.expiresAtPly)){const tip=review.label+' · '+review.detail;sp.title=tip;const mark=document.createElement('span');mark.className='piece-review '+review.kind;mark.textContent=review.glyph;mark.setAttribute('aria-label',tip);mark.title=tip;sp.appendChild(mark);}el.appendChild(sp);}if(c===0){let co=document.createElement('span');co.className='coord';co.textContent=rows[r];el.appendChild(co);}if(r===7){let co=document.createElement('span');co.className='coord';co.style.cssText='left:auto;right:4px;top:auto;bottom:2px';co.textContent=cols[c];el.appendChild(co);}el.onclick=()=>click(s);boardEl.appendChild(el);}renderBestMoveArrows();ensureBestMovesAnalysis();statusEl.textContent=(wgeThinking?'WGE думает…':status())+(wgeAnalysisText?'\n'+wgeAnalysisText:'')+(wgeReviewEl.checked?wgeGameQualitySummary():'');let sans=history.slice(1).map(x=>x._san);if(!sans.length)movesEl.textContent='Пока ходов нет.';else{let z='';for(let i=0;i<sans.length;i+=2){const whiteState=history[i+1],blackState=history[i+2];const sticker=state=>state&&state._wgeReview?'<span class="wge-sticker '+state._wgeReview.kind+'" title="'+state._wgeReview.detail+'">'+state._wgeReview.label+'</span>':'';z+=(i/2+1)+'. '+sans[i]+sticker(whiteState)+(sans[i+1]?'   '+sans[i+1]+sticker(blackState):'')+'\n';}movesEl.innerHTML=z;movesEl.scrollTop=movesEl.scrollHeight;}document.getElementById('undo').disabled=history.length===1;}
+ function render(){const claimButton=document.getElementById('claimDraw');if(claimButton){const claimCount=history.filter(p=>poskey(p)===poskey(game)).length;claimButton.hidden=variant()!=='classic'||!!game._claimedDraw||claimCount>=5||game.half>=150||!legal(game).length||insufficient(game)||!(claimCount>=3||game.half>=100);}updateBoardAnalytics();boardEl.innerHTML='';const pocketEl=document.getElementById('pockets');pocketEl.innerHTML='';if(isCrazy()){const names=['q','r','b','n','p'];for(let c=0;c<2;c++){if(c!==(game.t===1?0:1))continue;const label=document.createElement('span');label.className='note';label.textContent=c===0?'Резерв белых: ':'Резерв чёрных: ';pocketEl.appendChild(label);for(const q of names){const count=(game.pockets[c]||[]).filter(x=>x===q).length;if(count){const btn=document.createElement('button');btn.className='control';btn.textContent=q.toUpperCase()+' ×'+count;btn.onclick=()=>{selectedPocket=q;selected=null;targets=legal(game).filter(m=>m[0]===-1&&m[2]===q).map(m=>sq(m[1]));render();};pocketEl.appendChild(btn);}}}}const size=isCustom7()?7:8;boardEl.style.gridTemplateColumns=`repeat(${size},1fr)`;let rows=flipped?(isCustom7()?'1234567':'12345678'):(isCustom7()?'7654321':'87654321'),cols=flipped?(isCustom7()?'gfedcba':'hgfedcba'):(isCustom7()?'abcdefg':'abcdefgh');let last=history.length>1?history[history.length-1]:null,lastMove=last&&last._move;for(let r=0;r<size;r++)for(let c=0;c<size;c++){let s=cols[c]+rows[r],i=idx(s),p=game.b[i],el=document.createElement('button');el.className='square '+((('abcdefgh'.indexOf(s[0])+Number(s[1]))%2===0)?'light':'dark');if(selected===s)el.classList.add('selected');if(lastMove&&(lastMove.from===s||lastMove.to===s))el.classList.add('last');if(targets.includes(s))el.classList.add(p!=='.'?'capture':'target');if(isDuck()&&game.duck===i){let dk=document.createElement('span');dk.className='piece';dk.textContent='🦆';el.appendChild(dk);}if(p!=='.'){let sp=document.createElement('span');sp.className='piece '+(side(p)===1?'white':'black');sp.innerHTML=pieceSvg(p);const review=game._wgePieceReviews&&game._wgePieceReviews[s];if(review&&(review.expiresAtPly==null||history.length-1<=review.expiresAtPly)){const tip=review.label+' · '+review.detail;sp.title=tip;const mark=document.createElement('span');mark.className='piece-review '+review.kind;mark.textContent=review.glyph;mark.setAttribute('aria-label',tip);mark.title=tip;sp.appendChild(mark);}el.appendChild(sp);}if(c===0){let co=document.createElement('span');co.className='coord';co.textContent=rows[r];el.appendChild(co);}if(r===7){let co=document.createElement('span');co.className='coord';co.style.cssText='left:auto;right:4px;top:auto;bottom:2px';co.textContent=cols[c];el.appendChild(co);}el.onclick=()=>click(s);boardEl.appendChild(el);}renderBestMoveArrows();ensureBestMovesAnalysis();statusEl.textContent=(wgeThinking?'WGE думает…':status())+(wgeAnalysisText?'\n'+wgeAnalysisText:'')+(wgeReviewEl.checked?wgeGameQualitySummary():'');let sans=history.slice(1).map(x=>x._san);if(!sans.length)movesEl.textContent='Пока ходов нет.';else{let z='';for(let i=0;i<sans.length;i+=2){const whiteState=history[i+1],blackState=history[i+2];const sticker=state=>state&&state._wgeReview?'<span class="wge-sticker '+state._wgeReview.kind+'" title="'+state._wgeReview.detail+'">'+state._wgeReview.label+'</span>':'';const count=state=>{const p=state&&state._wgeReviewProgress||{};return '<span class="review-move-count '+(p.active?'review-move-active':p.done?'review-move-done':'')+'"> · '+Number(p.totalNodes||0).toLocaleString('ru-RU')+' узлов</span>';};z+=(i/2+1)+'. '+sans[i]+sticker(whiteState)+count(whiteState)+(sans[i+1]?'   '+sans[i+1]+sticker(blackState)+count(blackState):'')+'\n';}movesEl.innerHTML=z;movesEl.scrollTop=movesEl.scrollHeight;}document.getElementById('undo').disabled=history.length===1;}
 
 function stopBestMovesAnalysis(){
   bestMovesToken++;
@@ -742,6 +742,21 @@ function cancelWgeReviewQueue(){
   if(wgeReviewAbort)wgeReviewAbort();
   else if(wgeReviewWorker){wgeReviewWorker.terminate();wgeReviewWorker=null;}
 }
+function renderReviewLiveBoard(state){
+  const board=document.getElementById('reviewLiveBoard');if(!board)return;board.innerHTML='';
+  if(!state||!Array.isArray(state.b))return;const last=state._move;
+  for(let r=0;r<8;r++)for(let f=0;f<8;f++){
+    const square=document.createElement('div'),name='abcdefgh'[f]+(8-r),piece=state.b[r*16+f];
+    square.className='review-live-square '+(((f+(8-r))%2===0)?'light':'dark');
+    if(last&&(last.from===name||last.to===name))square.classList.add('last');
+    if(piece&&piece!=='.'){const holder=document.createElement('span');holder.className='piece '+(side(piece)===1?'white':'black');holder.innerHTML=pieceSvg(piece);square.appendChild(holder);}
+    board.appendChild(square);
+  }
+}
+function renderReviewMoveCounts(){
+  const nodes=document.querySelectorAll('#moves .review-move-count');
+  history.slice(1).forEach((state,i)=>{const count=nodes[i];if(!count)return;const p=state._wgeReviewProgress||{};count.textContent=' · '+Number(p.totalNodes||0).toLocaleString('ru-RU')+' узлов';count.classList.toggle('review-move-active',p.active===true);count.classList.toggle('review-move-done',p.done===true);});
+}
 async function drainWgeReviewQueue(){
   if(wgeReviewRunning||wgeThinking||!wgeReviewEl.checked)return;
   const job=wgeReviewJobs.shift();
@@ -752,6 +767,11 @@ async function drainWgeReviewQueue(){
     queueMicrotask(drainWgeReviewQueue);return;
   }
   wgeReviewRunning=true;
+  job.state._wgeReviewProgress={bestNodes:0,playedNodes:0,totalNodes:0,active:true,done:false};
+  renderReviewLiveBoard(job.state);
+  document.getElementById('reviewLiveStatus').textContent='Подготовка поиска';
+  document.getElementById('reviewLiveInfo').textContent='Ход '+Math.ceil(history.indexOf(job.state)/2)+' · запускается расчёт…';
+  renderReviewMoveCounts();
   let worker=null;
   try{
     worker=new Worker('./engine/wge-worker.js',{type:'module'});
@@ -759,7 +779,18 @@ async function drainWgeReviewQueue(){
     const result=await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Тайм-аут анализа'));},60000);
       wgeReviewAbort=()=>{clearTimeout(timeout);worker.terminate();reject(new Error('Анализ приостановлен ради хода WGE'));};
-      worker.onmessage=event=>{const data=event.data||{};clearTimeout(timeout);wgeReviewAbort=null;if(data.error)reject(new Error(data.error));else resolve(data.result);};
+      worker.onmessage=event=>{
+        const data=event.data||{};
+        if(data.type==='analysisProgress'){
+          const progress=job.state._wgeReviewProgress||(job.state._wgeReviewProgress={bestNodes:0,playedNodes:0,totalNodes:0,active:true,done:false});
+          if(data.stage==='best')progress.bestNodes=data.nodes||0;else if(data.stage==='played')progress.playedNodes=data.nodes||0;
+          progress.totalNodes=progress.bestNodes+progress.playedNodes;progress.depth=data.depth||0;progress.stage=data.stage;
+          document.getElementById('reviewLiveStatus').textContent=(data.stage==='best'?'Поиск лучшего хода':'Проверка сыгранного хода')+' · глубина '+(data.depth||0);
+          document.getElementById('reviewLiveInfo').textContent='Узлов всего: '+progress.totalNodes.toLocaleString('ru-RU')+' · лучший вариант: '+progress.bestNodes.toLocaleString('ru-RU')+' · сыгранный ход: '+progress.playedNodes.toLocaleString('ru-RU');
+          renderReviewMoveCounts();return;
+        }
+        clearTimeout(timeout);wgeReviewAbort=null;if(data.error)reject(new Error(data.error));else if(data.type==='analysis')resolve(data.result);
+      };
       worker.onerror=event=>{clearTimeout(timeout);wgeReviewAbort=null;reject(new Error(event.message||'Ошибка анализа'));};
       const historyFens=job.historyFens;
       worker.postMessage({kind:'analyzeMove',beforeFen:job.beforeFen,afterFen:job.afterFen,uci:job.uci,
@@ -773,6 +804,13 @@ async function drainWgeReviewQueue(){
       mistake:'!',blunder:'×',provisional:'≈'};
     job.state._wgeReview={kind:result.kind,label:labels[result.kind]||'Предварительно',detail,
       lossCp:result.lossCp,theoryName:result.theoryName};
+    const finalProgress=job.state._wgeReviewProgress||(job.state._wgeReviewProgress={bestNodes:0,playedNodes:0,totalNodes:0});
+    finalProgress.done=true;finalProgress.active=false;
+    finalProgress.bestNodes=Number(result.nodesBefore)||finalProgress.bestNodes||0;finalProgress.playedNodes=Number(result.nodesAfter)||finalProgress.playedNodes||0;
+    finalProgress.totalNodes=finalProgress.bestNodes+finalProgress.playedNodes;
+    document.getElementById('reviewLiveStatus').textContent='Готово · '+(result.depth?'глубина '+result.depth:'теория');
+    document.getElementById('reviewLiveInfo').textContent='Ход '+Math.ceil(history.indexOf(job.state)/2)+' · всего просчитано '+finalProgress.totalNodes.toLocaleString('ru-RU')+' узлов. '+detail;
+    renderReviewMoveCounts();
     const markedSquare=job.state._move&&job.state._move.to;
     job.state._wgePieceReviews={...(job.state._wgePieceReviews||{})};
     if(markedSquare){
