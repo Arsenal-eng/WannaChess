@@ -83,7 +83,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   // requested completed depth; the UI terminates this worker on the next ply.
   const tiers=reviewSearchTiers(options);
   const history=Array.isArray(options.history)?options.history:[];
-  let best=null, played=null, tierUsed=0;
+  let best=null, played=null, tierUsed=1;
   const progressTotals={best:0,played:0},lastProgressNodes={best:0,played:0};
   const reportProgress=(stage,progress={})=>{
     if(typeof options.onProgress!=='function')return;
@@ -93,31 +93,34 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     options.onProgress({stage,nodes:progressTotals[stage],
       totalNodes:progressTotals.best+progressTotals.played,depth:Number(progress.depth)||0});
   };
-  for(let tier=0;tier<tiers.length;tier++) {
-    tierUsed=tier+1;
-    const limits=tiers[tier];
-    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,
-      onProgress:p=>reportProgress('best',p)});
-    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci],
-      onProgress:p=>reportProgress('played',p)});
 
-    // Never compare scores from different completed depths. If either search
-    // stopped early, retry both at the same completed depth with the stronger
-    // budget; otherwise keep the result explicitly uncertain.
-    const commonDepth=Math.min(best.depth,played.depth);
-    if(commonDepth>=2 && best.depth!==played.depth) {
-      const matched={...limits,depth:commonDepth,maxDepth:commonDepth};
-      // Keep the result already completed at commonDepth. Re-search only the
-      // deeper side instead of repeating both expensive searches.
-      if(best.depth>commonDepth)
-        best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,
-          onProgress:p=>reportProgress('best',p)});
-      if(played.depth>commonDepth)
-        played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci],
-          onProgress:p=>reportProgress('played',p)});
-    }
-    if(best.depth>=limits.depth && best.depth===played.depth) break;
-    // If both searches only reached a shallow common depth, try the larger tier.
+  if(options._completedSearchPair) {
+    best=options._completedSearchPair.best;
+    played=options._completedSearchPair.played;
+  } else {
+    // Each candidate gets ONE native iterative-deepening search. WGE.bestMove
+    // already searches depth 1..N while retaining its transposition table;
+    // restarting analyzeMove at every depth discarded that work.
+    const bestByDepth=new Map(),playedByDepth=new Map();
+    const emitMatchedDepth=depth=>{
+      if(depth<2||!bestByDepth.has(depth)||!playedByDepth.has(depth))return;
+      const snapshot=analyzeMove(beforeFen,afterFen,uci,{
+        ...options,_cachedDiagnostics:diagnostics,_skipBrilliant:true,
+        _completedSearchPair:{best:bestByDepth.get(depth),played:playedByDepth.get(depth)}
+      });
+      if(typeof options.onDepthVerdict==='function')
+        options.onDepthVerdict(snapshot,depth);
+    };
+    const limits=tiers[0]||{depth:Math.max(2,Number(options.depth)||4),maxDepth:Math.max(2,Number(options.depth)||4),
+      maxNodes:Infinity,timeMs:Infinity};
+    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,
+      onProgress:p=>reportProgress('best',p),
+      onDepthComplete:snapshot=>{bestByDepth.set(snapshot.depth,snapshot);emitMatchedDepth(snapshot.depth);}
+    });
+    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci],
+      onProgress:p=>reportProgress('played',p),
+      onDepthComplete:snapshot=>{playedByDepth.set(snapshot.depth,snapshot);emitMatchedDepth(snapshot.depth);}
+    });
   }
   if(!best || !played || !best.depth || !played.depth)
     return provisional('поиск не набрал достаточную глубину для надёжной оценки.');
@@ -151,7 +154,7 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   if(newlyHanging.length)detail+=' DIS: ход оставляет под легальным ударом новые фигуры: '+newlyHanging.map(piece=>piece.piece.toUpperCase()+' на '+piece.square).join(', ')+'.';
   if(preliminaryCaptureProof)detail+=' Тактическое подтверждение: '+preliminaryCaptureProof.reply+' легально забирает '+preliminaryCaptureProof.piece.toUpperCase()+' на '+preliminaryCaptureProof.square+'.';
   detail+=' Глубина: '+best.depth+'/'+played.depth+'; уверенность: '+confidence+'; узлы: '+best.nodes+'/'+played.nodes+'.';
-  if(!isBest && lossCp<=15 && depth>=4) {
+  if(!options._skipBrilliant && !isBest && lossCp<=15 && depth>=4) {
     const sacrifice=WGE.analyzeSacrifice(beforeFen,uci,
       {depth:4,maxDepth:4,timeMs:Infinity,maxNodes:Infinity,useBook:false,fastMode:false,history});
     if(sacrifice && sacrifice.label==='brilliant-candidate' &&
