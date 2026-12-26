@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { WGE as BaselineWGE } from './snapshots/weytzeug-current-2026-12-26.js';
 import { WGE as CachedWGE } from './wge.js';
 
@@ -63,5 +64,7 @@ const report={
     note:'Compares the saved pre-optimization engine snapshot against the king-square cache. Exact move, score, completed depth, node count, legal moves, and perft must match. Timing is a local microbenchmark, not an Elo result.'
   }
 };
+await mkdir('./engine/training',{recursive:true});
+await writeFile('./engine/training/king-square-cache-benchmark.json',JSON.stringify(report,null,2));
 console.log(JSON.stringify(report,null,2));
 if(!report.summary.allEquivalent)process.exitCode=1;
