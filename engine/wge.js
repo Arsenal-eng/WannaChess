@@ -1268,7 +1268,7 @@ function resolvesExistingValuableThreat(before,after,move,side,beforeItems=[]) {
 function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   return withRepetitionGuard(p,ctx,()=>quiescenceNode(p,alpha,beta,ply,ctx,absolutePly));
 }
-function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
+function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) { // Speed Core v2 validation snapshot
   searchTick(ctx);
   const checked=inCheck(p);
   // Terminal positions take precedence over move-count draws.
