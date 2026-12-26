@@ -96,7 +96,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const tiers=reviewSearchTiers(options);
   const history=Array.isArray(options.history)?options.history:[];
   let best=null, played=null, tierUsed=0;
-  const reportProgress=(stage,progress={})=>{if(typeof options.onProgress==='function')options.onProgress({stage,nodes:Number(progress.nodes)||0,depth:Number(progress.depth)||0,seldepth:Number(progress.seldepth)||0,nps:Number(progress.nps)||0});};
+  const progressTotals={best:0,played:0},lastProgressNodes={best:0,played:0};
+  const reportProgress=(stage,progress={})=>{if(typeof options.onProgress!=='function')return;const nodes=Number(progress.nodes)||0;progressTotals[stage]+=nodes>=lastProgressNodes[stage]?nodes-lastProgressNodes[stage]:nodes;lastProgressNodes[stage]=nodes;options.onProgress({stage,nodes:progressTotals[stage],depth:Number(progress.depth)||0,seldepth:Number(progress.seldepth)||0,nps:Number(progress.nps)||0});};
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
     const limits=tiers[tier];
