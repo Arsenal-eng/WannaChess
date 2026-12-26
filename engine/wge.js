@@ -142,7 +142,17 @@ function attackersTo(p,sq,by) {
   }
   return found;
 }
-function kingSquare(p, c) { return p.board.findIndex(x => x === (c==='w'?'K':'k')); }
+function kingSquare(p, c) {
+  // Scan only the 64 playable 0x88 squares. Array.findIndex() visits all 128
+  // slots and invokes a callback for each one; this hot path is called
+  // repeatedly by move legality, check detection, and quiescence search.
+  const board=p.board, king=c==='w'?'K':'k';
+  for(let sq=0;sq<128;sq++) {
+    if(sq&0x88) { sq+=7; continue; }
+    if(board[sq]===king)return sq;
+  }
+  return -1;
+}
 function inCheck(p,c=p.turn) { const k=kingSquare(p,c); return k>=0 && attacked(p,k,enemy(c)); }
 
 function pseudo(p, capturesOnly=false) {
