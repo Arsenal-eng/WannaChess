@@ -3658,6 +3658,9 @@ function bestMove(fen=START_FEN, options={}) {
         break;
       }
       best=result.move; score=result.score; previousScore=score; completedDepth=d;
+      if(typeof options.onDepthComplete==='function') {
+        options.onDepthComplete({depth:d,move:uci(best),score,nodes:ctx.nodes});
+      }
       // Stop early only for a forced win by the side to move. A forced loss
       // at shallow depth is a reason to search deeper for a defensive resource,
       // not a reason to stop before checking whether the mate can be avoided.
@@ -3717,7 +3720,7 @@ function bestMove(fen=START_FEN, options={}) {
   let strategicVariety=null;
   const currentPhase=gamePhase(p).phase;
   if(best&&completedDepth>=2&&currentPhase>8&&!isOpeningPhase(p)&&
-     !inCheck(p)&&!options.searchMoves) {
+     !inCheck(p)&&!options.searchMoves&&!options.disableStrategicVariety) {
     const bestAudit=strategicPlanMoveAudit(p,make(p,best),best,ctx.openingMoveHistory);
     strategicVariety={move:uci(best),plan:bestAudit.plan,repeatCount:bestAudit.repeatCount,
       accepted:false,considered:0,marginCp:25,reason:'no-better-alternative'};
