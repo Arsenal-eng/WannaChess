@@ -15,12 +15,10 @@ const EVALUATION_PARAMETER_DEFAULTS = Object.freeze({
   tacticalSafety: 1, kingShelter: 1
 });
 let EVALUATION_PARAMETERS = normalizeEvaluationParameters(WGE_TRAINED_PARAMS);
-const ACTIVE_TRANSPOSITION_TABLES = new Set();
 function createTranspositionTable(maxEntries=50000) {
   const limit=Math.max(1000,Math.min(500000,Math.floor(Number(maxEntries)||50000)));
   const table={entries:new Map(),maxEntries:limit,generation:0,
     evaluationKey:evaluationParameterKey()};
-  ACTIVE_TRANSPOSITION_TABLES.add(table);
   return table;
 }
 function clearTranspositionTable(table) {
@@ -47,17 +45,9 @@ function evaluationParameterKey() {
     .map(key=>EVALUATION_PARAMETERS[key]).join(',');
 }
 function setEvaluationParameters(input={}) {
-  const next=normalizeEvaluationParameters(input);
-  const changed=Object.keys(EVALUATION_PARAMETER_DEFAULTS)
-    .some(key=>next[key]!==EVALUATION_PARAMETERS[key]);
-  EVALUATION_PARAMETERS=next;
-  if(changed) {
-    for(const table of ACTIVE_TRANSPOSITION_TABLES) {
-      table.entries.clear();
-      table.evaluationKey=evaluationParameterKey();
-      table.generation=0;
-    }
-  }
+  EVALUATION_PARAMETERS=normalizeEvaluationParameters(input);
+  // Persistent tables validate this fingerprint on their next use and clear
+  // themselves if evaluation semantics changed.
   return {...EVALUATION_PARAMETERS};
 }
 function getEvaluationParameters() { return {...EVALUATION_PARAMETERS}; }
@@ -1179,7 +1169,8 @@ function storeTT(tt,key,entry) {
     tt.delete(key);
   }
   tt.set(key,entry);
-  if(tt.size>TT_MAX_ENTRIES) tt.delete(tt.keys().next().value);
+  const maxEntries=Number.isFinite(tt.maxEntries)?tt.maxEntries:TT_MAX_ENTRIES;
+  if(tt.size>maxEntries) tt.delete(tt.keys().next().value);
 }
 function hasNullMoveMaterial(p) {
   let minors=0;
@@ -3774,6 +3765,7 @@ function bestMove(fen=START_FEN, options={}) {
     Number.isFinite(persistentTable.maxEntries);
   const tt=validPersistentTable?persistentTable.entries:new Map();
   if(validPersistentTable) {
+    tt.maxEntries=persistentTable.maxEntries;
     const currentEvaluationKey=evaluationParameterKey();
     if(persistentTable.evaluationKey!==currentEvaluationKey) {
       tt.clear();
