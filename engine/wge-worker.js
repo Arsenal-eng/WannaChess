@@ -113,11 +113,11 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     };
     const limits=tiers[0]||{depth:Math.max(2,Number(options.depth)||4),maxDepth:Math.max(2,Number(options.depth)||4),
       maxNodes:Infinity,timeMs:Infinity};
-    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,
+    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,disableStrategicVariety:true,history,
       onProgress:p=>reportProgress('best',p),
       onDepthComplete:snapshot=>{bestByDepth.set(snapshot.depth,snapshot);emitMatchedDepth(snapshot.depth);}
     });
-    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci],
+    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,disableStrategicVariety:true,history,searchMoves:[uci],
       onProgress:p=>reportProgress('played',p),
       onDepthComplete:snapshot=>{playedByDepth.set(snapshot.depth,snapshot);emitMatchedDepth(snapshot.depth);}
     });
