@@ -96,11 +96,12 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const tiers=reviewSearchTiers(options);
   const history=Array.isArray(options.history)?options.history:[];
   let best=null, played=null, tierUsed=0;
+  const reportProgress=(stage,progress={})=>{if(typeof options.onProgress==='function')options.onProgress({stage,nodes:Number(progress.nodes)||0,depth:Number(progress.depth)||0,seldepth:Number(progress.seldepth)||0,nps:Number(progress.nps)||0});};
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
     const limits=tiers[tier];
-    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history});
-    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci]});
+    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,onProgress:p=>reportProgress('best',p)});
+    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci],onProgress:p=>reportProgress('played',p)});
 
     // Never compare scores from different completed depths. If either search
     // stopped early, retry both at the same completed depth with the stronger
@@ -111,9 +112,9 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
       // Keep the result already completed at commonDepth. Re-search only the
       // deeper side instead of repeating both expensive searches.
       if(best.depth>commonDepth)
-        best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history});
+        best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,onProgress:p=>reportProgress('best',p)});
       if(played.depth>commonDepth)
-        played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci]});
+        played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci],onProgress:p=>reportProgress('played',p)});
     }
     if(best.depth>=limits.depth && best.depth===played.depth) break;
     // If both searches only reached a shallow common depth, try the larger tier.
@@ -206,7 +207,8 @@ if(typeof self!=='undefined')self.onmessage = event => {
       return;
     }
     if(data.kind==='analyzeMove') {
-      self.postMessage({type:'analysis',result:analyzeMove(data.beforeFen,data.afterFen,data.uci,data.options||{})});
+      const options={...(data.options||{}),onProgress:progress=>self.postMessage({type:'analysisProgress',...progress})};
+      self.postMessage({type:'analysis',result:analyzeMove(data.beforeFen,data.afterFen,data.uci,options)});
       return;
     }
     const result = WGE.bestMove(data.fen, {
