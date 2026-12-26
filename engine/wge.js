@@ -143,13 +143,21 @@ function attackersTo(p,sq,by) {
   return found;
 }
 function kingSquare(p, c) {
-  // Scan only the 64 playable 0x88 squares. Array.findIndex() visits all 128
-  // slots and invokes a callback for each one; this hot path is called
-  // repeatedly by move legality, check detection, and quiescence search.
+  // King locations are stable for most probes/search operations. Cache the
+  // square on each position object, but verify occupancy before trusting it:
+  // temporary board probes can move a king without updating this memo.
   const board=p.board, king=c==='w'?'K':'k';
+  const key=c==='w'?'whiteKingSquare':'blackKingSquare';
+  const cached=p[key];
+  if(Number.isInteger(cached)&&inside(cached)&&board[cached]===king)return cached;
+  // Scan only playable 0x88 squares. Cache misses are rare after the first
+  // lookup for a position; no callback or 128-slot Array.findIndex is needed.
   for(let sq=0;sq<128;sq++) {
     if(sq&0x88) { sq+=7; continue; }
-    if(board[sq]===king)return sq;
+    if(board[sq]===king) {
+      try { p[key]=sq; } catch { /* frozen external position: remain correct */ }
+      return sq;
+    }
   }
   return -1;
 }
