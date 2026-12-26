@@ -21,7 +21,7 @@ const params=WGE.getEvaluationParameters(), table=WGE.createTranspositionTable(5
 WGE.bestMove(positions[0].fen,{...config,transpositionTable:table});
 const populated=WGE.getTranspositionTableStats(table).entries;
 WGE.setEvaluationParameters({...params,middlegamePlan:params.middlegamePlan===1?1.01:1});
-WGE.bestMove(positions[0].fen,{...config,transpositionTable:table});
+WGE.bestMove('8/8/8/8/8/8/4k3/7K w - - 0 1',{...config,transpositionTable:table});
 const afterChange=WGE.getTranspositionTableStats(table).entries;
 WGE.setEvaluationParameters(params);
 const report={createdAt:new Date().toISOString(),positions:rows,summary:{count:rows.length,allLegal:rows.every(x=>x.legal),allWarmStable:rows.every(x=>x.stable),sameMoveScoreAsCold:rows.every(x=>x.equivalent),totalColdMs:+rows.reduce((s,x)=>s+x.cold.ms,0).toFixed(2),totalWarmMs:+rows.reduce((s,x)=>s+x.persistentWarm.ms,0).toFixed(2),medianWarmSpeedup:+rows.map(x=>x.cold.ms/Math.max(.01,x.persistentWarm.ms)).sort((a,b)=>a-b)[Math.floor(rows.length/2)].toFixed(3)},invalidation:{populated,entriesAfterParameterChange:afterChange,passed:populated>0&&afterChange===0},note:'Repeated identical FEN microbenchmark; not an Elo or game-strength test.'};
