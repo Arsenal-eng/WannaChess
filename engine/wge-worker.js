@@ -57,6 +57,10 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   // the two searches cannot agree on depth, the reviewer must still report
   // newly exposed pieces instead of hiding that information behind "unclear".
   const mover=beforeFen.split(' ')[1]==='b'?'b':'w';
+  // Report the pre-search safety audit too; otherwise the UI can sit on "…"
+  // while these expensive diagnostics run before the first search node.
+  if(typeof options.onProgress==='function')
+    options.onProgress({stage:'diagnostics',nodes:0,totalNodes:0,depth:0});
   const defenseBefore=WGE.analyzeDefensiveIntegrity(beforeFen);
   const defenseAfter=WGE.analyzeDefensiveIntegrity(afterFen);
   const sideReportKey=mover==='w'?'white':'black';
