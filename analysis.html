@@ -16,8 +16,17 @@ button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.row{displa
 #summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .metric{background:#151b22;border:1px solid #394452;border-radius:8px;padding:10px}.metric b{display:block;font-size:21px}
 #moves{display:flex;flex-direction:column;gap:5px;max-height:620px;overflow:auto}
-.move{display:grid;grid-template-columns:42px 1fr 1fr;gap:8px;align-items:center;background:#151b22;padding:8px;border-radius:7px;font:13px ui-monospace,monospace}
+.move{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:8px;align-items:center;background:#151b22;padding:8px;border-radius:7px;font:13px ui-monospace,monospace}
 .move button{padding:6px;text-align:left;background:transparent;border:0}.move button:hover{background:#303b48}.grade{font-weight:800;text-align:right}.best{color:#65d69a}.excellent{color:#7bc5ff}.good{color:#9db6d2}.inaccuracy{color:#e8c66d}.mistake{color:#f0a34c}.blunder{color:#ff737d}.brilliant{color:#d8a6ff}.provisional,.theory{color:#b5beca}
+#liveReview{margin-top:14px;background:#151b22;border:1px solid #394452;border-radius:9px;padding:12px}
+#liveReviewHead{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+#liveReviewBoard{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,440px);aspect-ratio:1;border:5px solid #394452;border-radius:7px;overflow:hidden}
+.review-square{display:grid;place-items:center;aspect-ratio:1;font-size:clamp(20px,5.5vw,38px);line-height:1;position:relative}
+.review-square.light{background:#eee3cf;color:#17191d}.review-square.dark{background:#8c674b;color:#17191d}
+.review-square .coord{position:absolute;left:3px;top:2px;font:700 8px system-ui;opacity:.65}
+#liveReviewMeta{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45}
+.move-nodes{font:11px system-ui;color:#b9c5d3;text-align:right;white-space:nowrap}
+.move.active-review{outline:1px solid #d7a84b;background:#242d38}
 #chart{width:100%;height:130px;background:#151b22;border-radius:8px}
 @media(max-width:760px){main{grid-template-columns:1fr;margin:6px auto;padding:8px}section,aside{padding:12px}}
 </style></head>
@@ -33,6 +42,11 @@ button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.row{displa
 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0'></textarea>
 <div class="row"><label>Стартовая глубина <select id="depth"><option value="3">3 · быстрее начнёт</option><option value="4" selected>4 · стандарт</option><option value="5">5 · глубже с начала</option></select></label><button id="analyze">▶ Анализировать Weytzeug</button><button id="stop" disabled>Остановить</button><button id="sample">Пример PGN</button></div>
 <div id="status" role="status">Вставь PGN и запусти анализ.</div>
+<div id="liveReview">
+ <div id="liveReviewHead"><strong>Позиция Weytzeug</strong><span class="muted" id="liveReviewStatus">Ожидает запуска</span></div>
+ <div id="liveReviewBoard" aria-label="Позиция анализируемого хода"></div>
+ <div id="liveReviewMeta">Здесь будет показана позиция перед текущим ходом и число просчитанных узлов.</div>
+</div>
 <div id="summary" hidden>
 <div class="metric"><span class="muted">Белые · средняя потеря</span><b id="whiteLoss">—</b></div>
 <div class="metric"><span class="muted">Чёрные · средняя потеря</span><b id="blackLoss">—</b></div>
@@ -85,6 +99,29 @@ function parseGame(pgn){
  return {moves,positions,finalFen:fen};
 }
 function gradeName(kind){return ({best:'Лучший',brilliant:'Блестящий',excellent:'Отличный',good:'Хороший',inaccuracy:'Неточность',mistake:'Ошибка',blunder:'Зевок',provisional:'Предварительно',theory:'Теория'})[kind]||kind||'Нет оценки'}
+let currentReviewIndex=-1;
+const pieceGlyph={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+function renderLiveBoard(fen,index=-1){
+ const board=$('liveReviewBoard');if(!fen){board.innerHTML='';return;}
+ const placement=fen.split(' ')[0].split('/'),squares=[];
+ for(let rank=0;rank<8;rank++){
+  let file=0;
+  for(const ch of placement[rank]){
+   if(/[1-8]/.test(ch)){for(let n=0;n<Number(ch);n++)squares.push({rank,file:file++,piece:'.'});}
+   else squares.push({rank,file:file++,piece:ch});
+  }
+ }
+ board.innerHTML=squares.map(sq=>{
+  const light=(sq.rank+sq.file)%2===0,coord=sq.file===0?String(8-sq.rank):sq.rank===7?'abcdefgh'[sq.file]:'';
+  return '<div class="review-square '+(light?'light':'dark')+'">'+
+   (coord?'<span class="coord">'+coord+'</span>':'')+
+   (sq.piece==='.'?'':pieceGlyph[sq.piece]||'')+'</div>';
+ }).join('');
+ const move=results[index];
+ $('liveReviewStatus').textContent=index>=0?'Ход '+(Math.floor(index/2)+1)+(index%2?'…':'')+' · '+(move?.san||''):'Ожидает запуска';
+ $('liveReviewMeta').textContent=index>=0?'Позиция перед ходом '+(index+1)+'. '+(move?.color==='white'?'Ход белых':'Ход чёрных')+'. Просчитано для этого хода: '+(Number(move?.nodes)||0).toLocaleString('ru-RU')+' узлов.':'Позиция анализируемого хода появится здесь.';
+ currentReviewIndex=index;
+}
 function renderResults(){
  const list=$('moves');list.innerHTML='';
  results.forEach((r,i)=>{
@@ -92,7 +129,11 @@ function renderResults(){
   const num=document.createElement('span');num.textContent=(Math.floor(i/2)+1)+(i%2?'...':'.');
   const move=document.createElement('button');move.textContent=r.san;move.title='Ход '+r.san;
   const grade=document.createElement('span');grade.className='grade '+(r.analysis?.kind||'provisional');grade.textContent=gradeName(r.analysis?.kind);
-  row.append(num,move,grade);list.append(row);
+  row.append(num,move,grade);
+  const nodes=document.createElement('span');nodes.className='move-nodes';nodes.textContent=(Number(r.nodes)||0).toLocaleString('ru-RU')+' узл.';
+  row.append(nodes);if(i===currentReviewIndex)row.classList.add('active-review');
+  move.addEventListener('click',()=>renderLiveBoard(r.beforeFen,i));
+  list.append(row);
   const detail=document.createElement('div');detail.className='note';detail.style.padding='0 8px 7px';detail.textContent=(r.analysis?.detail||'Ожидает анализа')+(Number.isFinite(r.analysis?.lossCp)?' · Потеря: '+(r.analysis.lossCp/100).toFixed(2)+' пешки':'');
   list.append(detail);
  });
@@ -115,14 +156,26 @@ function run(){
   try{game=parseGame($('pgn').value.trim());}catch(e){$('status').textContent='Ошибка PGN: '+e.message;$('analyze').disabled=false;$('stop').disabled=true;return;}
   if(!game.moves.length){$('status').textContent='В PGN не найдено ни одного хода.';$('analyze').disabled=false;$('stop').disabled=true;return;}
   $('gameInfo').textContent='Ходов: '+game.moves.length+' · Финальная позиция: '+game.finalFen;
-  results=game.moves.map(m=>({...m,analysis:null}));
+  results=game.moves.map(m=>({...m,analysis:null,nodes:0,completedNodes:0,passNodes:0}));
+  currentReviewIndex=0;renderLiveBoard(results[0]?.beforeFen,0);
   renderResults();
   const depth=Number($('depth').value)||4;
   $('status').textContent='Непрерывный анализ запущен. Каждый ход будет повторно пересчитываться по кругу; глубина растёт после каждого полного прохода.';
   const worker=new Worker('./engine/wge-worker.js',{type:'module'});activeWorker=worker;
   worker.onmessage=e=>{
-    if(e.data?.type==='analysis'&&Number.isInteger(e.data.index)&&results[e.data.index]){
-      results[e.data.index].analysis=e.data.result;
+    if(e.data?.type==='analysisProgress'&&Number.isInteger(e.data.index)&&results[e.data.index]){
+      const r=results[e.data.index];r.passNodes=Number(e.data.totalNodes??e.data.nodes)||0;
+      r.nodes=(Number(r.completedNodes)||0)+r.passNodes;
+      currentReviewIndex=e.data.index;renderLiveBoard(r.beforeFen,e.data.index);renderResults();
+      $('status').textContent='Раунд '+e.data.round+' · анализируется ход '+(e.data.index+1)+'/'+results.length+
+        ' · '+(e.data.stage==='played'?'проверка сыгранного хода':'поиск лучшего хода')+
+        ' · глубина '+(e.data.depth||0)+' · '+r.nodes.toLocaleString('ru-RU')+' узлов для этого хода.';
+    } else if(e.data?.type==='analysis'&&Number.isInteger(e.data.index)&&results[e.data.index]){
+      const r=results[e.data.index];r.analysis=e.data.result;
+      r.completedNodes=(Number(r.completedNodes)||0)+
+        (Number(e.data.result?.nodesBefore)||0)+(Number(e.data.result?.nodesAfter)||0);
+      r.nodes=r.completedNodes;r.passNodes=0;
+      currentReviewIndex=e.data.index;renderLiveBoard(r.beforeFen,e.data.index);
       renderResults();renderSummary();
       $('status').textContent='Раунд '+e.data.round+' · ход '+(e.data.index+1)+'/'+results.length+
         ' · глубина до '+e.data.targetDepth+' · оценка обновлена. Анализ продолжается…';
@@ -134,8 +187,8 @@ function run(){
     $('status').textContent='Ошибка рабочего потока: '+e.message;
     worker.terminate();activeWorker=null;$('analyze').disabled=false;$('stop').disabled=true;
   };
-  worker.postMessage({kind:'analyzeGame',moves:game.moves.map(m=>({
-    beforeFen:m.beforeFen,afterFen:game.positions[game.moves.indexOf(m)+1],uci:m.uci
+  worker.postMessage({kind:'analyzeGame',moves:game.moves.map((m,i)=>({
+    beforeFen:m.beforeFen,afterFen:game.positions[i+1],uci:m.uci
   })),options:{depth}});
 }
 $('analyze').addEventListener('click',run);

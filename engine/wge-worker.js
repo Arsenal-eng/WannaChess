@@ -34,9 +34,11 @@ export function reviewSearchTiers(options={}) {
   // the worker when the next half-move arrives; time and node budgets must
   // not silently turn a valid review into N/A.
   const requestedDepth=Math.max(2,Math.min(64,Number(options.depth)||4));
-  const timeMs=Math.max(250,Math.min(30000,Number(options.timeMs)||1300));
+  // Move review is explicitly a full-depth task. The caller cancels this
+  // worker when the position becomes stale; hidden wall-clock limits turn
+  // valid reviews into permanent "N/A" results on slower devices.
   return [{depth:requestedDepth,maxDepth:requestedDepth,
-    maxNodes:Infinity,timeMs}];
+    maxNodes:Infinity,timeMs:Infinity}];
 }
 
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
@@ -55,6 +57,10 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   // the two searches cannot agree on depth, the reviewer must still report
   // newly exposed pieces instead of hiding that information behind "unclear".
   const mover=beforeFen.split(' ')[1]==='b'?'b':'w';
+  // Report the pre-search safety audit too; otherwise the UI can sit on "…"
+  // while these expensive diagnostics run before the first search node.
+  if(typeof options.onProgress==='function')
+    options.onProgress({stage:'diagnostics',nodes:0,totalNodes:0,depth:0});
   const defenseBefore=WGE.analyzeDefensiveIntegrity(beforeFen);
   const defenseAfter=WGE.analyzeDefensiveIntegrity(afterFen);
   const sideReportKey=mover==='w'?'white':'black';
@@ -71,11 +77,22 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const tiers=reviewSearchTiers(options);
   const history=Array.isArray(options.history)?options.history:[];
   let best=null, played=null, tierUsed=0;
+  const progressTotals={best:0,played:0},lastProgressNodes={best:0,played:0};
+  const reportProgress=(stage,progress={})=>{
+    if(typeof options.onProgress!=='function')return;
+    const nodes=Number(progress.nodes)||0;
+    progressTotals[stage]+=nodes>=lastProgressNodes[stage]?nodes-lastProgressNodes[stage]:nodes;
+    lastProgressNodes[stage]=nodes;
+    options.onProgress({stage,nodes:progressTotals[stage],
+      totalNodes:progressTotals.best+progressTotals.played,depth:Number(progress.depth)||0});
+  };
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
     const limits=tiers[tier];
-    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history});
-    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci]});
+    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,
+      onProgress:p=>reportProgress('best',p)});
+    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci],
+      onProgress:p=>reportProgress('played',p)});
 
     // Never compare scores from different completed depths. If either search
     // stopped early, retry both at the same completed depth with the stronger
@@ -86,9 +103,11 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
       // Keep the result already completed at commonDepth. Re-search only the
       // deeper side instead of repeating both expensive searches.
       if(best.depth>commonDepth)
-        best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history});
+        best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,
+          onProgress:p=>reportProgress('best',p)});
       if(played.depth>commonDepth)
-        played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci]});
+        played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci],
+          onProgress:p=>reportProgress('played',p)});
     }
     if(best.depth>=limits.depth && best.depth===played.depth) break;
     // If both searches only reached a shallow common depth, try the larger tier.
@@ -161,7 +180,12 @@ if(typeof self!=='undefined')self.onmessage = event => {
       return;
     }
     if(data.kind==='analyzeMove') {
-      self.postMessage({type:'analysis',result:analyzeMove(data.beforeFen,data.afterFen,data.uci,data.options||{})});
+      const options=data.options||{};
+      const result=analyzeMove(data.beforeFen,data.afterFen,data.uci,{
+        ...options,
+        onProgress:progress=>self.postMessage({type:'analysisProgress',...progress})
+      });
+      self.postMessage({type:'analysis',result});
       return;
     }
     if(data.kind==='analyzeGame') {
@@ -177,7 +201,8 @@ if(typeof self!=='undefined')self.onmessage = event => {
             const move=moves[index];
             try {
               const result=analyzeMove(move.beforeFen,move.afterFen,move.uci,
-                {...options,depth:targetDepth,timeMs:1300});
+                {...options,depth:targetDepth,timeMs:1300,
+                  onProgress:progress=>self.postMessage({type:'analysisProgress',index,round,targetDepth,...progress})});
               self.postMessage({type:'analysis',index,round,targetDepth,result});
             } catch(error) {
               self.postMessage({type:'analysis',index,round,targetDepth,result:{
