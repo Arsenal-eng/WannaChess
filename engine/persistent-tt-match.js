@@ -74,12 +74,17 @@ const played=games.slice(0,gamesRequested);
 const wins=played.filter(g=>g.persistentScore===1).length;
 const draws=played.filter(g=>g.persistentScore===.5).length;
 const losses=played.filter(g=>g.persistentScore===0).length;
-const aggregate=arm=>({
- moves:played.reduce((s,g)=>s+g.stats[arm].moves,0),
- nodes:played.reduce((s,g)=>s+g.stats[arm].nodes,0),
- ttHits:played.reduce((s,g)=>s+g.stats[arm].ttHits,0),
- ms:+played.reduce((s,g)=>s+g.stats[arm].ms,0).toFixed(1)
-});
+const plyCapDraws=played.filter(g=>g.reason==='ply-cap').length;
+const aggregate=arm=>{
+ const moves=played.reduce((s,g)=>s+g.stats[arm].moves,0);
+ const nodes=played.reduce((s,g)=>s+g.stats[arm].nodes,0);
+ const ttHits=played.reduce((s,g)=>s+g.stats[arm].ttHits,0);
+ const ms=played.reduce((s,g)=>s+g.stats[arm].ms,0);
+ return {moves,nodes,ttHits,ms:+ms.toFixed(1),
+  nodesPerMove:+(nodes/Math.max(1,moves)).toFixed(1),
+  ttHitsPerMove:+(ttHits/Math.max(1,moves)).toFixed(1),
+  msPerMove:+(ms/Math.max(1,moves)).toFixed(2)};
+};
 const report={
  schemaVersion:1,createdAt:new Date().toISOString(),
  config:{games:played.length,pairedOpenings:pairCount,maxPly,search:config},
