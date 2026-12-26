@@ -178,6 +178,42 @@ function make(p,m) {
   n.full=p.full+(c==='b'?1:0); n.turn=enemy(c);
   return n;
 }
+// Apply a move to the existing board for synchronous, board-only probes.
+// Unlike make(), this avoids allocating/copying a 128-cell board. All touched
+// squares are restored in finally, including en-passant and castling squares.
+// The returned child is a lightweight view; callers must not retain it.
+function withTemporaryBoardMove(p,m,run) {
+  const board=p.board, moving=board[m.from], captured=board[m.to];
+  const epSquare=m.flags==='ep'?m.to+(p.turn==='w'?16:-16):-1;
+  const epCaptured=epSquare>=0?board[epSquare]:null;
+  let rookFrom=-1,rookTo=-1,rookPiece=null,rookToBefore=null;
+  if(m.flags==='castleK'||m.flags==='castleQ') {
+    const rank=p.turn==='w'?112:0;
+    rookFrom=rank+(m.flags==='castleK'?7:0);
+    rookTo=rank+(m.flags==='castleK'?5:3);
+    rookPiece=board[rookFrom];
+    rookToBefore=board[rookTo];
+  }
+  board[m.from]='.';
+  board[m.to]=m.promo?(p.turn==='w'?m.promo.toUpperCase():m.promo):moving;
+  if(epSquare>=0)board[epSquare]='.';
+  if(rookFrom>=0) {
+    board[rookFrom]='.';
+    board[rookTo]=rookPiece;
+  }
+  const child={...p,board,turn:enemy(p.turn)};
+  try {
+    return run(child);
+  } finally {
+    if(rookFrom>=0) {
+      board[rookTo]=rookToBefore;
+      board[rookFrom]=rookPiece;
+    }
+    if(epSquare>=0)board[epSquare]=epCaptured;
+    board[m.to]=captured;
+    board[m.from]=moving;
+  }
+}
 function legal(p) {
   // Legal-move filtering only needs the board occupancy and the moving side's
   // king safety. Avoid cloning the full position for every pseudo-legal move:
@@ -1295,9 +1331,10 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
       for(const move of quietMoves) {
         if(defenseInspections>=6)break;
         defenseInspections++;
-        const child=make(p,move);
-        if(inCheck(child,enemy(p.turn)))continue;
-        const improvement=resolvesExistingValuableThreat(p,child,move,p.turn,existingThreats);
+        const improvement=withTemporaryBoardMove(p,move,child=>{
+          if(inCheck(child,enemy(p.turn)))return 0;
+          return resolvesExistingValuableThreat(p,child,move,p.turn,existingThreats);
+        });
         if(improvement>0)defensiveCandidates.push({move,improvement});
       }
       defensiveCandidates.sort((a,b)=>b.improvement-a.improvement||
@@ -1319,23 +1356,33 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
       const capture=p.board[move.to]!=='.'||move.flags==='ep'||!!move.promo;
       if(capture) { captures.push(move); continue; }
       if(ply!==0)continue;
-      const child=make(p,move);
-      if(inCheck(child,enemy(p.turn))) { forcing.push(move); continue; }
       if(defensiveCandidates.some(candidate=>candidate.move.from===move.from&&candidate.move.to===move.to))continue;
-      if(intermezzoCount<1) {
-        const targets=exchangeIntermezzoTargets(p,child,p.turn,intermezzoSources);
-        if(targets.length) {
-          forcing.push(move);
-          intermezzoCount++;
-          ctx.quiescenceIntermezzoMoves=(ctx.quiescenceIntermezzoMoves||0)+1;
-          if(!ctx.quiescenceIntermezzoSamples)ctx.quiescenceIntermezzoSamples=[];
-          if(ctx.quiescenceIntermezzoSamples.length<24)
-            ctx.quiescenceIntermezzoSamples.push({move:uci(move),targets});
-          continue;
-        }
+      const forcingKind=withTemporaryBoardMove(p,move,child=>{
+        if(inCheck(child,enemy(p.turn)))return 'check';
+        if(intermezzoCount<1&&exchangeIntermezzoTargets(p,child,p.turn,intermezzoSources).length)
+          return 'intermezzo';
+        if(threatMoveCount<1&&
+          (createsForcingThreat(p,child,p.turn)||deflectionTargets(p,child,p.turn).length>0))
+          return 'threat';
+        return null;
+      });
+      if(forcingKind==='check') {
+        forcing.push(move);
+        continue;
       }
-      if(threatMoveCount<1&&
-        (createsForcingThreat(p,child,p.turn)||deflectionTargets(p,child,p.turn).length>0)) {
+      if(forcingKind==='intermezzo') {
+        forcing.push(move);
+        intermezzoCount++;
+        ctx.quiescenceIntermezzoMoves=(ctx.quiescenceIntermezzoMoves||0)+1;
+        if(!ctx.quiescenceIntermezzoSamples)ctx.quiescenceIntermezzoSamples=[];
+        if(ctx.quiescenceIntermezzoSamples.length<24) {
+          const child=make(p,move);
+          const targets=exchangeIntermezzoTargets(p,child,p.turn,intermezzoSources);
+          ctx.quiescenceIntermezzoSamples.push({move:uci(move),targets});
+        }
+        continue;
+      }
+      if(forcingKind==='threat') {
         forcing.push(move);
         threatMoveCount++;
         ctx.quiescenceThreatMoves=(ctx.quiescenceThreatMoves||0)+1;
@@ -2983,6 +3030,26 @@ function moveOrder(p,m,ctx=null,ply=0,ttMove=null,precomputedChild=null,quiescen
 function orderMoves(p,moves,ctx,ply,ttMove=null,quiescenceMode=false) {
   const checked=inCheck(p);
   const checkers=checked?checkingPieces(p):[];
+  // In non-check q-search, quiet-move ordering needs only the post-move
+  // attack map. Probe it on the live board and restore it, avoiding one full
+  // board clone per quiet candidate. Captures retain the original path because
+  // SEE must inspect the untouched pre-move position.
+  if(quiescenceMode&&!checked) {
+    return moves.map((move,index)=>{
+      const capture=p.board[move.to]!=='.'||move.flags==='ep'||move.promo;
+      let score;
+      if(!capture) {
+        score=withTemporaryBoardMove(p,move,child=>
+          moveOrder(p,move,ctx,ply,ttMove,child,true)+
+          (inCheck(child,child.turn)?25000:0)+100);
+      } else {
+        const child=make(p,move);
+        score=moveOrder(p,move,ctx,ply,ttMove,child,true)+
+          (inCheck(child,child.turn)?25000:0);
+      }
+      return {move,index,score};
+    }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.move);
+  }
   return moves.map((move,index)=>{
     const child=make(p,move);
     const capture=p.board[move.to]!=='.'||move.flags==='ep'||move.promo;
