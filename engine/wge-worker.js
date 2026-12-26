@@ -34,9 +34,11 @@ export function reviewSearchTiers(options={}) {
   // the worker when the next half-move arrives; time and node budgets must
   // not silently turn a valid review into N/A.
   const requestedDepth=Math.max(2,Math.min(64,Number(options.depth)||4));
-  const timeMs=Math.max(250,Math.min(30000,Number(options.timeMs)||1300));
+  // Move review is explicitly a full-depth task. The caller cancels this
+  // worker when the position becomes stale; hidden wall-clock limits turn
+  // valid reviews into permanent "N/A" results on slower devices.
   return [{depth:requestedDepth,maxDepth:requestedDepth,
-    maxNodes:Infinity,timeMs}];
+    maxNodes:Infinity,timeMs:Infinity}];
 }
 
 function analyzeMove(beforeFen, afterFen, uci, options={}) {
@@ -174,7 +176,12 @@ if(typeof self!=='undefined')self.onmessage = event => {
       return;
     }
     if(data.kind==='analyzeMove') {
-      self.postMessage({type:'analysis',result:analyzeMove(data.beforeFen,data.afterFen,data.uci,data.options||{})});
+      const options=data.options||{};
+      const result=analyzeMove(data.beforeFen,data.afterFen,data.uci,{
+        ...options,
+        onProgress:progress=>self.postMessage({type:'analysisProgress',...progress})
+      });
+      self.postMessage({type:'analysis',result});
       return;
     }
     if(data.kind==='analyzeGame') {
