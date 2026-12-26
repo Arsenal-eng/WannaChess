@@ -730,7 +730,8 @@ function ensureBestMovesAnalysis(){
   };
   worker.postMessage({kind:'start',fen});
 }
-\nfunction cancelWgeReviewQueue(){
+
+function cancelWgeReviewQueue(){
   wgeReviewJobs.length=0;
   wgeReviewActiveJob=null;
   if(wgeReviewAbort)wgeReviewAbort();
