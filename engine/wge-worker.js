@@ -192,23 +192,17 @@ if(typeof self!=='undefined')self.onmessage = event => {
     if(data.kind==='analyzeMove') {
       const options=data.options||{};
       const targetDepth=Math.max(2,Math.min(64,Number(options.depth)||5));
-      let cachedDiagnostics=null;
-      for(let depth=2;depth<=targetDepth;depth++) {
-        const result=analyzeMove(data.beforeFen,data.afterFen,data.uci,{
-          ...options,depth,maxDepth:depth,_cachedDiagnostics:cachedDiagnostics,
-          onProgress:progress=>self.postMessage({type:'analysisProgress',...progress})
-        });
-        cachedDiagnostics={
-          defensiveIntegrity:result.defensiveIntegrity,
-          tacticalAlerts:result.tacticalAlerts||[]
-        };
-        const intermediate=depth<targetDepth;
-        if(intermediate&&result.kind!=='provisional') {
-          result.detail='Предварительный вердикт на глубине '+depth+': '+result.detail;
-          result.confidence='предварительная';
+      const result=analyzeMove(data.beforeFen,data.afterFen,data.uci,{
+        ...options,depth:targetDepth,maxDepth:targetDepth,
+        onProgress:progress=>self.postMessage({type:'analysisProgress',...progress}),
+        onDepthVerdict:(snapshot,depth)=>{
+          const result={...snapshot,
+            detail:'Предварительный вердикт на глубине '+depth+': '+snapshot.detail,
+            confidence:'предварительная'};
+          self.postMessage({type:'analysis',result,depth,intermediate:true});
         }
-        self.postMessage({type:'analysis',result,depth,intermediate});
-      }
+      });
+      self.postMessage({type:'analysis',result,depth:result.depth||targetDepth,intermediate:false});
       return;
     }
     if(data.kind==='analyzeGame') {
