@@ -768,7 +768,29 @@ async function drainWgeReviewQueue(){
           }
           return;
         }
-        if(data.type==='analysis'){resolve(data.result);return;}
+        if(data.type==='analysis'){
+          if(data.intermediate){
+            const result=data.result||{};
+            const labels={brilliant:'Brilliant?',best:'Best?',theory:'Теория',excellent:'Excellent?',good:'Good?',
+              inaccuracy:'Неточность?',mistake:'Ошибка?',blunder:'Зевок?',provisional:'Предварительно'};
+            const glyphs={brilliant:'✦',best:'★',theory:'T',excellent:'◆',good:'✓',
+              inaccuracy:'?!',mistake:'!',blunder:'×',provisional:'≈'};
+            const depth=Number(data.depth)||result.depth||0;
+            const detail=(result.detail||'Промежуточная оценка')+' Вердикт предварительный, глубина '+depth+'.';
+            job.state._wgeReview={kind:result.kind||'provisional',
+              label:(labels[result.kind]||'Предварительно')+' · D'+depth,
+              detail,lossCp:result.lossCp,depth,confidence:'предварительная'};
+            const square=job.state._move&&job.state._move.to;
+            const mark=job.state._wgePieceReviews&&job.state._wgePieceReviews[square];
+            if(mark&&mark._reviewId===job.id){
+              job.state._wgePieceReviews[square]={...mark,label:job.state._wgeReview.label,
+                glyph:glyphs[result.kind]||'≈',detail};
+            }
+            if(job.token===wgeReviewToken)render();
+            return;
+          }
+          resolve(data.result);return;
+        }
         if(data.type==='done'&&data.error){reject(new Error(data.error));}
       };
       worker.onerror=event=>{wgeReviewAbort=null;reject(new Error(event.message||'Ошибка анализа'));};
