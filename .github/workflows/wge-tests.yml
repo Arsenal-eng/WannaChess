@@ -16,6 +16,15 @@ on:
       - "sw.js"
       - ".github/workflows/wge-tests.yml"
   workflow_dispatch:
+    inputs:
+      games:
+        description: Number of paired games (2–100)
+        required: true
+        default: "100"
+      max_ply:
+        description: Maximum plies per game
+        required: true
+        default: "120"
 
 jobs:
   wge-tests:
@@ -104,4 +113,29 @@ jobs:
         with:
           name: wge-historical-search-ab-${{ github.run_number }}
           path: engine/training/latest-historical-search-ab.json
+          retention-days: 30
+
+  persistent-tt-match:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run paired persistent TT match
+        env:
+          MATCH_GAMES: ${{ inputs.games }}
+          MATCH_MAX_PLY: ${{ inputs.max_ply }}
+        run: node engine/persistent-tt-match.js
+      - name: Upload match report
+        uses: actions/upload-artifact@v4
+        with:
+          name: persistent-tt-match-${{ github.run_number }}
+          path: engine/training/persistent-tt-match.json
           retention-days: 30
