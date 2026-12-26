@@ -149,6 +149,46 @@ function renderSummary(){
  const pts=results.map((r,i)=>{const v=Number.isFinite(r.analysis?.lossCp)?r.analysis.lossCp/100:null;return v===null?null:[p+i*(w-2*p)/Math.max(1,results.length-1),h-p-(v/max)*(h-2*p)];}).filter(Boolean);
  $('chart').innerHTML='<line x1="12" y1="118" x2="688" y2="118" stroke="#66717e"/>'+(pts.length?'<polyline fill="none" stroke="#d7a84b" stroke-width="2.5" points="'+pts.map(p=>p.join(',')).join(' ')+'"/>'+pts.map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="#f2d18a"/>').join(''):'<text x="350" y="68" text-anchor="middle" fill="#aab4c0">Нет числовых оценок</text>');
 }
+let wgeSharedKeepalivePort=null;
+function createWGEWorker(script){
+  if(typeof SharedWorker==='function'){
+    try{
+    if(!wgeSharedKeepalivePort){
+      const keepalive=new SharedWorker('./engine/wge-shared-worker.js',{
+        type:'module',name:'wannachess-wge-engine'
+      });
+      wgeSharedKeepalivePort=keepalive.port;
+      wgeSharedKeepalivePort.onmessage=()=>{};
+      wgeSharedKeepalivePort.start();
+    }
+    const shared=new SharedWorker('./engine/wge-shared-worker.js',{
+      type:'module',name:'wannachess-wge-engine'
+    });
+    const port=shared.port;
+    const client={onmessage:null,onerror:null,_closed:false,
+      postMessage(data){if(!this._closed)port.postMessage(data);},
+      terminate(){
+        if(this._closed)return;
+        this._closed=true;
+        try{port.postMessage({kind:'cancel'});}catch(_){}
+      }
+    };
+    port.onmessage=event=>{
+      const data=event.data||{};
+      if(client._closed){if(data.type==='cancelled')port.close();return;}
+      if(client.onmessage)client.onmessage(event);
+    };
+    port.onmessageerror=event=>{if(client.onerror)client.onerror(event);};
+    shared.onerror=event=>{if(client.onerror)client.onerror(event);};
+    port.start();
+    return client;
+    }catch(error){
+      // Older Safari builds may expose SharedWorker but reject module workers.
+    }
+  }
+  return new Worker(script,{type:'module'});
+}
+
 function run(){
   if(activeWorker){activeWorker.terminate();activeWorker=null;}
   stopRequested=false;results=[];$('analyze').disabled=true;$('stop').disabled=false;$('summary').hidden=true;$('moves').innerHTML='';
@@ -161,7 +201,7 @@ function run(){
   renderResults();
   const depth=Number($('depth').value)||4;
   $('status').textContent='Непрерывный анализ запущен. Каждый ход будет повторно пересчитываться по кругу; глубина растёт после каждого полного прохода.';
-  const worker=new Worker('./engine/wge-worker.js',{type:'module'});activeWorker=worker;
+  const worker=createWGEWorker('./engine/wge-worker.js');activeWorker=worker;
   worker.onmessage=e=>{
     if(e.data?.type==='analysisProgress'&&Number.isInteger(e.data.index)&&results[e.data.index]){
       const r=results[e.data.index];r.passNodes=Number(e.data.totalNodes??e.data.nodes)||0;
