@@ -2693,22 +2693,31 @@ function exchangeStrategy(p,m,knownSee=null) {
   return {materialBalance:balance,see:gain,mode,orderBonus};
 }
 
+function countActivityDirections(p,sq,dirs,side,leaper=false) {
+  let mobility=0;
+  for(let i=0;i<dirs.length;i++) {
+    const d=dirs[i];
+    for(let target=sq+d;inside(target);target+=d) {
+      const occupant=p.board[target];
+      if(occupant==='.'||colorOf(occupant)!==side)mobility++;
+      if(occupant!=='.'||leaper)break;
+    }
+  }
+  return mobility;
+}
 function pieceActivity(p,sq) {
   const pc=p.board[sq];
   if(pc==='.'||pc.toLowerCase()==='p'||pc.toLowerCase()==='k')return 0;
   const type=pc.toLowerCase(), side=colorOf(pc), file=sq&7;
   const center=7-(Math.abs(3.5-file)+Math.abs(3.5-(sq>>4)));
+  // Queen mobility spans both direction sets; count them separately rather
+  // than allocating a combined array for every evaluation of every queen.
   let mobility=0;
-  const dirs=type==='n'?KNIGHT:type==='b'?BISHOP:type==='r'?ROOK:[...BISHOP,...ROOK];
-  for(const d of dirs) {
-    let target=sq+d;
-    while(inside(target)) {
-      const occupant=p.board[target];
-      if(occupant==='.'||colorOf(occupant)!==side)mobility++;
-      if(occupant!=='.'||type==='n')break;
-      target+=d;
-    }
-  }
+  if(type==='n')mobility=countActivityDirections(p,sq,KNIGHT,side,true);
+  else if(type==='b')mobility=countActivityDirections(p,sq,BISHOP,side);
+  else if(type==='r')mobility=countActivityDirections(p,sq,ROOK,side);
+  else mobility=countActivityDirections(p,sq,BISHOP,side)+
+    countActivityDirections(p,sq,ROOK,side);
   let role=0;
   if(type==='r') {
     let ownPawn=false,enemyPawn=false;
