@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { WGE } from './wge.js';
 const positions=[
 {name:'start',fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'},
@@ -46,5 +47,7 @@ WGE.bestMove('8/8/8/8/8/8/4k3/7K w - - 0 1',{...config,transpositionTable:table}
 const afterChange=WGE.getTranspositionTableStats(table).entries;
 WGE.setEvaluationParameters(params);
 const report={createdAt:new Date().toISOString(),positions:rows,sequentialReuse:sequenceRows,summary:{count:rows.length,allLegal:rows.every(x=>x.legal),allWarmStable:rows.every(x=>x.stable),sameMoveScoreAsCold:rows.every(x=>x.equivalent),sequentialAllEquivalent:sequenceRows.length===4&&sequenceRows.every(x=>x.ok!==false&&x.sameMoveScore&&x.legal),totalColdMs:+rows.reduce((s,x)=>s+x.cold.ms,0).toFixed(2),totalWarmMs:+rows.reduce((s,x)=>s+x.persistentWarm.ms,0).toFixed(2),medianWarmSpeedup:+rows.map(x=>x.cold.ms/Math.max(.01,x.persistentWarm.ms)).sort((a,b)=>a-b)[Math.floor(rows.length/2)].toFixed(3)},invalidation:{populated,entriesAfterParameterChange:afterChange,passed:populated>0&&afterChange===0},note:'Includes repeated-identical-FEN cache reuse and a two-ply game-continuation reuse check. Timing is a microbenchmark, not an Elo or game-strength test.'};
+await mkdir('./engine/training',{recursive:true});
+await writeFile('./engine/training/persistent-tt-test-report.json',JSON.stringify(report,null,2));
 console.log(JSON.stringify(report,null,2));
 if(!report.summary.allLegal||!report.summary.allWarmStable||!report.summary.sameMoveScoreAsCold||!report.summary.sequentialAllEquivalent||!report.invalidation.passed)process.exitCode=1;
