@@ -77,7 +77,8 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     const nodes=Number(progress.nodes)||0;
     progressTotals[stage]+=nodes>=lastProgressNodes[stage]?nodes-lastProgressNodes[stage]:nodes;
     lastProgressNodes[stage]=nodes;
-    options.onProgress({stage,nodes:progressTotals[stage],depth:Number(progress.depth)||0});
+    options.onProgress({stage,nodes:progressTotals[stage],
+      totalNodes:progressTotals.best+progressTotals.played,depth:Number(progress.depth)||0});
   };
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
