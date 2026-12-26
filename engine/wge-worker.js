@@ -61,14 +61,21 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   // while these expensive diagnostics run before the first search node.
   if(typeof options.onProgress==='function')
     options.onProgress({stage:'diagnostics',nodes:0,totalNodes:0,depth:0});
-  const defenseBefore=WGE.analyzeDefensiveIntegrity(beforeFen);
-  const defenseAfter=WGE.analyzeDefensiveIntegrity(afterFen);
-  const sideReportKey=mover==='w'?'white':'black';
-  const newlyHanging=newlyHangingPieces(defenseBefore,defenseAfter,mover);
-  const defensiveBefore=defenseBefore[sideReportKey];
-  const defensiveAfter=defenseAfter[sideReportKey];
-  const diagnostics={defensiveIntegrity:{before:defensiveBefore,after:defensiveAfter,newlyHanging},
-    tacticalAlerts:newlyHanging};
+  const cachedDiagnostics=options._cachedDiagnostics;
+  let diagnostics;
+  if(cachedDiagnostics) {
+    diagnostics=cachedDiagnostics;
+  } else {
+    const defenseBefore=WGE.analyzeDefensiveIntegrity(beforeFen);
+    const defenseAfter=WGE.analyzeDefensiveIntegrity(afterFen);
+    const sideReportKey=mover==='w'?'white':'black';
+    const newlyHanging=newlyHangingPieces(defenseBefore,defenseAfter,mover);
+    const defensiveBefore=defenseBefore[sideReportKey];
+    const defensiveAfter=defenseAfter[sideReportKey];
+    diagnostics={defensiveIntegrity:{before:defensiveBefore,after:defensiveAfter,newlyHanging},
+      tacticalAlerts:newlyHanging};
+  }
+  const newlyHanging=diagnostics.tacticalAlerts||[];
   const provisional=(detail,extra={})=>({kind:'provisional',lossCp:0,...diagnostics,...extra,
     detail:'Предварительно: '+detail+formatTacticalAlerts(newlyHanging)});
 
@@ -181,11 +188,24 @@ if(typeof self!=='undefined')self.onmessage = event => {
     }
     if(data.kind==='analyzeMove') {
       const options=data.options||{};
-      const result=analyzeMove(data.beforeFen,data.afterFen,data.uci,{
-        ...options,
-        onProgress:progress=>self.postMessage({type:'analysisProgress',...progress})
-      });
-      self.postMessage({type:'analysis',result});
+      const targetDepth=Math.max(2,Math.min(64,Number(options.depth)||5));
+      let cachedDiagnostics=null;
+      for(let depth=2;depth<=targetDepth;depth++) {
+        const result=analyzeMove(data.beforeFen,data.afterFen,data.uci,{
+          ...options,depth,maxDepth:depth,_cachedDiagnostics:cachedDiagnostics,
+          onProgress:progress=>self.postMessage({type:'analysisProgress',...progress})
+        });
+        cachedDiagnostics={
+          defensiveIntegrity:result.defensiveIntegrity,
+          tacticalAlerts:result.tacticalAlerts||[]
+        };
+        const intermediate=depth<targetDepth;
+        if(intermediate&&result.kind!=='provisional') {
+          result.detail='Предварительный вердикт на глубине '+depth+': '+result.detail;
+          result.confidence='предварительная';
+        }
+        self.postMessage({type:'analysis',result,depth,intermediate});
+      }
       return;
     }
     if(data.kind==='analyzeGame') {
