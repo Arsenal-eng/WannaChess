@@ -2654,7 +2654,7 @@ function newlyCreatedPins(before,after,side) {
 const DEFLECTION_SCRATCH={
   enemySquares:new Uint8Array(128),ownSquares:new Uint8Array(128),
   supportCount:new Uint8Array(128),attackedByUs:new Uint8Array(128),
-  exposed:new Uint8Array(128)
+  exposed:new Uint8Array(128),exposedSquares:new Uint8Array(128)
 };
 function scanDeflectionTargets(before,after,side,collectTargets) {
   const foe=enemy(side),scratch=DEFLECTION_SCRATCH;
@@ -2668,7 +2668,7 @@ function scanDeflectionTargets(before,after,side,collectTargets) {
     else ownSquares[ownCount++]=sq;
   }
   const supportCount=scratch.supportCount,attackedByUs=scratch.attackedByUs;
-  const exposed=scratch.exposed;
+  const exposed=scratch.exposed,exposedSquares=scratch.exposedSquares;
   supportCount.fill(0);attackedByUs.fill(0);exposed.fill(0);
   // Build attack/support maps once per position. Fixed typed-array scratch
   // buffers replace short-lived dynamic arrays and Set instances.
@@ -2696,12 +2696,16 @@ function scanDeflectionTargets(before,after,side,collectTargets) {
       if(target===defender||VALUES[victim.toLowerCase()]<300||supportCount[target]!==1||
          !attackedByUs[target]||
          !pieceAttacksSquare(after.board,defender,target,defenderPiece))continue;
-      if(!exposed[target]){exposed[target]=1;exposedCount++;}
+      if(!exposed[target]){
+        exposed[target]=1;
+        if(collectTargets)exposedSquares[exposedCount]=target;
+        exposedCount++;
+      }
     }
   }
   if(!collectTargets)return exposedCount;
-  const targets=[];
-  for(let sq=0;sq<128;sq++)if(exposed[sq])targets.push(sq);
+  const targets=new Array(exposedCount);
+  for(let i=0;i<exposedCount;i++)targets[i]=exposedSquares[i];
   return targets;
 }
 function deflectionTargets(before,after,side) {
