@@ -1,4 +1,5 @@
-import { newlyHangingPieces, formatTacticalAlerts, reviewSearchTiers } from './wge-worker.js';
+import { newlyHangingPieces, formatTacticalAlerts, reviewSearchTiers, sharedSearchTable } from './wge-worker.js';
+import { WGE } from './wge.js';
 
 function assert(condition,message){
   if(!condition)throw new Error('FAIL: '+message);
@@ -50,3 +51,35 @@ assert(deeper[0].maxNodes===Infinity&&deeper[0].timeMs===Infinity,
   'deep move review remains free of artificial node and time limits');
 
 console.log(JSON.stringify({passed:true,checks:10,white,black,warning,tiers,deeper},null,2));
+
+
+// Exercise the real search path: a second compatible search must hit entries
+// produced by the first search through the worker-owned shared table.
+const actualSharedTable=sharedSearchTable({history:[],fastMode:false});
+const sharedFen='r1bqkbnr/pppp1ppp/2n5/2b1p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 4 3';
+const firstSharedSearch=WGE.bestMove(sharedFen,{
+  depth:3,maxDepth:3,maxNodes:120000,timeMs:4000,useBook:false,
+  transpositionTable:actualSharedTable
+});
+const secondSharedSearch=WGE.bestMove(sharedFen,{
+  depth:3,maxDepth:3,maxNodes:120000,timeMs:4000,useBook:false,
+  searchMoves:[firstSharedSearch.move],transpositionTable:actualSharedTable
+});
+assert(actualSharedTable.size>0,'shared worker search stores reusable transposition entries');
+assert(firstSharedSearch.move&&secondSharedSearch.move===firstSharedSearch.move,
+  'a restricted follow-up search preserves the selected legal move');
+assert(secondSharedSearch.ttHits>0,
+  'a second search really reuses transpositions from the shared table');
+
+// Shared-worker searches with the same repetition history reuse one TT;
+// unrelated histories and fast/normal modes remain isolated.
+const sharedTableA=sharedSearchTable({history:['fen-a','fen-b'],fastMode:false});
+sharedTableA.set('shared-worker-test',{depth:4,score:23,flag:'exact'});
+assert(sharedSearchTable({history:['fen-a','fen-b'],fastMode:false}).get('shared-worker-test')?.score===23,
+  'same history and mode reuse the same transposition table');
+assert(sharedSearchTable({history:['fen-a','fen-c'],fastMode:false})!==sharedTableA,
+  'different repetition histories use separate tables');
+assert(sharedSearchTable({history:['fen-a','fen-b'],fastMode:true})!==sharedTableA,
+  'fast and normal searches use separate tables');
+assert(sharedSearchTable({history:['fen-a','fen-b'],fastMode:false,disableLMR:true})!==sharedTableA,
+  'searches with different pruning settings use separate tables');
