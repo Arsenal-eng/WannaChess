@@ -3658,6 +3658,9 @@ function bestMove(fen=START_FEN, options={}) {
         break;
       }
       best=result.move; score=result.score; previousScore=score; completedDepth=d;
+      if(typeof options.onDepthComplete==='function') {
+        options.onDepthComplete({depth:d,move:uci(best),score,nodes:ctx.nodes});
+      }
       // Stop early only for a forced win by the side to move. A forced loss
       // at shallow depth is a reason to search deeper for a defensive resource,
       // not a reason to stop before checking whether the mate can be avoided.
