@@ -1485,14 +1485,21 @@ function pieceAttacksSquare(board,from,to,pc) {
   if(type==='p') return Math.abs(df)===1 && dr===(pc==='P'?-1:1);
   if(type==='n') return KNIGHT.includes(delta);
   if(type==='k') return KING.includes(delta);
-  let dirs=type==='b'?BISHOP:type==='r'?ROOK:[...BISHOP,...ROOK];
-  for(const d of dirs) {
-    for(let sq=from+d;inside(sq);sq+=d) {
-      if(sq===to) return true;
-      if(board[sq]!=='.') break;
+  // Avoid allocating a fresh concatenated direction array for every queen
+  // attack query. This helper sits in SEE and tactical ordering hot paths.
+  const attacksAlong=(dirs)=>{
+    for(let i=0;i<dirs.length;i++) {
+      const d=dirs[i];
+      for(let sq=from+d;inside(sq);sq+=d) {
+        if(sq===to)return true;
+        if(board[sq]!=='.')break;
+      }
     }
-  }
-  return false;
+    return false;
+  };
+  if(type==='b')return attacksAlong(BISHOP);
+  if(type==='r')return attacksAlong(ROOK);
+  return attacksAlong(BISHOP)||attacksAlong(ROOK);
 }
 function leastAttacker(board,target,side) {
   let best=-1, bestValue=Infinity;
