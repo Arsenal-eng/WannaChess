@@ -768,12 +768,19 @@ async function drainWgeReviewQueue(){
             const stage=data.stage==='diagnostics'?'Проверка безопасности позиции':
               data.stage==='played'?'Проверка сыгранного хода':'Поиск лучшего хода';
             const label='D'+depth+' · '+(Number(data.totalNodes)||0).toLocaleString('ru-RU');
-            job.state._wgeReview={kind:'pending',label,detail:stage+' · '+label+' узлов'};
+            // Keep the last completed-depth verdict visible while the next
+            // iteration is searching. Show an ellipsis only before D2 has
+            // produced the first usable verdict.
+            const currentReview=job.state._wgeReview;
+            const hasCompletedVerdict=!!currentReview&&currentReview.kind!=='pending';
             const square=job.state._move&&job.state._move.to;
             const mark=job.state._wgePieceReviews&&job.state._wgePieceReviews[square];
-            if(mark&&mark._reviewId===job.id){
-              job.state._wgePieceReviews[square]={...mark,label,glyph:'…',
-                detail:stage+' · '+label+' узлов'};
+            if(!hasCompletedVerdict){
+              job.state._wgeReview={kind:'pending',label,detail:stage+' · '+label+' узлов'};
+              if(mark&&mark._reviewId===job.id){
+                job.state._wgePieceReviews[square]={...mark,label,glyph:'…',
+                  detail:stage+' · '+label+' узлов'};
+              }
             }
             if(job.token===wgeReviewToken)render();
           }
