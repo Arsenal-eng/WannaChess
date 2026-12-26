@@ -64,6 +64,8 @@ jobs:
         run: node engine/training-curriculum-tests.js
       - name: Run WGE regression suite
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
+      - name: Test king-square cache equivalence and benchmark
+        run: node engine/king-square-cache-tests.js
       - name: Test persistent transposition table reuse
         run: node engine/persistent-tt-tests.js
       - name: Run bounded search benchmark (normal mode, 8 positions)
