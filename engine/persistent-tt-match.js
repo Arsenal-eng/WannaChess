@@ -83,7 +83,7 @@ const aggregate=arm=>({
 const report={
  schemaVersion:1,createdAt:new Date().toISOString(),
  config:{games:played.length,pairedOpenings:pairCount,maxPly,search:config},
- result:{persistentWins:wins,draws,persistentLosses:losses,score:+(wins+draws*.5).toFixed(1),scorePercent:+((wins+draws*.5)/played.length*100).toFixed(1)},
+ result:{persistentWins:wins,draws,persistentLosses:losses,plyCapDraws,score:+(wins+draws*.5).toFixed(1),scorePercent:+((wins+draws*.5)/played.length*100).toFixed(1)},
  aggregate:{persistent:aggregate('persistent'),baseline:aggregate('baseline')},
  games:played,elapsedMs:+(performance.now()-started).toFixed(1),
  interpretation:'Self-play A/B signal only. Both arms use the same engine; this is not an Elo rating or a substitute for a large independent match against a fixed opponent. Each game gives one side a persistent TT across its moves and the other side a fresh TT per search; colors are swapped in paired games.'
