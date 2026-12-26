@@ -242,6 +242,17 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
 if(typeof self!=='undefined')self.onmessage = event => {
   try {
     const data=event.data||{};
+    if(data.kind==='ponder') {
+      startPondering(data);
+      return;
+    }
+    if(data.kind==='stopPonder') {
+      stopPondering(true);
+      return;
+    }
+    // A real search takes priority over background pondering, but retains the
+    // same worker and therefore the same per-game transposition table.
+    stopPondering(false);
     if(data.kind==='positionEvaluation') {
       const result=WGE.bestMove(data.fen,{
         depth:4,maxNodes:90000,timeMs:1200,useBook:false,fastMode:false
