@@ -9,36 +9,45 @@ export function distinctBestMoveList(best, second) {
 }
 
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
-let activeToken=0;
-self.onmessage=async event=>{
-  const data=event.data||{};
-  if(data.kind==='stop'){activeToken++;return;}
-  if(data.kind!=='start')return;
-  const token=++activeToken,fen=data.fen;
-  try{
+
+export async function handleBestMovesMessage(data,postMessage,tableProvider,isCancelled=()=>false) {
+  if(data.kind!=='start'&&data.kind!=='bestMoves')return;
+  const fen=data.fen;
+  try {
     const legal=WGE.legalMoves(fen).map(item=>item.uci).filter(Boolean);
-    if(!legal.length){self.postMessage({type:'done',result:null});return;}
+    if(!legal.length){postMessage({type:'done',result:null});return;}
     let latest=null;
-    for(let depth=1;;depth++){
-      if(token!==activeToken)return;
-      // This position owns the worker until the UI terminates it on the next ply.
+    const history=Array.isArray(data.history)?data.history:[];
+    for(let depth=1;depth<=64&&!isCancelled();depth++){
+      const table=tableProvider({history,fastMode:false});
       const options={depth,maxDepth:depth,maxNodes:Infinity,timeMs:Infinity,
-        useBook:false,fastMode:false};
+        useBook:false,fastMode:false,history,transpositionTable:table};
       const best=WGE.bestMove(fen,options);
-      if(token!==activeToken)return;
+      if(isCancelled())return;
       let second=null;
       if(legal.length>1&&best.move){
         second=WGE.bestMove(fen,{...options,searchMoves:legal.filter(move=>move!==best.move)});
       }
-      if(token!==activeToken)return;
+      if(isCancelled())return;
       const moves=distinctBestMoveList(best,second);
       latest={moves,depth:Math.min(best.depth,second?second.depth:best.depth),
         nodes:(best.nodes||0)+(second?.nodes||0),score:best.score};
-      self.postMessage({type:'progress',result:latest});
+      postMessage({type:'progress',result:latest});
       await pause();
     }
-    if(token===activeToken)self.postMessage({type:'done',result:latest});
+    if(!isCancelled())postMessage({type:'done',result:latest});
   }catch(error){
-    if(token===activeToken)self.postMessage({type:'error',message:error?.message||String(error)});
+    if(!isCancelled())postMessage({type:'error',message:error?.message||String(error)});
   }
-};
+}
+
+// Keep the dedicated-worker entry point as a compatibility fallback.
+if(typeof self!=='undefined' && typeof document==='undefined') {
+  const tables=new Map();
+  const tableProvider=options=>{
+    const key=(options.fastMode?'fast':'normal')+'|'+(options.history||[]).slice(-150).join(';');
+    if(!tables.has(key))tables.set(key,new Map());
+    return tables.get(key);
+  };
+  self.onmessage=event=>handleBestMovesMessage(event.data||{},message=>self.postMessage(message),tableProvider);
+}
