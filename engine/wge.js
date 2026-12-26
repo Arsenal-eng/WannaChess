@@ -4,6 +4,7 @@ import { WGE_TRAINED_PARAMS } from './wge-trained-params.js';
  * WannaChess Gambit Engine (WGE) - independent classical chess core
  * Original implementation; no Stockfish source or NNUE weights used.
  * API: import { WGE } from './wge.js'
+ * Search optimization experiment: QSearch lazy ordering + temporary board probes.
  */
 const FILES = 'abcdefgh';
 const VALUES = { p:100, n:320, b:335, r:500, q:900, k:0 };
