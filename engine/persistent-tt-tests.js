@@ -17,6 +17,27 @@ for(const p of positions){
  const legal=r=>!!r.move&&WGE.legalMoves(p.fen).some(m=>m.uci===r.move);
  rows.push({position:p.name,cold:{...sig(cold.result),nodes:cold.result.nodes,ttHits:cold.result.ttHits,ms:+cold.ms.toFixed(2)},persistentFirst:{...sig(first.result),nodes:first.result.nodes,ttHits:first.result.ttHits,ms:+first.ms.toFixed(2),entries:first.stats.entries},persistentWarm:{...sig(warm.result),nodes:warm.result.nodes,ttHits:warm.result.ttHits,ms:+warm.ms.toFixed(2),entries:warm.stats.entries},legal:legal(cold.result)&&legal(first.result)&&legal(warm.result),stable:JSON.stringify(sig(first.result))===JSON.stringify(sig(warm.result)),equivalent:JSON.stringify(sig(cold.result))===JSON.stringify(sig(warm.result))});
 }
+// Realistic cross-ply reuse: search a root, play its chosen move and one legal reply,
+ // then compare a warm-table search of the resulting position with a fresh table.
+const sequenceRows=[];
+for(const item of positions.slice(0,4)){
+ const persistent=WGE.createTranspositionTable(50000), fresh=WGE.createTranspositionTable(50000);
+ const first=WGE.bestMove(item.fen,{...config,transpositionTable:persistent});
+ const afterOwn=WGE.play(item.fen,first.move);
+ const replies=afterOwn?WGE.legalMoves(afterOwn):[];
+ const reply=replies[0];
+ const afterReply=reply?WGE.play(afterOwn,reply.uci):null;
+ if(!afterReply){sequenceRows.push({position:item.name,ok:false,reason:'could not construct legal two-ply continuation'});continue;}
+ const nextFen=WGE.toFEN(afterReply);
+ const warm=WGE.bestMove(nextFen,{...config,transpositionTable:persistent});
+ const cold=WGE.bestMove(nextFen,{...config,transpositionTable:fresh});
+ const signature=r=>({move:r.move??null,score:r.score??null,depth:r.depth??null});
+ sequenceRows.push({position:item.name,firstMove:first.move,reply:reply.uci,
+   warm: {...signature(warm),nodes:warm.nodes,ttHits:warm.ttHits},
+   cold: {...signature(cold),nodes:cold.nodes,ttHits:cold.ttHits},
+   sameMoveScore:JSON.stringify(signature(warm))===JSON.stringify(signature(cold)),
+   legal:!!warm.move&&WGE.legalMoves(nextFen).some(m=>m.uci===warm.move)});
+}
 const params=WGE.getEvaluationParameters(), table=WGE.createTranspositionTable(50000);
 WGE.bestMove(positions[0].fen,{...config,transpositionTable:table});
 const populated=WGE.getTranspositionTableStats(table).entries;
@@ -24,6 +45,6 @@ WGE.setEvaluationParameters({...params,middlegamePlan:params.middlegamePlan===1?
 WGE.bestMove('8/8/8/8/8/8/4k3/7K w - - 0 1',{...config,transpositionTable:table});
 const afterChange=WGE.getTranspositionTableStats(table).entries;
 WGE.setEvaluationParameters(params);
-const report={createdAt:new Date().toISOString(),positions:rows,summary:{count:rows.length,allLegal:rows.every(x=>x.legal),allWarmStable:rows.every(x=>x.stable),sameMoveScoreAsCold:rows.every(x=>x.equivalent),totalColdMs:+rows.reduce((s,x)=>s+x.cold.ms,0).toFixed(2),totalWarmMs:+rows.reduce((s,x)=>s+x.persistentWarm.ms,0).toFixed(2),medianWarmSpeedup:+rows.map(x=>x.cold.ms/Math.max(.01,x.persistentWarm.ms)).sort((a,b)=>a-b)[Math.floor(rows.length/2)].toFixed(3)},invalidation:{populated,entriesAfterParameterChange:afterChange,passed:populated>0&&afterChange===0},note:'Repeated identical FEN microbenchmark; not an Elo or game-strength test.'};
+const report={createdAt:new Date().toISOString(),positions:rows,sequentialReuse:sequenceRows,summary:{count:rows.length,allLegal:rows.every(x=>x.legal),allWarmStable:rows.every(x=>x.stable),sameMoveScoreAsCold:rows.every(x=>x.equivalent),sequentialAllEquivalent:sequenceRows.length===4&&sequenceRows.every(x=>x.ok!==false&&x.sameMoveScore&&x.legal),totalColdMs:+rows.reduce((s,x)=>s+x.cold.ms,0).toFixed(2),totalWarmMs:+rows.reduce((s,x)=>s+x.persistentWarm.ms,0).toFixed(2),medianWarmSpeedup:+rows.map(x=>x.cold.ms/Math.max(.01,x.persistentWarm.ms)).sort((a,b)=>a-b)[Math.floor(rows.length/2)].toFixed(3)},invalidation:{populated,entriesAfterParameterChange:afterChange,passed:populated>0&&afterChange===0},note:'Repeated identical FEN microbenchmark; not an Elo or game-strength test.'};
 console.log(JSON.stringify(report,null,2));
-if(!report.summary.allLegal||!report.summary.allWarmStable||!report.summary.sameMoveScoreAsCold||!report.invalidation.passed)process.exitCode=1;
+if(!report.summary.allLegal||!report.summary.allWarmStable||!report.summary.sameMoveScoreAsCold||!report.summary.sequentialAllEquivalent||!report.invalidation.passed)process.exitCode=1;
