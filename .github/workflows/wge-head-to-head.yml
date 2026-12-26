@@ -22,27 +22,6 @@ on:
         type: choice
         options: ["150", "300", "500", "750"]
 jobs:
-  qsearch-speed-ab:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Check QSearch A/B script syntax
-        run: node --check engine/qsearch-speed-ab.js
-      - name: Run 17-position QSearch parity and speed comparison
-        run: node engine/qsearch-speed-ab.js
-      - name: Upload QSearch A/B report
-        uses: actions/upload-artifact@v4
-        with:
-          name: weytzeug-qsearch-speed-ab-${{ github.run_number }}
-          path: engine/training/latest-qsearch-speed-ab.json
-          if-no-files-found: error
-          retention-days: 90
   paired-match:
     runs-on: ubuntu-latest
     timeout-minutes: 45
