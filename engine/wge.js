@@ -1213,15 +1213,37 @@ function resolvesExistingValuableThreat(before,after,move,side,beforeItems=[]) {
   }
   return bestImprovement;
 }
+function hasLegalMove(p) {
+  // Quiescence often needs only to distinguish a terminal position from one
+  // with at least one legal move. Stop at the first legal candidate instead
+  // of validating every quiet move and allocating a full move list.
+  for(const move of pseudo(p)) {
+    if(legalFromPseudo(p,[move]).length)return true;
+  }
+  return false;
+}
+function hasImmediateMateInOne(p) {
+  // Preserve the mate-in-one guard on stand-pat cutoffs without first building
+  // the complete legal move list. Validate each candidate before checking it.
+  for(const move of pseudo(p)) {
+    if(!legalFromPseudo(p,[move]).length)continue;
+    const child=make(p,move);
+    if(inCheck(child,child.turn)&&!hasLegalMove(child))return true;
+  }
+  return false;
+}
 function quiescence(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   return withRepetitionGuard(p,ctx,()=>quiescenceNode(p,alpha,beta,ply,ctx,absolutePly));
 }
 function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
   searchTick(ctx);
   const checked=inCheck(p);
-  // Terminal positions take precedence over move-count draws.
-  const allLegal=legal(p);
-  if(!allLegal.length)return checked?-MATE+absolutePly:0;
+  // Terminal positions take precedence over move-count draws. In check we
+  // need every evasion; otherwise a single legal move is enough to rule out
+  // stalemate until the full tactical candidate list is actually required.
+  let allLegal=checked?legal(p):null;
+  if(checked&&!allLegal.length)return -MATE+absolutePly;
+  if(!checked&&!hasLegalMove(p))return 0;
   if(insufficientMaterial(p)||p.half>=150)return 0;
   const canClaimFifty=p.half>=100;
   const stand=evaluate(p);
@@ -1232,11 +1254,7 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
       // A stand-pat cutoff must not hide a one-move checkmate. This matters
       // most in lost positions: a large material advantage can otherwise
       // cause q-search to return before it even tests a forcing mate.
-      for(const move of allLegal) {
-        const child=make(p,move);
-        if(!inCheck(child,child.turn))continue;
-        if(!legal(child).length)return MATE-absolutePly-1;
-      }
+      if(hasImmediateMateInOne(p))return MATE-absolutePly-1;
       return beta;
     }
     if(baseline>alpha)alpha=baseline;
@@ -1253,6 +1271,9 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     }
     return best;
   }
+  // Materialize the complete legal list only when the position survives
+  // stand-pat and depth cutoffs and actually needs tactical candidates.
+  if(!checked)allLegal=legal(p);
   // Quiescence includes captures/promotions, checks and a tightly bounded
   // set of quiet forcing moves. A zwischenzug that attacks a queen/rook or
   // deflects its sole defender must not disappear merely because it is quiet.
