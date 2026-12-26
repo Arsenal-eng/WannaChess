@@ -786,7 +786,7 @@ async function drainWgeReviewQueue(){
           if(data.stage==='best')progress.bestNodes=data.nodes||0;else if(data.stage==='played')progress.playedNodes=data.nodes||0;
           progress.totalNodes=progress.bestNodes+progress.playedNodes;progress.depth=data.depth||0;progress.stage=data.stage;
           document.getElementById('reviewLiveStatus').textContent=(data.stage==='best'?'Поиск лучшего хода':'Проверка сыгранного хода')+' · глубина '+(data.depth||0);
-          document.getElementById('reviewLiveInfo').textContent='Узлов всего: '+progress.totalNodes.toLocaleString('ru-RU')+' · лучший вариант: '+progress.bestNodes.toLocaleString('ru-RU')+' · сыгранный ход: '+progress.playedNodes.toLocaleString('ru-RU');
+          document.getElementById('reviewLiveInfo').textContent='Ход '+Math.ceil(history.indexOf(job.state)/2)+' · '+(job.state._san||'ход')+'\nУзлов всего: '+progress.totalNodes.toLocaleString('ru-RU')+' · лучший вариант: '+progress.bestNodes.toLocaleString('ru-RU')+' · сыгранный ход: '+progress.playedNodes.toLocaleString('ru-RU');
           renderReviewMoveCounts();return;
         }
         clearTimeout(timeout);wgeReviewAbort=null;if(data.error)reject(new Error(data.error));else if(data.type==='analysis')resolve(data.result);
