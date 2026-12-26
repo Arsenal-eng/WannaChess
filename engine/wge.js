@@ -1280,7 +1280,9 @@ function hasPotentialValuableAttack(p,side) {
     const piece=p.board[square];
     if(piece==='.'||colorOf(piece)!==side||piece.toLowerCase()==='p'||piece.toLowerCase()==='k')continue;
     if((VALUES[piece.toLowerCase()]||0)<300)continue;
-    if(attackersTo(p,square,foe).length)return true;
+    // This is a yes/no gate; attackersTo() allocates an array of attacker
+    // records that the caller immediately throws away. Use the boolean map.
+    if(attacked(p,square,foe))return true;
   }
   return false;
 }
