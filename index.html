@@ -754,7 +754,8 @@ async function drainWgeReviewQueue(){
           const now=Date.now(),depth=Number(data.depth)||0;
           if(now-lastProgressPaint>=250||depth!==lastProgressDepth){
             lastProgressPaint=now;lastProgressDepth=depth;
-            const stage=data.stage==='played'?'Проверка сыгранного хода':'Поиск лучшего хода';
+            const stage=data.stage==='diagnostics'?'Проверка безопасности позиции':
+              data.stage==='played'?'Проверка сыгранного хода':'Поиск лучшего хода';
             const label='D'+depth+' · '+(Number(data.totalNodes)||0).toLocaleString('ru-RU');
             job.state._wgeReview={kind:'pending',label,detail:stage+' · '+label+' узлов'};
             const square=job.state._move&&job.state._move.to;
