@@ -1,5 +1,20 @@
 import { WGE } from './wge.js';
 
+// One bounded transposition-table namespace per compatible history and search mode.
+// The SharedWorker owns this cache, so separate UI tasks can reuse completed nodes.
+const workerTranspositionTables=new Map();
+export function sharedSearchTable(options={}) {
+  const history=Array.isArray(options.history)?options.history.slice(-150):[];
+  const mode=[options.fastMode?'fast':'normal',options.disableNullMove?'no-null':'null',
+    options.disableLMR?'no-lmr':'lmr',options.disableStrategicVariety?'fixed-root':'variety'].join(':');
+  const key=mode+'|'+history.join(';');
+  let table=workerTranspositionTables.get(key);
+  if(!table){table=new Map();workerTranspositionTables.set(key,table);
+    while(workerTranspositionTables.size>6)workerTranspositionTables.delete(workerTranspositionTables.keys().next().value);
+  }else{workerTranspositionTables.delete(key);workerTranspositionTables.set(key,table);}
+  return table;
+}
+
 // analyzeDefensiveIntegrity returns reports under "white" and "black";
 // search/game state uses "w" and "b". Keep this translation in one place so
 // move-review diagnostics cannot silently read an undefined property.
@@ -113,11 +128,11 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
     };
     const limits=tiers[0]||{depth:Math.max(2,Number(options.depth)||4),maxDepth:Math.max(2,Number(options.depth)||4),
       maxNodes:Infinity,timeMs:Infinity};
-    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,disableStrategicVariety:true,history,
+    best=WGE.bestMove(beforeFen,{...limits,transpositionTable:sharedSearchTable({...limits,history,fastMode:false}),useBook:false,fastMode:false,disableStrategicVariety:true,history,
       onProgress:p=>reportProgress('best',p),
       onDepthComplete:snapshot=>{bestByDepth.set(snapshot.depth,snapshot);emitMatchedDepth(snapshot.depth);}
     });
-    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,disableStrategicVariety:true,history,searchMoves:[uci],
+    played=WGE.bestMove(beforeFen,{...limits,transpositionTable:sharedSearchTable({...limits,history,fastMode:false}),useBook:false,fastMode:false,disableStrategicVariety:true,history,searchMoves:[uci],
       onProgress:p=>reportProgress('played',p),
       onDepthComplete:snapshot=>{playedByDepth.set(snapshot.depth,snapshot);emitMatchedDepth(snapshot.depth);}
     });
@@ -167,24 +182,24 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   return {kind,lossCp,confidence,...diagnostics,...searchDiagnostics,detail};
 }
 
-if(typeof self!=='undefined')self.onmessage = event => {
+export function handleWGEMessage(data,postMessage=message=>self.postMessage(message),isCancelled=()=>false) {
   try {
-    const data=event.data||{};
     if(data.kind==='positionEvaluation') {
       const fen=data.fen;
       const sideToMove=fen.split(' ')[1]==='b'?'b':'w';
       let depth=Math.max(3,Number(data.depth)||3);
       const evaluateNextDepth=()=>{
+        if(isCancelled())return;
         const result=WGE.bestMove(fen,{
           depth,maxDepth:depth,maxNodes:Infinity,timeMs:Infinity,
-          useBook:false,fastMode:false
+          transpositionTable:sharedSearchTable({history:data.history,fastMode:false}),history:data.history||[],useBook:false,fastMode:false
         });
         const blackAdvantage=sideToMove==='b'?result.score:-result.score;
-        self.postMessage({type:'positionEvaluation',result:{
+        postMessage({type:'positionEvaluation',result:{
           blackAdvantage,depth:result.depth,move:result.move,nodes:result.nodes
         }});
         depth++;
-        setTimeout(evaluateNextDepth,0);
+        if(!isCancelled())setTimeout(evaluateNextDepth,0);
       };
       evaluateNextDepth();
       return;
@@ -194,15 +209,15 @@ if(typeof self!=='undefined')self.onmessage = event => {
       const targetDepth=Math.max(2,Math.min(64,Number(options.depth)||5));
       const result=analyzeMove(data.beforeFen,data.afterFen,data.uci,{
         ...options,depth:targetDepth,maxDepth:targetDepth,
-        onProgress:progress=>self.postMessage({type:'analysisProgress',...progress}),
+        onProgress:progress=>postMessage({type:'analysisProgress',...progress}),
         onDepthVerdict:(snapshot,depth)=>{
           const result={...snapshot,
             detail:'Предварительный вердикт на глубине '+depth+': '+snapshot.detail,
             confidence:'предварительная'};
-          self.postMessage({type:'analysis',result,depth,intermediate:true});
+          postMessage({type:'analysis',result,depth,intermediate:true});
         }
       });
-      self.postMessage({type:'analysis',result,depth:result.depth||targetDepth,intermediate:false});
+      postMessage({type:'analysis',result,depth:result.depth||targetDepth,intermediate:false});
       return;
     }
     if(data.kind==='analyzeGame') {
@@ -212,34 +227,41 @@ if(typeof self!=='undefined')self.onmessage = event => {
       let round=0;
       const yieldToWorker=()=>new Promise(resolve=>setTimeout(resolve,0));
       const reviewForever=async()=>{
-        while(true) {
+        while(!isCancelled()) {
           round++;
-          for(let index=0;index<moves.length;index++) {
+          for(let index=0;index<moves.length&&!isCancelled();index++) {
             const move=moves[index];
             try {
+              const moveHistory=moves.slice(0,index).map(previous=>previous.beforeFen);
               const result=analyzeMove(move.beforeFen,move.afterFen,move.uci,
-                {...options,depth:targetDepth,timeMs:1300,
-                  onProgress:progress=>self.postMessage({type:'analysisProgress',index,round,targetDepth,...progress})});
-              self.postMessage({type:'analysis',index,round,targetDepth,result});
+                {...options,history:moveHistory,depth:targetDepth,timeMs:1300,
+                  onProgress:progress=>postMessage({type:'analysisProgress',index,round,targetDepth,...progress})});
+              postMessage({type:'analysis',index,round,targetDepth,result});
             } catch(error) {
-              self.postMessage({type:'analysis',index,round,targetDepth,result:{
+              postMessage({type:'analysis',index,round,targetDepth,result:{
                 kind:'provisional',detail:'Ошибка анализа: '+(error?.message||String(error))
               }});
             }
             await yieldToWorker();
           }
+          if(isCancelled())return;
           targetDepth=Math.min(64,targetDepth+1);
         }
       };
       reviewForever();
       return;
     }
+    const baseOptions=data.options||{};
     const result = WGE.bestMove(data.fen, {
-      ...(data.options || {}),
-      onProgress: progress => self.postMessage({ type: 'progress', ...progress })
+      ...baseOptions,
+      transpositionTable:sharedSearchTable(baseOptions),
+      onProgress: progress => postMessage({ type: 'progress', ...progress })
     });
-    self.postMessage({ type: 'done', result });
+    postMessage({ type: 'done', result });
   } catch (error) {
-    self.postMessage({ type: 'done', error: error && error.message ? error.message : String(error) });
+    postMessage({ type: 'done', error: error && error.message ? error.message : String(error) });
   }
-};
+}
+
+if(typeof self!=='undefined' && typeof document==='undefined')
+  self.onmessage=event=>handleWGEMessage(event.data||{});
