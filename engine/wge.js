@@ -1320,6 +1320,18 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
     const threatenedSquares=existingThreats.filter(item=>threatSeverity(item.risk)>=2);
     const hasExistingValuableThreat=threatenedSquares.length>0;
     const intermezzoSources=ply===0?exchangeIntermezzoSources(p,p.turn):[];
+    // A newly created forcing/deflection threat must attack at least one
+    // previously unattacked enemy piece. Cache that before-move fact once,
+    // then use it as an exact cheap gate before the heavier motif scans.
+    const quietThreatTargets=[];
+    if(ply===0&&threatMoveCount<1) {
+      for(let square=0;square<128;square++) {
+        if(!inside(square)){square+=7;continue;}
+        const piece=p.board[square];
+        if(piece!=='.'&&colorOf(piece)!==p.turn)
+          quietThreatTargets.push({square,wasAttacked:attacked(p,square,p.turn)});
+      }
+    }
     const quietMoves=hasExistingValuableThreat?
       allLegal.filter(move=>p.board[move.to]==='.'&&move.flags!=='ep'&&!move.promo):[];
     quietMoves.sort((a,b)=>{
@@ -1361,11 +1373,25 @@ function quiescenceNode(p,alpha,beta,ply=0,ctx,absolutePly=0) {
         if(inCheck(child,enemy(p.turn)))return 'check';
         if(intermezzoCount<1&&exchangeIntermezzoTargets(p,child,p.turn,intermezzoSources).length)
           return 'intermezzo';
-        if(threatMoveCount<1&&
-          (createsForcingThreat(p,child,p.turn)||deflectionTargets(p,child,p.turn).length>0))
-          return 'threat';
+        if(threatMoveCount<1) {
+          for(const target of quietThreatTargets) {
+            if(!target.wasAttacked&&attacked(child,target.square,p.turn))
+              return 'potential-threat';
+          }
+        }
         return null;
       });
+      if(forcingKind==='potential-threat') {
+        // These motif detectors compare before and after positions, so they
+        // receive a normal child only after the exact prefilter has passed.
+        const child=make(p,move);
+        if(createsForcingThreat(p,child,p.turn)||deflectionTargets(p,child,p.turn).length>0) {
+          forcing.push(move);
+          threatMoveCount++;
+          ctx.quiescenceThreatMoves=(ctx.quiescenceThreatMoves||0)+1;
+        }
+        continue;
+      }
       if(forcingKind==='check') {
         forcing.push(move);
         continue;
