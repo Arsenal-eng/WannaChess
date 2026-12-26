@@ -37,7 +37,6 @@ const config = {
 };
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function main() {
   try {
