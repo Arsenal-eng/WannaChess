@@ -71,11 +71,21 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
   const tiers=reviewSearchTiers(options);
   const history=Array.isArray(options.history)?options.history:[];
   let best=null, played=null, tierUsed=0;
+  const progressTotals={best:0,played:0},lastProgressNodes={best:0,played:0};
+  const reportProgress=(stage,progress={})=>{
+    if(typeof options.onProgress!=='function')return;
+    const nodes=Number(progress.nodes)||0;
+    progressTotals[stage]+=nodes>=lastProgressNodes[stage]?nodes-lastProgressNodes[stage]:nodes;
+    lastProgressNodes[stage]=nodes;
+    options.onProgress({stage,nodes:progressTotals[stage],depth:Number(progress.depth)||0});
+  };
   for(let tier=0;tier<tiers.length;tier++) {
     tierUsed=tier+1;
     const limits=tiers[tier];
-    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history});
-    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci]});
+    best=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,
+      onProgress:p=>reportProgress('best',p)});
+    played=WGE.bestMove(beforeFen,{...limits,useBook:false,fastMode:false,history,searchMoves:[uci],
+      onProgress:p=>reportProgress('played',p)});
 
     // Never compare scores from different completed depths. If either search
     // stopped early, retry both at the same completed depth with the stronger
@@ -86,9 +96,11 @@ function analyzeMove(beforeFen, afterFen, uci, options={}) {
       // Keep the result already completed at commonDepth. Re-search only the
       // deeper side instead of repeating both expensive searches.
       if(best.depth>commonDepth)
-        best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history});
+        best=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,
+          onProgress:p=>reportProgress('best',p)});
       if(played.depth>commonDepth)
-        played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci]});
+        played=WGE.bestMove(beforeFen,{...matched,useBook:false,fastMode:false,history,searchMoves:[uci],
+          onProgress:p=>reportProgress('played',p)});
     }
     if(best.depth>=limits.depth && best.depth===played.depth) break;
     // If both searches only reached a shallow common depth, try the larger tier.
@@ -177,7 +189,8 @@ if(typeof self!=='undefined')self.onmessage = event => {
             const move=moves[index];
             try {
               const result=analyzeMove(move.beforeFen,move.afterFen,move.uci,
-                {...options,depth:targetDepth,timeMs:1300});
+                {...options,depth:targetDepth,timeMs:1300,
+                  onProgress:progress=>self.postMessage({type:'analysisProgress',index,round,targetDepth,...progress})});
               self.postMessage({type:'analysis',index,round,targetDepth,result});
             } catch(error) {
               self.postMessage({type:'analysis',index,round,targetDepth,result:{
