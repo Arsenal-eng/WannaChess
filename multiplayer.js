@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 const pieces = { w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"}, b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"} };
 const controls = new Set(["1+3","1+0","3+5","3+0","10+5","10+0","20+10","20+0"]);
 const rank = n => n<=200?"Новичок":n<=350?"Пешка":n<=500?"Конь":n<=650?"Слон":n<=850?"Ладья":n<=1000?"Ферзь":n<=1400?"WM · WannaMaster":n<=1600?"BM · BetaMaster":n<=1800?"AM · AlphaMaster":n<=2000?"CM · CentaurMaster":"Мастер";
-let user=null, matchState=null, matchChannel=null, selected=null, legalTargets=[], busy=false, queueActive=false, queueTimer=null, clockTimer=null, boardGame=null, onlineOpponent=false, timeoutCheckPending=false, lastTimeoutCheck=0;
+let user=null, matchState=null, matchChannel=null, selected=null, legalTargets=[], busy=false, queueActive=false, queueTimer=null, clockTimer=null, boardGame=null, onlineOpponent=false, timeoutCheckPending=false, lastTimeoutCheck=0, lastStateRefresh=0;
 
 function toast(message){$("toast").textContent=message||"";}
 function setStatus(message){$("status").textContent=message;}
@@ -50,6 +50,7 @@ function squareOrder(){
   const ranks=myColor()==="white"? "87654321":"12345678";
   return {files,ranks};
 }
+function pieceSvg(piece){const p=piece.color==="w"?piece.type.toUpperCase():piece.type;const white=p===p.toUpperCase(),type=p.toLowerCase();const grad=white?'ivory':'iron';const common='<path d="M17 88 Q50 80 83 88 L88 96 Q50 101 12 96Z"/><path d="M23 83 Q50 78 77 83 L83 89 Q50 94 17 89Z" opacity=".8"/>';const classicShapes={p:'<circle cx="50" cy="22" r="11"/><path d="M43 34 Q45 43 38 51 Q30 61 34 76 L66 76 Q70 61 62 51 Q55 43 57 34Z"/>',r:'<path d="M25 20 H38 V30 H45 V20 H55 V30 H62 V20 H75 V42 H69 L73 78 H27 L31 42 H25Z"/>',n:'<path d="M29 77 L31 58 Q24 44 31 32 Q39 18 62 15 L76 25 L68 34 Q78 43 70 55 L72 77Z"/><path d="M39 35 Q49 27 61 31 Q54 37 43 40Z" fill="#222" opacity=".45"/>',b:'<path d="M50 12 Q67 25 61 39 Q58 46 68 56 Q76 65 72 78 H28 Q24 65 32 56 Q42 46 39 39 Q33 25 50 12Z"/><path d="M42 25 L58 42" stroke="#333" stroke-width="4" fill="none"/>',q:'<path d="M23 30 L34 42 L42 23 L50 41 L59 23 L67 42 L78 30 L72 78 H28Z"/><circle cx="23" cy="25" r="5"/><circle cx="42" cy="17" r="5"/><circle cx="59" cy="17" r="5"/><circle cx="78" cy="25" r="5"/>',k:'<path d="M43 12 H57 V27 H70 V39 H60 Q59 49 69 57 Q76 64 72 78 H28 Q24 64 31 57 Q41 49 40 39 H30 V27 H43Z"/><path d="M50 2 V23 M40 12 H60" stroke="currentColor" stroke-width="5" fill="none"/>'};const shapes=classicShapes;return '<svg viewBox="0 0 100 104" aria-hidden="true"><defs><linearGradient id="ivory" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffdf5"/><stop offset=".48" stop-color="#d9d0bd"/><stop offset="1" stop-color="#8d8578"/></linearGradient><linearGradient id="iron" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#727b86"/><stop offset=".45" stop-color="#303741"/><stop offset="1" stop-color="#101419"/></linearGradient></defs><g fill="url(#'+grad+')" stroke="'+(white?'#827968':'#080b0f')+'" stroke-width="2.3" stroke-linejoin="round">'+shapes[type]+common+'</g><path d="M30 80 Q50 74 70 80" fill="none" stroke="'+(white?'#fff':'#aeb7c2')+'" stroke-width="2" opacity=".55"/></svg>';}
 function renderBoard(){
   const el=$("board");el.innerHTML="";
   if(!boardGame){return;}
@@ -59,10 +60,10 @@ function renderBoard(){
     b.className="square "+(((files.charCodeAt(fi)-97)+Number(ranks[ri]))%2===0?"light":"dark");
     if(selected===sq)b.classList.add("selected");
     if(legalTargets.includes(sq))b.classList.add(piece?"capture":"target");
-    if(piece){const span=document.createElement("span");span.className="piece";span.textContent=pieces[piece.color][piece.type];b.appendChild(span);}
+    if(piece){const span=document.createElement("span");span.className="piece "+(piece.color==="w"?"white":"black");span.innerHTML=pieceSvg(piece);b.appendChild(span);}
     if(fi===0){const c=document.createElement("span");c.className="coord";c.textContent=ranks[ri];b.appendChild(c);}
     if(ri===7){const c=document.createElement("span");c.className="coord";c.style.cssText="left:auto;right:4px;top:auto;bottom:2px";c.textContent=files[fi];b.appendChild(c);}
-    b.disabled=matchState.match.status!=="active"||!isMyTurn();
+    b.setAttribute("aria-disabled",String(matchState.match.status!=="active"||!isMyTurn()));
     b.addEventListener("click",()=>clickSquare(sq));
     el.appendChild(b);
   }
@@ -261,6 +262,10 @@ setInterval(async()=>{
   if(!matchState)return;
   renderClocks();
   const m=matchState.match;
+  if(Date.now()-lastStateRefresh>3000){
+    lastStateRefresh=Date.now();
+    try{await loadState(m.id,true);}catch(error){toast(error.message);}
+  }
   const activeColor=m.ply%2===0?"white":"black";
   if(m.status==="active"&&displayClock(activeColor)==="0:00"&&!timeoutCheckPending&&Date.now()-lastTimeoutCheck>1800){
     timeoutCheckPending=true;lastTimeoutCheck=Date.now();
