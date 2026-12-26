@@ -227,7 +227,27 @@ function insufficientMaterial(p) {
   if(knights===2&&bishops===0&&(knightsBySide.w===2||knightsBySide.b===2))return true;
   return knights===0&&sameBishopColor;
 }
-function gamePhase(p) {
+function buildEvaluationScan(p) {
+  const pieceSquares={w:[],b:[]};
+  const pawnSquares={w:[],b:[]};
+  const pawnFiles={w:Array(8).fill(0),b:Array(8).fill(0)};
+  let phase=0,queens=0,rooks=0,minors=0;
+  for(let sq=0;sq<128;sq++) {
+    if(!inside(sq)){sq+=7;continue;}
+    const pc=p.board[sq];
+    if(pc==='.')continue;
+    const color=colorOf(pc),type=pc.toLowerCase();
+    pieceSquares[color].push(sq);
+    if(type==='p') { pawnSquares[color].push(sq);pawnFiles[color][sq&7]++; }
+    if(type==='q'){phase+=4;queens++;}
+    else if(type==='r'){phase+=2;rooks++;}
+    else if(type==='b'||type==='n'){phase++;minors++;}
+  }
+  return {pieceSquares,pawnSquares,pawnFiles,
+    phaseInfo:{phase:Math.min(24,phase),queens,rooks,minors}};
+}
+function gamePhase(p,scan=null) {
+  if(scan?.phaseInfo)return {...scan.phaseInfo};
   let phase=0, queens=0, rooks=0, minors=0;
   for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
@@ -294,11 +314,11 @@ function analyzeMinorActivity(fen) {
   return {side:p.turn,pieces};
 }
 
-function pawnStructureProfile(p,color) {
+function pawnStructureProfile(p,color,scan=null) {
   const own=color==='w'?'P':'p';
-  const squares=[];
-  const files=Array(8).fill(0);
-  for(let sq=0;sq<128;sq++) {
+  const squares=scan?scan.pawnSquares[color]:[];
+  const files=scan?scan.pawnFiles[color].slice():Array(8).fill(0);
+  if(!scan)for(let sq=0;sq<128;sq++) {
     if(!inside(sq)){sq+=7;continue;}
     if(p.board[sq]===own) { squares.push(sq); files[sq&7]++; }
   }
@@ -322,13 +342,20 @@ function analyzePawnStructure(fen) {
   const p=typeof fen==='string'?position(fen):clone(fen);
   return {white:pawnStructureProfile(p,'w'),black:pawnStructureProfile(p,'b')};
 }
-function middlegamePlanProfile(p,color) {
+function middlegamePlanProfile(p,color,scan=null) {
   const ownPawn=color==='w'?'P':'p', enemyPawn=color==='w'?'p':'P';
   const pieces=[];let bishops=0,rooks=0,outposts=0,openRookFiles=0,seventhRankRooks=0;
   let rookSquares=[],centerControl=0,space=0;
-  for(let sq=0;sq<128;sq++) {
-    if(!inside(sq)){sq+=7;continue;}
-    const pc=p.board[sq];if(pc==='.'||colorOf(pc)!==color)continue;
+  let pieceSquares=scan?.pieceSquares[color];
+  if(!pieceSquares) {
+    pieceSquares=[];
+    for(let sq=0;sq<128;sq++) {
+      if(!inside(sq)){sq+=7;continue;}
+      if(p.board[sq]!=='.'&&colorOf(p.board[sq])===color)pieceSquares.push(sq);
+    }
+  }
+  for(const sq of pieceSquares) {
+    const pc=p.board[sq];
     const type=pc.toLowerCase(),row=sq>>4,file=sq&7;
     if(type==='b')bishops++;
     if(type==='r'){rooks++;rookSquares.push(sq);}
@@ -350,8 +377,10 @@ function middlegamePlanProfile(p,color) {
     if((color==='w'?row<=3:row>=4)&&type!=='k')space++;
   }
   for(const sq of rookSquares) {
-    const file=sq&7,row=sq>>4;let own=false,foe=false;
-    for(let r=0;r<8;r++){const pc=p.board[r*16+file];if(pc===ownPawn)own=true;if(pc===enemyPawn)foe=true;}
+    const file=sq&7,row=sq>>4;
+    let own=scan?scan.pawnFiles[color][file]>0:false;
+    let foe=scan?scan.pawnFiles[enemy(color)][file]>0:false;
+    if(!scan)for(let r=0;r<8;r++){const pc=p.board[r*16+file];if(pc===ownPawn)own=true;if(pc===enemyPawn)foe=true;}
     if(!own)openRookFiles+=foe?1:1.6;
     if(color==='w'?row===1:row===6)seventhRankRooks++;
   }
@@ -773,7 +802,8 @@ function legalTacticalSafetyProfile(p,side,pinMaps=null) {
 function evaluate(p) {
   if(insufficientMaterial(p))return 0;
   let score=0;
-  const phaseInfo=gamePhase(p), phase=phaseInfo.phase, endgameWeight=(24-phase)/24;
+  const evaluationScan=buildEvaluationScan(p);
+  const phaseInfo=gamePhase(p,evaluationScan), phase=phaseInfo.phase, endgameWeight=(24-phase)/24;
   const developed={w:0,b:0};
   const minorActivity={w:0,b:0};
   const centralInfluence={w:0,b:0};
@@ -883,10 +913,10 @@ function evaluate(p) {
   }
   // Strategic middlegame plans: bishop pair, stable outposts, rook files,
   // seventh-rank activity, connected rooks, space and central coordination.
-  const plans={w:middlegamePlanProfile(p,'w'),b:middlegamePlanProfile(p,'b')};
+  const plans={w:middlegamePlanProfile(p,'w',evaluationScan),b:middlegamePlanProfile(p,'b',evaluationScan)};
   for(const c of ['w','b'])score+=(c==='w'?1:-1)*plans[c].score*(0.35+0.65*phase/24)*EVALUATION_PARAMETERS.middlegamePlan;
   // Penalize durable pawn-structure weaknesses and reward connected chains.
-  for(const c of ['w','b']) score+=(c==='w'?1:-1)*pawnStructureProfile(p,c).score*EVALUATION_PARAMETERS.pawnStructure;
+  for(const c of ['w','b']) score+=(c==='w'?1:-1)*pawnStructureProfile(p,c,evaluationScan).score*EVALUATION_PARAMETERS.pawnStructure;
   // Reward a central pawn that is under attack but adequately defended.
   // This helps the search value real support rather than random piece shuffling.
   for(const c of ['w','b']) {
@@ -3855,10 +3885,29 @@ function perft(p,depth) {
   if(depth===0)return 1;
   let n=0; for(const m of legal(p))n+=perft(make(p,m),depth-1); return n;
 }
+function evaluationScanParity(fen) {
+  const p=typeof fen==='string'?position(fen):clone(fen);
+  const scan=buildEvaluationScan(p);
+  const legacy={
+    phase:gamePhase(p),
+    whitePawns:pawnStructureProfile(p,'w'),
+    blackPawns:pawnStructureProfile(p,'b'),
+    whitePlan:middlegamePlanProfile(p,'w'),
+    blackPlan:middlegamePlanProfile(p,'b')
+  };
+  const shared={
+    phase:gamePhase(p,scan),
+    whitePawns:pawnStructureProfile(p,'w',scan),
+    blackPawns:pawnStructureProfile(p,'b',scan),
+    whitePlan:middlegamePlanProfile(p,'w',scan),
+    blackPlan:middlegamePlanProfile(p,'b',scan)
+  };
+  return {passed:JSON.stringify(legacy)===JSON.stringify(shared),legacy,shared};
+}
 export const WGE = { name:'WannaChess Gambit Engine', version:'0.82.1', startFEN:START_FEN,
   position, legalMoves:p=>legal(typeof p==='string'?position(p):p).map(m=>({...m,uci:uci(m)})),
   play:(p,move)=>{const pos=typeof p==='string'?position(p):p;const m=legal(pos).find(x=>uci(x)===move);return m?make(pos,m):null;},
-  bestMove, evaluate, perft, toFEN,
+  bestMove, evaluate, perft, toFEN, analyzeEvaluationScanParity:evaluationScanParity,
   analyzeAttackersTo:(fen,square,color)=>{const p=typeof fen==='string'?position(fen):clone(fen);if(!/^[a-h][1-8]$/.test(square)||!['w','b'].includes(color))return [];const sq=(8-Number(square[1]))*16+(square.charCodeAt(0)-97);return attackersTo(p,sq,color).map(item=>({...item,square:sqName(item.square)}));},
   getEvaluationParameters, setEvaluationParameters,
    analyzeStaticExchange:(fen,move)=>{const p=typeof fen==='string'?position(fen):clone(fen);const m=legal(p).find(item=>uci(item)===move);return m?{move,score:legalStaticExchange(p,m),fen:toFEN(p)}:null;}, analyzeMinorActivity, analyzeMinorPieceComparison, analyzeKnightDeployment, analyzeOpeningPiecePlacement, analyzePawnStructure, analyzeTacticalStatus, analyzeOwnPieceSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,{profile:quickPositionSafetyProfile(pos,side),defensiveStructure:defensiveStructureProfile(pos,side)}]));}, analyzeTacticalSafety:(fen,color=null)=>{const pos=typeof fen==='string'?position(fen):clone(fen);const sides=color?[color]:['w','b'];return Object.fromEntries(sides.map(side=>[side,legalTacticalSafetyProfile(pos,side)]));}, analyzeDefensiveIntegrity, analyzeEndgamePlan,

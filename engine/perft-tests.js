@@ -1848,6 +1848,20 @@ export function runQuiescenceEarlyCutoffTests(engine=WGE) {
   return {passed:true,checks:cases.map(([name])=>name),samples:{mate,stalemate:stale,mateInOne:cutoff}};
 }
 
+export function runEvaluationSharedScanTests(engine=WGE) {
+  const fens=[
+    engine.startFEN,
+    'r1bqk2r/pp1n1ppp/2p1pn2/2bp4/2BPP3/2N2N2/PPP2PPP/R1BQ1RK1 w kq - 0 8',
+    'r3k2r/ppp2ppp/2n1bn2/3qp3/3P4/2P1PN2/PP3PPP/RNBQ1RK1 w kq - 0 9',
+    '8/8/4k3/3p4/3P4/4K3/8/8 w - - 0 1',
+    'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1'
+  ];
+  const results=fens.map(fen=>engine.analyzeEvaluationScanParity(fen));
+  requireTest(results.every(item=>item.passed),
+    'shared evaluation scan preserves phase, pawn structure and middlegame plan profiles');
+  return {passed:true,positions:results.length};
+}
+
 export function runAllWGETests(engine = WGE) {
   return {
     damianoDefenseTrap: runDamianoDefenseTrapTests(engine),
@@ -1875,6 +1889,7 @@ export function runAllWGETests(engine = WGE) {
     quietCheckQuiescence: runQuietCheckQuiescenceTests(engine),
     quietDefensiveEvasionQuiescence: runQuietDefensiveEvasionQuiescenceTests(engine),
     quiescenceEarlyCutoffs: runQuiescenceEarlyCutoffTests(engine),
+    evaluationSharedScan: runEvaluationSharedScanTests(engine),
     checkingQueenTempo: runCheckingQueenTempoTests(engine),
     queenExposureExtension: runQueenExposureExtensionTests(engine),
     middlegamePlans: runMiddlegamePlanTests(engine),
