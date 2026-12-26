@@ -82,11 +82,13 @@ async function main() {
         stopReason: result.stopReason ?? result.limitReason ?? null
       });
       const before = signature(baseline), after = signature(candidate);
-      const identical = same(before, after);
+      const baselineLegal = !!baseline.move && Baseline.legalMoves(item.fen).some(move => move.uci === baseline.move);
+      const candidateLegal = !!candidate.move && Candidate.legalMoves(item.fen).some(move => move.uci === candidate.move);
+      const identical = same(before, after) && baselineLegal && candidateLegal;
       if (!identical) mismatches++;
       const speedup = baselineMs / Math.max(0.01, candidateMs);
       const row = {
-        name: item.name, identical,
+        name: item.name, identical, baselineLegal, candidateLegal,
         baseline: { ...before, elapsedMs: +baselineMs.toFixed(2), nps: Math.round(before.nodes * 1000 / baselineMs) },
         candidate: { ...after, elapsedMs: +candidateMs.toFixed(2), nps: Math.round(after.nodes * 1000 / candidateMs) },
         speedup: +speedup.toFixed(3)
@@ -99,6 +101,7 @@ async function main() {
     const report = {
       schemaVersion: 1,
       createdAt: new Date().toISOString(),
+      positionSet: 'curated-17',
       baselineCommit: BASELINE_SHA,
       baselineVersion: Baseline.version,
       candidateVersion: Candidate.version,
@@ -113,7 +116,7 @@ async function main() {
         totalCandidateNodes: results.reduce((sum,row)=>sum+(row.candidate.nodes||0),0)
       },
       results,
-      note: 'Paired fixed-node search comparison against the exact parent commit before QSearch optimization. Timing is indicative; promote only when all search signatures match.'
+      note: 'Paired fixed-node comparison on 17 curated benchmark/tactical positions against the exact parent commit before QSearch optimization. This is not the earlier user-supplied 17-position set. Timing is indicative; promote only when all search signatures match and both moves are legal.'
     };
     await fs.mkdir(new URL('./training/', import.meta.url), { recursive: true });
     await fs.writeFile(new URL('./training/latest-qsearch-speed-ab.json', import.meta.url), JSON.stringify(report, null, 2) + '\n');
