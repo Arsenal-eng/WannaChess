@@ -74,7 +74,14 @@ function position(fen = START_FEN) {
   return { board, turn, castle: castle === '-' ? '' : castle,
     ep: ep === '-' ? -1 : parseSq(ep), half: +half || 0, full: +full || 1 };
 }
-function clone(p) { return { board:p.board.slice(), turn:p.turn, castle:p.castle, ep:p.ep, half:p.half, full:p.full }; }
+function clone(p) {
+  const copy={board:p.board.slice(),turn:p.turn,castle:p.castle,ep:p.ep,half:p.half,full:p.full};
+  // The board is copied unchanged, so previously cached king squares remain
+  // valid candidates. kingSquare() still verifies them after every child move.
+  if(Number.isInteger(p.whiteKingSquare))copy.whiteKingSquare=p.whiteKingSquare;
+  if(Number.isInteger(p.blackKingSquare))copy.blackKingSquare=p.blackKingSquare;
+  return copy;
+}
 function attacked(p, sq, by) {
   const b=p.board, white=by==='w';
   const pawn=white?'P':'p', knight=white?'N':'n', king=white?'K':'k';
