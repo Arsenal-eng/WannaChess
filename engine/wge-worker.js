@@ -237,7 +237,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
             const move=moves[index];
             try {
               const result=analyzeMove(move.beforeFen,move.afterFen,move.uci,
-                {...options,depth:targetDepth,timeMs:1300,transpositionTable:sharedSearchTable({...options,history}),
+                {...options,depth:targetDepth,timeMs:1300,transpositionTable:sharedSearchTable(options),
                   onProgress:progress=>self.postMessage({type:'analysisProgress',index,round,targetDepth,...progress})});
               self.postMessage({type:'analysis',index,round,targetDepth,result});
             } catch(error) {
