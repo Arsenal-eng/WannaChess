@@ -222,7 +222,54 @@ function wgeFullDepthOptions(depth,history=[]){
   return {depth:targetDepth,maxDepth:targetDepth,maxNodes:Infinity,timeMs:Infinity,
     allowClaimDraw:true,history};
 }
- let positionEvalWorker=null,positionEvalToken=0,positionEvalData=null,analysisVisible=false;
+ let wgeSharedKeepalivePort=null;
+function createWGEWorker(script){
+  if(typeof SharedWorker==='function'){
+    try{
+    if(!wgeSharedKeepalivePort){
+      const keepalive=new SharedWorker('./engine/wge-shared-worker.js',{
+        type:'module',name:'wannachess-wge-engine'
+      });
+      wgeSharedKeepalivePort=keepalive.port;
+      wgeSharedKeepalivePort.onmessage=()=>{};
+      wgeSharedKeepalivePort.start();
+    }
+    const shared=new SharedWorker('./engine/wge-shared-worker.js',{
+      type:'module',name:'wannachess-wge-engine'
+    });
+    const port=shared.port;
+    const client={onmessage:null,onerror:null,_closed:false,
+      postMessage(data){if(!this._closed)port.postMessage(data);},
+      terminate(){
+        if(this._closed)return;
+        this._closed=true;
+        try{port.postMessage({kind:'cancel'});}catch(_){}
+      }
+    };
+    port.onmessage=event=>{
+      const data=event.data||{};
+      if(client._closed){
+        if(data.type==='cancelled')port.close();
+        return;
+      }
+      if(client.onmessage)client.onmessage(event);
+    };
+    port.onmessageerror=event=>{
+      if(client.onerror)client.onerror(event);
+    };
+    shared.onerror=event=>{
+      if(client.onerror)client.onerror(event);
+    };
+    port.start();
+    return client;
+    }catch(error){
+      // Older Safari builds may expose SharedWorker but reject module workers.
+    }
+  }
+  return new Worker(script,{type:'module'});
+}
+
+let positionEvalWorker=null,positionEvalToken=0,positionEvalData=null,analysisVisible=false;
 function wgeEngineSide(){return wgeSideEl.value==='white'? -1:1;}
 function wgeTurn(){return wgeEligible()&&!gameEnded()&&game.t===wgeEngineSide();}
 function gameToFEN(s){
@@ -268,7 +315,7 @@ async function playWGE(){
     return false;
   };
   try{
-    worker=new Worker('./engine/wge-worker.js',{type:'module'});
+    worker=createWGEWorker('./engine/wge-worker.js');
     wgeWorker=worker;
     const packet=await new Promise((resolve,reject)=>{
       worker.onmessage=event=>{
@@ -428,7 +475,7 @@ async function arenaRequest(){
  }else{
   let workerError='';
   try{
-   const worker=new Worker('./engine/wge-worker.js',{type:'module'});arenaWorker=worker;
+   const worker=createWGEWorker('./engine/wge-worker.js');arenaWorker=worker;
    result=await new Promise((resolve,reject)=>{
     worker.onmessage=e=>{
      const d=e.data||{};
@@ -630,7 +677,7 @@ function wgeGameQualitySummary(){
    if(!wgeReviewEl.checked||!analyticsSupported()){return;}
    const fen=gameToFEN(game);
    try{
-     const worker=new Worker('./engine/wge-worker.js',{type:'module'});positionEvalWorker=worker;
+     const worker=createWGEWorker('./engine/wge-worker.js');positionEvalWorker=worker;
      worker.onmessage=event=>{
        if(token!==positionEvalToken||positionEvalWorker!==worker)return;
        const data=event.data||{};
@@ -647,7 +694,7 @@ function wgeGameQualitySummary(){
        positionEvalData={fen,blackAdvantage:0,depth:0,error:'ошибка анализа'};
        worker.terminate();positionEvalWorker=null;render();
      };
-     worker.postMessage({kind:'positionEvaluation',fen,depth:3});
+     worker.postMessage({kind:'positionEvaluation',fen,depth:3,history:history.slice(0,-1).map(gameToFEN)});
    }catch(error){
      positionEvalData={fen,blackAdvantage:0,depth:0,error:error.message||'ошибка анализа'};render();
    }
@@ -703,7 +750,7 @@ function ensureBestMovesAnalysis(){
   if(bestMovesWorker)stopBestMovesAnalysis();
   bestMovesFen=fen;bestMovesResult=null;
   const token=++bestMovesToken;
-  const worker=new Worker('./engine/wge-bestmoves-worker.js',{type:'module'});
+  const worker=createWGEWorker('./engine/wge-bestmoves-worker.js');
   bestMovesWorker=worker;
   worker.onmessage=event=>{
     if(token!==bestMovesToken||worker!==bestMovesWorker||gameToFEN(game)!==fen)return;
@@ -724,7 +771,7 @@ function ensureBestMovesAnalysis(){
     worker.terminate();if(bestMovesWorker===worker)bestMovesWorker=null;
     statusEl.textContent='bestmoveswge: '+(event.message||'ошибка анализа');
   };
-  worker.postMessage({kind:'start',fen});
+  worker.postMessage({kind:'start',fen,history:history.slice(0,-1).map(gameToFEN)});
 }
 
 function cancelWgeReviewQueue(){
@@ -754,7 +801,7 @@ async function drainWgeReviewQueue(){
   wgeReviewRunning=true;
   let worker=null,reviewPassCompleted=false;
   try{
-    worker=new Worker('./engine/wge-worker.js',{type:'module'});
+    worker=createWGEWorker('./engine/wge-worker.js');
     wgeReviewWorker=worker;
     const result=await new Promise((resolve,reject)=>{
       wgeReviewAbort=()=>{worker.terminate();reject(new Error('Анализ остановлен: наступил следующий полуход'));};
