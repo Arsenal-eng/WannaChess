@@ -1,5 +1,9 @@
 import { WGE } from './wge.js';
 
+// This worker instance belongs to one live game. The UI terminates it when a
+// new game starts or the user undoes, so this table never crosses game sessions.
+const liveGameTranspositionTable=WGE.createTranspositionTable(50000);
+
 // analyzeDefensiveIntegrity returns reports under "white" and "black";
 // search/game state uses "w" and "b". Keep this translation in one place so
 // move-review diagnostics cannot silently read an undefined property.
@@ -207,6 +211,7 @@ if(typeof self!=='undefined')self.onmessage = event => {
     }
     const result = WGE.bestMove(data.fen, {
       ...(data.options || {}),
+      transpositionTable:liveGameTranspositionTable,
       onProgress: progress => self.postMessage({ type: 'progress', ...progress })
     });
     self.postMessage({ type: 'done', result });
