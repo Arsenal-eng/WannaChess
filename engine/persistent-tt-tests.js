@@ -8,7 +8,7 @@ const positions=[
 {name:'sicilian',fen:'r1bqkbnr/pp2pppp/2n5/2ppP3/3P4/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4'},
 {name:'rook-endgame',fen:'8/5pk1/6p1/3R4/8/5PK1/8/8 w - - 0 1'},
 {name:'tactical',fen:'r2q1rk1/pp2bppp/2n1pn2/2pp4/3P4/2PBPN2/PP3PPP/R1BQ1RK1 w - - 0 9'}];
-const config={depth:3,maxDepth:3,maxNodes:18000,timeMs:20000,useBook:false,fastMode:true};
+const config={depth:3,maxDepth:3,maxNodes:100000,timeMs:30000,useBook:false,fastMode:true};
 const rows=[];
 for(const p of positions){
  const fresh=WGE.createTranspositionTable(50000), kept=WGE.createTranspositionTable(50000);
