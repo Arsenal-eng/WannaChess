@@ -1,4 +1,5 @@
 import { newlyHangingPieces, formatTacticalAlerts, reviewSearchTiers } from './wge-worker.js';
+import { WGE } from './wge.js';
 
 function assert(condition,message){
   if(!condition)throw new Error('FAIL: '+message);
@@ -49,4 +50,24 @@ assert(deeper.length===1&&deeper[0].depth===24&&deeper[0].maxDepth===24,
 assert(deeper[0].maxNodes===Infinity&&deeper[0].timeMs===Infinity,
   'deep move review remains free of artificial node and time limits');
 
-console.log(JSON.stringify({passed:true,checks:10,white,black,warning,tiers,deeper},null,2));
+// Two compatible searches should share transpositions. The second search is
+// restricted to the already-selected move, as in move review's played-move pass.
+const sharedTable=new Map();
+const sharedFen='r1bqkbnr/pppp1ppp/2n5/2b1p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 4 3';
+const firstSearch=WGE.bestMove(sharedFen,{
+  depth:3,maxDepth:3,maxNodes:120000,timeMs:4000,useBook:false,
+  transpositionTable:sharedTable
+});
+const secondSearch=WGE.bestMove(sharedFen,{
+  depth:3,maxDepth:3,maxNodes:120000,timeMs:4000,useBook:false,
+  searchMoves:[firstSearch.move],transpositionTable:sharedTable
+});
+assert(sharedTable.size>0,'search writes reusable entries into the caller-provided transposition table');
+assert(firstSearch.move&&secondSearch.move===firstSearch.move,
+  'a restricted follow-up search preserves the selected legal move');
+assert(secondSearch.ttHits>0,
+  'the follow-up search actually reuses cached transpositions from the first search');
+
+console.log(JSON.stringify({passed:true,checks:13,white,black,warning,tiers,deeper,
+  sharedSearch:{firstMove:firstSearch.move,firstNodes:firstSearch.nodes,
+    secondNodes:secondSearch.nodes,ttEntries:sharedTable.size,secondTtHits:secondSearch.ttHits}},null,2));
