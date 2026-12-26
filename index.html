@@ -219,10 +219,15 @@ function startWgePondering(worker){
   // Pondering gets the idle CPU budget; the optional live position meter yields.
   if(positionEvalWorker){positionEvalToken++;positionEvalWorker.terminate();positionEvalWorker=null;}
   const historyFens=history.slice(0,-1).map(gameToFEN);
-  worker.postMessage({kind:'ponder',fen:gameToFEN(game),options:{
-    depth:4,maxDepth:8,maxNodes:30000,timeMs:250,useBook:false,
-    fastMode:false,allowClaimDraw:true,history:historyFens
-  }});
+  try {
+    worker.postMessage({kind:'ponder',fen:gameToFEN(game),options:{
+      depth:4,maxDepth:8,maxNodes:30000,timeMs:250,useBook:false,
+      fastMode:false,allowClaimDraw:true,history:historyFens
+    }});
+  } catch {
+    wgePonderActive=false;
+    return;
+  }
   wgePonderActive=true;
   statusEl.textContent='Ваш ход · Weytzeug заранее рассчитывает возможные ответы…';
 }
@@ -892,7 +897,7 @@ document.getElementById('undo').onclick=()=>{if(history.length>1){wgeGameToken++
 document.getElementById('restart').onclick=init;document.getElementById('flip').onclick=()=>{flipped=!flipped;game._flipped=flipped;render();};
 document.getElementById('toggleAnalysis').onclick=()=>{if(!analyticsSupported()){document.getElementById('analysisHint').textContent='Анализ шкал доступен в классических шахматах.';return;}analysisVisible=!analysisVisible;const button=document.getElementById('toggleAnalysis');button.textContent=analysisVisible?'Скрыть анализ':'Анализ';button.setAttribute('aria-expanded',String(analysisVisible));document.getElementById('analysisHint').textContent=analysisVisible?'Оценка WGE считается отдельно, без блокировки доски.':'Шкалы и взятые фигуры скрыты';render();if(analysisVisible)requestPositionEvaluation();else{positionEvalToken++;if(positionEvalWorker){positionEvalWorker.terminate();positionEvalWorker=null;}}};
 document.getElementById('variant').onchange=()=>{wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';bestMovesWgeEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;wgePonderEl.disabled=variant()!=='classic'||!wgeOnEl.checked;if(wgeOnEl.disabled)wgeOnEl.checked=false;if(wgeReviewEl.disabled)wgeReviewEl.checked=false;if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;wgeReviewToken++;init();};
-wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';bestMovesWgeEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;wgeSideEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgePonderEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgeOnEl.onchange=()=>{wgeGameToken++;wgeThinking=false;wgeSideEl.disabled=!wgeOnEl.checked||variant()!=='classic';wgePonderEl.disabled=!wgeOnEl.checked||variant()!=='classic';init();};wgePonderEl.onchange=()=>{if(!wgePonderEl.checked){if(wgeWorker)wgeWorker.postMessage({kind:'stopPonder'});wgePonderActive=false;}else startWgePondering(wgeWorker);};wgeReviewEl.onchange=()=>{wgeReviewToken++;cancelWgeReviewQueue();wgeTheoryEl.disabled=!wgeReviewEl.checked||variant()!=='classic';if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;if(!wgeReviewEl.checked){for(const p of history){p._wgeReview=null;p._wgePieceReviews={};}positionEvalToken++;if(positionEvalWorker){positionEvalWorker.terminate();positionEvalWorker=null;}}render();if(wgeReviewEl.checked)requestPositionEvaluation();};bestMovesWgeEl.onchange=()=>{if(!bestMovesWgeEl.checked)stopBestMovesAnalysis();render();if(bestMovesWgeEl.checked)ensureBestMovesAnalysis();};wgeTheoryEl.onchange=()=>{render();};wgeSideEl.onchange=()=>{if(wgeEligible())init();};
+wgeOnEl.disabled=variant()!=='classic';wgeReviewEl.disabled=variant()!=='classic';bestMovesWgeEl.disabled=variant()!=='classic';wgeTheoryEl.disabled=variant()!=='classic'||!wgeReviewEl.checked;wgeSideEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgePonderEl.disabled=variant()!=='classic'||!wgeOnEl.checked;wgeOnEl.onchange=()=>{wgeGameToken++;wgeThinking=false;wgeSideEl.disabled=!wgeOnEl.checked||variant()!=='classic';wgePonderEl.disabled=!wgeOnEl.checked||variant()!=='classic';init();};wgePonderEl.onchange=()=>{if(!wgePonderEl.checked){if(wgeWorker)wgeWorker.postMessage({kind:'stopPonder'});wgePonderActive=false;}else startWgePondering(wgeWorker);};wgeReviewEl.onchange=()=>{wgeReviewToken++;cancelWgeReviewQueue();if(wgeReviewEl.checked&&wgeWorker){wgeWorker.postMessage({kind:'stopPonder'});wgePonderActive=false;}wgeTheoryEl.disabled=!wgeReviewEl.checked||variant()!=='classic';if(wgeTheoryEl.disabled)wgeTheoryEl.checked=false;if(!wgeReviewEl.checked){for(const p of history){p._wgeReview=null;p._wgePieceReviews={};}positionEvalToken++;if(positionEvalWorker){positionEvalWorker.terminate();positionEvalWorker=null;}}render();if(wgeReviewEl.checked)requestPositionEvaluation();else startWgePondering(wgeWorker);};bestMovesWgeEl.onchange=()=>{if(!bestMovesWgeEl.checked)stopBestMovesAnalysis();render();if(bestMovesWgeEl.checked)ensureBestMovesAnalysis();};wgeTheoryEl.onchange=()=>{render();};wgeSideEl.onchange=()=>{if(wgeEligible())init();};
 autoFlipEl.onchange=()=>{game._flipped=flipped;};
 
 // WGE Learning v3: local IndexedDB + authenticated Supabase cloud sync + archive snapshots.
