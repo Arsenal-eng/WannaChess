@@ -254,10 +254,16 @@ async function playWGE(){
     return false;
   };
   try{
-    worker=new Worker('./engine/wge-worker.js',{type:'module'});
+    // Keep the live-game worker alive between moves so its per-game TT
+    // survives. init()/undo explicitly terminate it and therefore reset the table.
+    worker=wgeWorker||new Worker('./engine/wge-worker.js',{type:'module'});
     wgeWorker=worker;
     const packet=await new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>{worker.terminate();reject(new Error('Web Worker не ответил за 12 секунд'));},12000);
+      const timeout=setTimeout(()=>{
+        worker.terminate();
+        if(wgeWorker===worker)wgeWorker=null;
+        reject(new Error('Web Worker не ответил за 12 секунд'));
+      },12000);
       worker.onmessage=event=>{
         const data=event.data||{};
         if(data.type==='progress'){
@@ -291,8 +297,7 @@ async function playWGE(){
       }
     }
   }finally{
-    if(worker)worker.terminate();
-    if(wgeWorker===worker)wgeWorker=null;
+    // Do not terminate a healthy worker here: it owns the game's persistent TT.
     if(token===wgeGameToken){wgeThinking=false;render();if(wgeErrorMessage)statusEl.textContent=wgeErrorMessage;queueMicrotask(drainWgeReviewQueue);}
   }
 }
