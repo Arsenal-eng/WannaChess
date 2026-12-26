@@ -60,6 +60,8 @@ jobs:
         run: node engine/stockfish-bridge-tests.js
       - name: Test move-review worker defensive report mapping
         run: node engine/wge-worker-tests.js
+      - name: Test interruptible background pondering
+        run: node engine/pondering-tests.js
       - name: Test tactical curriculum exam accounting
         run: node engine/training-curriculum-tests.js
       - name: Run WGE regression suite
