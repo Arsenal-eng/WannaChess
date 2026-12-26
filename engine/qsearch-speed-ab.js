@@ -93,7 +93,7 @@ async function main() {
         speedup: +speedup.toFixed(3)
       };
       results.push(row);
-      process.stdout.write(JSON.stringify(row) + '\\n');
+      process.stdout.write(JSON.stringify(row) + '\n');
     }
     const speedups = results.map(row => row.speedup).sort((a,b)=>a-b);
     const medianSpeedup = speedups[Math.floor(speedups.length / 2)] || 1;
@@ -117,8 +117,8 @@ async function main() {
       note: 'Paired fixed-node search comparison against the exact parent commit before QSearch optimization. Timing is indicative; promote only when all search signatures match.'
     };
     await fs.mkdir(new URL('./training/', import.meta.url), { recursive: true });
-    await fs.writeFile(new URL('./training/latest-qsearch-speed-ab.json', import.meta.url), JSON.stringify(report, null, 2) + '\\n');
-    process.stdout.write('WGE_QSEARCH_SPEED_AB_JSON=' + JSON.stringify(report) + '\\n');
+    await fs.writeFile(new URL('./training/latest-qsearch-speed-ab.json', import.meta.url), JSON.stringify(report, null, 2) + '\n');
+    process.stdout.write('WGE_QSEARCH_SPEED_AB_JSON=' + JSON.stringify(report) + '\n');
     if (mismatches) process.exitCode = 1;
   } finally {
     await fs.rm(baselinePath, { force: true });
