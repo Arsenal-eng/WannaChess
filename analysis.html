@@ -16,7 +16,7 @@ button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.row{displa
 #summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .metric{background:#151b22;border:1px solid #394452;border-radius:8px;padding:10px}.metric b{display:block;font-size:21px}
 #moves{display:flex;flex-direction:column;gap:5px;max-height:620px;overflow:auto}
-.move{display:grid;grid-template-columns:42px 1fr 1fr;gap:8px;align-items:center;background:#151b22;padding:8px;border-radius:7px;font:13px ui-monospace,monospace}
+.move{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:8px;align-items:center;background:#151b22;padding:8px;border-radius:7px;font:13px ui-monospace,monospace}
 .move button{padding:6px;text-align:left;background:transparent;border:0}.move button:hover{background:#303b48}.grade{font-weight:800;text-align:right}.best{color:#65d69a}.excellent{color:#7bc5ff}.good{color:#9db6d2}.inaccuracy{color:#e8c66d}.mistake{color:#f0a34c}.blunder{color:#ff737d}.brilliant{color:#d8a6ff}.provisional,.theory{color:#b5beca}
 #liveReview{margin-top:14px;background:#151b22;border:1px solid #394452;border-radius:9px;padding:12px}
 #liveReviewHead{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
@@ -164,7 +164,7 @@ function run(){
   const worker=new Worker('./engine/wge-worker.js',{type:'module'});activeWorker=worker;
   worker.onmessage=e=>{
     if(e.data?.type==='analysisProgress'&&Number.isInteger(e.data.index)&&results[e.data.index]){
-      const r=results[e.data.index];r.passNodes=Number(e.data.nodes)||0;
+      const r=results[e.data.index];r.passNodes=Number(e.data.totalNodes??e.data.nodes)||0;
       r.nodes=(Number(r.completedNodes)||0)+r.passNodes;
       currentReviewIndex=e.data.index;renderLiveBoard(r.beforeFen,e.data.index);renderResults();
       $('status').textContent='Раунд '+e.data.round+' · анализируется ход '+(e.data.index+1)+'/'+results.length+
