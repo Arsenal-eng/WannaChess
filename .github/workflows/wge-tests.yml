@@ -66,6 +66,13 @@ jobs:
         run: node --input-type=module -e "import('./engine/perft-tests.js').then(({runAllWGETests}) => console.log(JSON.stringify(runAllWGETests(), null, 2)))"
       - name: Test king-square cache equivalence and benchmark
         run: node engine/king-square-cache-tests.js
+      - name: Upload king-square cache benchmark
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-square-cache-benchmark-${{ github.run_number }}
+          path: engine/training/king-square-cache-benchmark.json
+          if-no-files-found: warn
       - name: Test persistent transposition table reuse
         run: node engine/persistent-tt-tests.js
       - name: Upload persistent TT test diagnostics
