@@ -31,13 +31,13 @@ export async function handleBestMovesMessage(data,postMessage,tableProvider,isCa
       if(isCancelled())return;
       const moves=distinctBestMoveList(best,second);
       latest={moves,depth:Math.min(best.depth,second?second.depth:best.depth),
-        nodes:(best.nodes||0)+(second?.nodes||0),score:best.score};
+        nodes:(best.nodes||0)+((second ? second.nodes : undefined)||0),score:best.score};
       postMessage({type:'progress',result:latest});
       await pause();
     }
     if(!isCancelled())postMessage({type:'done',result:latest});
   }catch(error){
-    if(!isCancelled())postMessage({type:'error',message:error?.message||String(error)});
+    if(!isCancelled())postMessage({type:'error',message:(error && error.message)||String(error)});
   }
 }
 
