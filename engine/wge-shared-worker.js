@@ -20,7 +20,7 @@ self.onconnect=event=>{
         handleWGEMessage(data,send,()=>cancelled);
       }
     }catch(error){
-      send({type:'done',error:error?.message||String(error)});
+      send({type:'done',error:(error && error.message)||String(error)});
     }
   };
   port.start();
