@@ -21,11 +21,11 @@ export function sharedSearchTable(options={}) {
 export function newlyHangingPieces(beforeReport, afterReport, side) {
   const key=side==='w'?'white':side==='b'?'black':null;
   if(!key)return [];
-  const before=beforeReport?.[key]?.vulnerable||[];
-  const after=afterReport?.[key]?.vulnerable||[];
+  const before=(beforeReport && beforeReport[key] && beforeReport[key].vulnerable)||[];
+  const after=(afterReport && afterReport[key] && afterReport[key].vulnerable)||[];
   return after.filter(piece=>
-    piece?.risk==='hanging'&&
-    !before.some(old=>old?.square===piece.square&&old?.risk==='hanging'));
+    (piece && piece.risk)==='hanging'&&
+    !before.some(old=>(old && old.square)===piece.square&&(old && old.risk)==='hanging'));
 }
 
 export function directlyPunishedHangingPiece(afterFen, playedPv, newlyHanging) {
@@ -239,7 +239,7 @@ export function handleWGEMessage(data,postMessage=message=>self.postMessage(mess
               postMessage({type:'analysis',index,round,targetDepth,result});
             } catch(error) {
               postMessage({type:'analysis',index,round,targetDepth,result:{
-                kind:'provisional',detail:'Ошибка анализа: '+(error?.message||String(error))
+                kind:'provisional',detail:'Ошибка анализа: '+((error && error.message)||String(error))
               }});
             }
             await yieldToWorker();
