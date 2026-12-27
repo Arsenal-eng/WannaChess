@@ -72,6 +72,15 @@ button.control:hover{background:#4a5868}button:disabled{opacity:.4;cursor:not-al
 #promotion .dialog{background:var(--panel);padding:20px;border-radius:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .promo{font-size:34px;width:58px;height:58px}
 @media(max-width:720px){main{grid-template-columns:1fr;margin:8px auto;padding:10px}.board-wrap{margin:auto}aside{max-width:620px;width:100%;margin:auto}}
+
+/* Touch, stylus and remote-control support */
+button,select,a.control{touch-action:manipulation}
+#board{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.square{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible,a:focus-visible,select:focus-visible,.square:focus-visible{outline:3px solid #f0c45e;outline-offset:2px;position:relative;z-index:4}
+@media(hover:none),(pointer:coarse){button.control,.controls a,.variant-picker select{min-height:44px;padding-left:14px;padding-right:14px}.square{ -webkit-tap-highlight-color:transparent}}
+@media(min-width:1100px) and (pointer:coarse){main{max-width:1320px;grid-template-columns:minmax(420px,760px) minmax(300px,1fr);gap:28px}.board-wrap{max-width:760px}}
+
 </style>
 <!-- Fog-of-war cleanup: renderer has no fog dependencies. -->
 </head>
