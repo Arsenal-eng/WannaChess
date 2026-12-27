@@ -26,6 +26,15 @@ input{min-width:0}#board{display:grid;grid-template-columns:repeat(8,1fr);border
 #inviteLink{width:100%;margin-top:8px}#toast{min-height:22px;color:#e8c66f;font-size:13px}
 .hidden{display:none!important}.rating{color:#e8c66f;font-weight:800}.tag{font-size:11px;color:#b9d8ff}
 @media(max-width:760px){main{grid-template-columns:1fr;margin:6px auto;padding:10px}.panel{padding:12px}#board{border-width:5px}}
+
+/* Touch, stylus and remote-control support */
+button,select,input,a{touch-action:manipulation}
+#board{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.square{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,.square:focus-visible{outline:3px solid #f0c45e;outline-offset:2px;position:relative;z-index:4}
+@media(hover:none),(pointer:coarse){button,.control,select,input{min-height:44px}}
+@media(min-width:1100px) and (pointer:coarse){main{max-width:1320px;grid-template-columns:minmax(420px,760px) minmax(320px,1fr);gap:28px}#board{max-width:760px}}
+
 </style>
 </head>
 <body>
