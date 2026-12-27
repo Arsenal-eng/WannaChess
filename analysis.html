@@ -126,8 +126,8 @@ function renderLiveBoard(fen,index=-1){
    (sq.piece==='.'?'':pieceGlyph[sq.piece]||'')+'</div>';
  }).join('');
  const move=results[index];
- $('liveReviewStatus').textContent=index>=0?'Ход '+(Math.floor(index/2)+1)+(index%2?'…':'')+' · '+(move?.san||''):'Ожидает запуска';
- $('liveReviewMeta').textContent=index>=0?'Позиция перед ходом '+(index+1)+'. '+(move?.color==='white'?'Ход белых':'Ход чёрных')+'. Просчитано для этого хода: '+(Number(move?.nodes)||0).toLocaleString('ru-RU')+' узлов.':'Позиция анализируемого хода появится здесь.';
+ $('liveReviewStatus').textContent=index>=0?'Ход '+(Math.floor(index/2)+1)+(index%2?'…':'')+' · '+((move && move.san)||''):'Ожидает запуска';
+ $('liveReviewMeta').textContent=index>=0?'Позиция перед ходом '+(index+1)+'. '+((move && move.color)==='white'?'Ход белых':'Ход чёрных')+'. Просчитано для этого хода: '+(Number((move && move.nodes))||0).toLocaleString('ru-RU')+' узлов.':'Позиция анализируемого хода появится здесь.';
  currentReviewIndex=index;
 }
 function renderResults(){
@@ -136,25 +136,25 @@ function renderResults(){
   const row=document.createElement('div');row.className='move';
   const num=document.createElement('span');num.textContent=(Math.floor(i/2)+1)+(i%2?'...':'.');
   const move=document.createElement('button');move.textContent=r.san;move.title='Ход '+r.san;
-  const grade=document.createElement('span');grade.className='grade '+(r.analysis?.kind||'provisional');grade.textContent=gradeName(r.analysis?.kind);
+  const grade=document.createElement('span');grade.className='grade '+((r.analysis && r.analysis.kind)||'provisional');grade.textContent=gradeName((r.analysis && r.analysis.kind));
   row.append(num,move,grade);
   const nodes=document.createElement('span');nodes.className='move-nodes';nodes.textContent=(Number(r.nodes)||0).toLocaleString('ru-RU')+' узл.';
   row.append(nodes);if(i===currentReviewIndex)row.classList.add('active-review');
   move.addEventListener('click',()=>renderLiveBoard(r.beforeFen,i));
   list.append(row);
-  const detail=document.createElement('div');detail.className='note';detail.style.padding='0 8px 7px';detail.textContent=(r.analysis?.detail||'Ожидает анализа')+(Number.isFinite(r.analysis?.lossCp)?' · Потеря: '+(r.analysis.lossCp/100).toFixed(2)+' пешки':'');
+  const detail=document.createElement('div');detail.className='note';detail.style.padding='0 8px 7px';detail.textContent=((r.analysis && r.analysis.detail)||'Ожидает анализа')+(Number.isFinite((r.analysis && r.analysis.lossCp))?' · Потеря: '+(r.analysis.lossCp/100).toFixed(2)+' пешки':'');
   list.append(detail);
  });
 }
 function renderSummary(){
- const valid=results.filter(r=>Number.isFinite(r.analysis?.lossCp)),white=valid.filter(r=>r.color==='white'),black=valid.filter(r=>r.color==='black');
+ const valid=results.filter(r=>Number.isFinite((r.analysis && r.analysis.lossCp))),white=valid.filter(r=>r.color==='white'),black=valid.filter(r=>r.color==='black');
  const avg=a=>a.length?(a.reduce((n,r)=>n+r.analysis.lossCp,0)/a.length/100).toFixed(2)+' пешки':'—';
  $('summary').hidden=false;$('whiteLoss').textContent=avg(white);$('blackLoss').textContent=avg(black);
  $('mistakes').textContent=valid.filter(r=>['mistake','blunder'].includes(r.analysis.kind)).length;
  $('count').textContent=valid.length+' / '+results.length;
- const vals=results.map(r=>Number.isFinite(r.analysis?.lossCp)?r.analysis.lossCp/100:null).filter(v=>v!==null);
+ const vals=results.map(r=>Number.isFinite((r.analysis && r.analysis.lossCp))?r.analysis.lossCp/100:null).filter(v=>v!==null);
  const max=Math.max(1,...vals),w=700,h=130,p=12;
- const pts=results.map((r,i)=>{const v=Number.isFinite(r.analysis?.lossCp)?r.analysis.lossCp/100:null;return v===null?null:[p+i*(w-2*p)/Math.max(1,results.length-1),h-p-(v/max)*(h-2*p)];}).filter(Boolean);
+ const pts=results.map((r,i)=>{const v=Number.isFinite((r.analysis && r.analysis.lossCp))?r.analysis.lossCp/100:null;return v===null?null:[p+i*(w-2*p)/Math.max(1,results.length-1),h-p-(v/max)*(h-2*p)];}).filter(Boolean);
  $('chart').innerHTML='<line x1="12" y1="118" x2="688" y2="118" stroke="#66717e"/>'+(pts.length?'<polyline fill="none" stroke="#d7a84b" stroke-width="2.5" points="'+pts.map(p=>p.join(',')).join(' ')+'"/>'+pts.map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="#f2d18a"/>').join(''):'<text x="350" y="68" text-anchor="middle" fill="#aab4c0">Нет числовых оценок</text>');
 }
 let wgeSharedKeepalivePort=null;
@@ -205,29 +205,29 @@ function run(){
   if(!game.moves.length){$('status').textContent='В PGN не найдено ни одного хода.';$('analyze').disabled=false;$('stop').disabled=true;return;}
   $('gameInfo').textContent='Ходов: '+game.moves.length+' · Финальная позиция: '+game.finalFen;
   results=game.moves.map(m=>({...m,analysis:null,nodes:0,completedNodes:0,passNodes:0}));
-  currentReviewIndex=0;renderLiveBoard(results[0]?.beforeFen,0);
+  currentReviewIndex=0;renderLiveBoard((results[0] && results[0].beforeFen),0);
   renderResults();
   const depth=Number($('depth').value)||4;
   $('status').textContent='Непрерывный анализ запущен. Каждый ход будет повторно пересчитываться по кругу; глубина растёт после каждого полного прохода.';
   const worker=createWGEWorker('./engine/wge-worker.js');activeWorker=worker;
   worker.onmessage=e=>{
-    if(e.data?.type==='analysisProgress'&&Number.isInteger(e.data.index)&&results[e.data.index]){
-      const r=results[e.data.index];r.passNodes=Number(e.data.totalNodes??e.data.nodes)||0;
+    if((e.data && e.data.type)==='analysisProgress'&&Number.isInteger(e.data.index)&&results[e.data.index]){
+      const r=results[e.data.index];r.passNodes=Number((e.data.totalNodes != null ? e.data.totalNodes : e.data.nodes))||0;
       r.nodes=(Number(r.completedNodes)||0)+r.passNodes;
       currentReviewIndex=e.data.index;renderLiveBoard(r.beforeFen,e.data.index);renderResults();
       $('status').textContent='Раунд '+e.data.round+' · анализируется ход '+(e.data.index+1)+'/'+results.length+
         ' · '+(e.data.stage==='played'?'проверка сыгранного хода':'поиск лучшего хода')+
         ' · глубина '+(e.data.depth||0)+' · '+r.nodes.toLocaleString('ru-RU')+' узлов для этого хода.';
-    } else if(e.data?.type==='analysis'&&Number.isInteger(e.data.index)&&results[e.data.index]){
+    } else if((e.data && e.data.type)==='analysis'&&Number.isInteger(e.data.index)&&results[e.data.index]){
       const r=results[e.data.index];r.analysis=e.data.result;
       r.completedNodes=(Number(r.completedNodes)||0)+
-        (Number(e.data.result?.nodesBefore)||0)+(Number(e.data.result?.nodesAfter)||0);
+        (Number((e.data.result && e.data.result.nodesBefore))||0)+(Number((e.data.result && e.data.result.nodesAfter))||0);
       r.nodes=r.completedNodes;r.passNodes=0;
       currentReviewIndex=e.data.index;renderLiveBoard(r.beforeFen,e.data.index);
       renderResults();renderSummary();
       $('status').textContent='Раунд '+e.data.round+' · ход '+(e.data.index+1)+'/'+results.length+
         ' · глубина до '+e.data.targetDepth+' · оценка обновлена. Анализ продолжается…';
-    } else if(e.data?.type==='done'&&e.data.error){
+    } else if((e.data && e.data.type)==='done'&&e.data.error){
       $('status').textContent='Ошибка анализатора: '+e.data.error;
     }
   };
