@@ -19,7 +19,7 @@ function timeText(ms){ms=Math.max(0,ms);const s=Math.ceil(ms/1000),m=Math.floor(
 function ratingText(p){return p? p.rating+" Elo · "+rank(p.rating):"—";}
 function getCode(){return new URL(location.href).(searchParams.get("room") ? searchParams.get("room").trim() : null).toUpperCase()||"";}
 function myColor(){return (matchState && matchState.my_color)||"white";}
-function isMyTurn(){return (matchState && matchState.match)?.status==="active"&&((matchState.match.ply%2===0&&myColor()==="white")||(matchState.match.ply%2===1&&myColor()==="black"));}
+function isMyTurn(){return (matchState && matchState.match && matchState.match.status)==="active"&&((matchState.match.ply%2===0&&myColor()==="white")||(matchState.match.ply%2===1&&myColor()==="black"));}
 function opponent(){return myColor()==="white"?(matchState && matchState.black):(matchState && matchState.white);}
 function updatePlayerLabels(){
   if(!matchState)return;
@@ -28,7 +28,7 @@ function updatePlayerLabels(){
   $("whiteRating").textContent=ratingText(matchState.white);
   $("blackRating").textContent=ratingText(matchState.black);
   const mine=myColor()==="white"?matchState.white:matchState.black;
-  $("myRating").textContent=((mine && mine.display_name)||"Гость")+" · "+((mine && mine.rating)??500)+" Elo · "+rank((mine && mine.rating)??500);
+  $("myRating").textContent=((mine && mine.display_name)||"Гость")+" · "+((mine && mine.rating != null) ? mine.rating : 500)+" Elo · "+rank((mine && mine.rating != null) ? mine.rating : 500);
 }
 function displayClock(color){
   const m=(matchState && matchState.match);if(!m)return "—:—";
