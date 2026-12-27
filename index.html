@@ -510,7 +510,7 @@ async function arenaRequest(){
  }
  if(token!==arenaToken||!arenaActive||game!==position)return;
  if(useStockfish&&claimable&&Number.isFinite((result && result.scoreCp))&&result.scoreCp<=0){arenaFinish('Stockfish заявила ничью по доступному правилу.');return;}
- if(!useStockfish&&(result && result.claimDraw)?.length){arenaFinish('WGE заявила ничью: '+result.claimDraw.join(', ')+'.');return;}
+ if(!useStockfish&&(result && result.claimDraw && result.claimDraw.length)){arenaFinish('WGE заявила ничью: '+result.claimDraw.join(', ')+'.');return;}
  if(!result||!result.move){arenaFinish((useStockfish?'Stockfish':'WGE')+' не вернул ход.');return;}
  arenaNodes+=result.nodes||0;
  const u=result.move,from=idx(u.slice(0,2)),to=idx(u.slice(2,4)),promo=u[4]||'';
