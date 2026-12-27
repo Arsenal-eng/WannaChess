@@ -9,7 +9,7 @@ export function trainingGameSetup(gameNo, openingCount, seed='') {
     throw new RangeError('openingCount must be a positive integer');
   }
   const pairIndex = Math.floor((gameNo - 1) / 2);
-  const seedText=String(seed??'');
+  const seedText=String((seed != null ? seed : ''));
   let hash=2166136261;
   for(let i=0;i<seedText.length;i++)hash=Math.imul(hash^seedText.charCodeAt(i),16777619)>>>0;
   const offset=hash%openingCount;
@@ -28,7 +28,7 @@ export function trainingGameSetup(gameNo, openingCount, seed='') {
 export function trainingGameTerminalStatus(engine, fen, history = []) {
   const status = engine.gameStatus(fen, history);
   if (status.terminal) return status.reason || status.status;
-  if (status.claimableDraws?.length) return 'claimed-' + status.claimableDraws[0];
+  if ((status.claimableDraws && status.claimableDraws.length)) return 'claimed-' + status.claimableDraws[0];
   return null;
 }
 
