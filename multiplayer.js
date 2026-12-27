@@ -17,21 +17,21 @@ function setStatus(message){$("status").textContent=message;}
 function setControlsReady(ready){for(const id of ["createRoom","randomMatch","joinRoom"])$(id).disabled=!ready;}
 function timeText(ms){ms=Math.max(0,ms);const s=Math.ceil(ms/1000),m=Math.floor(s/60),r=s%60;return m+":"+String(r).padStart(2,"0");}
 function ratingText(p){return p? p.rating+" Elo · "+rank(p.rating):"—";}
-function getCode(){return new URL(location.href).searchParams.get("room")?.trim().toUpperCase()||"";}
-function myColor(){return matchState?.my_color||"white";}
-function isMyTurn(){return matchState?.match?.status==="active"&&((matchState.match.ply%2===0&&myColor()==="white")||(matchState.match.ply%2===1&&myColor()==="black"));}
-function opponent(){return myColor()==="white"?matchState?.black:matchState?.white;}
+function getCode(){return new URL(location.href).(searchParams.get("room") ? searchParams.get("room").trim() : null).toUpperCase()||"";}
+function myColor(){return (matchState && matchState.my_color)||"white";}
+function isMyTurn(){return (matchState && matchState.match)?.status==="active"&&((matchState.match.ply%2===0&&myColor()==="white")||(matchState.match.ply%2===1&&myColor()==="black"));}
+function opponent(){return myColor()==="white"?(matchState && matchState.black):(matchState && matchState.white);}
 function updatePlayerLabels(){
   if(!matchState)return;
-  $("whiteName").textContent=(matchState.white?.display_name||"Белые")+(myColor()==="white"?" · ты":"");
-  $("blackName").textContent=(matchState.black?.display_name||"Ожидание соперника")+(myColor()==="black"?" · ты":"");
+  $("whiteName").textContent=((matchState.white && matchState.white.display_name)||"Белые")+(myColor()==="white"?" · ты":"");
+  $("blackName").textContent=((matchState.black && matchState.black.display_name)||"Ожидание соперника")+(myColor()==="black"?" · ты":"");
   $("whiteRating").textContent=ratingText(matchState.white);
   $("blackRating").textContent=ratingText(matchState.black);
   const mine=myColor()==="white"?matchState.white:matchState.black;
-  $("myRating").textContent=(mine?.display_name||"Гость")+" · "+(mine?.rating??500)+" Elo · "+rank(mine?.rating??500);
+  $("myRating").textContent=((mine && mine.display_name)||"Гость")+" · "+((mine && mine.rating)??500)+" Elo · "+rank((mine && mine.rating)??500);
 }
 function displayClock(color){
-  const m=matchState?.match;if(!m)return "—:—";
+  const m=(matchState && matchState.match);if(!m)return "—:—";
   let ms=color==="white"?m.white_time_ms:m.black_time_ms;
   if(m.status==="active"&&((m.ply%2===0&&color==="white")||(m.ply%2===1&&color==="black"))&&m.turn_started_at){
     ms-=Math.max(0,Date.now()-Date.parse(m.turn_started_at));
@@ -68,7 +68,7 @@ function renderBoard(){
   }
 }
 function renderMoves(){
-  const moves=matchState?.moves||[];
+  const moves=(matchState && matchState.moves)||[];
   if(!moves.length){$("moves").textContent="Партия ещё не началась.";return;}
   let out="";
   for(let i=0;i<moves.length;i+=2)out+=(Math.floor(i/2)+1)+". "+moves[i].san+(moves[i+1]?"   "+moves[i+1].san:"")+"\n";
@@ -117,7 +117,7 @@ function clickSquare(sq){
 async function invoke(action,extra={}){
   const {data,error}=await supabase.functions.invoke("chess-multiplayer",{body:{action,...extra}});
   if(error)throw new Error(error.message||"Ошибка сервера");
-  if(data?.error)throw new Error(data.error);
+  if((data && data.error))throw new Error(data.error);
   return data;
 }
 async function loadState(id,quiet=false){
@@ -135,7 +135,7 @@ async function subscribeMatch(id){
     .on("presence",{event:"sync"},()=>updatePresence())
     .subscribe(async status=>{
       if(status==="SUBSCRIBED"){
-        await matchChannel.track({user_id:user.id,display_name:user.user_metadata?.display_name||"Гость",online_at:new Date().toISOString()});
+        await matchChannel.track({user_id:user.id,display_name:(user.user_metadata && user.user_metadata.display_name)||"Гость",online_at:new Date().toISOString()});
         updatePresence();
       }
     });
@@ -144,7 +144,7 @@ function updatePresence(){
   if(!matchChannel||!matchState)return;
   const all=matchChannel.presenceState();
   const ids=Object.keys(all);
-  const otherId=opponent()?.user_id;
+  const otherId=(opponent() && opponent().user_id);
   onlineOpponent=!!otherId&&ids.includes(otherId);
   renderStatus();
 }
